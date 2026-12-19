@@ -981,7 +981,8 @@ const DEFAULT_SETTINGS = {
     exportColumns: DEFAULT_EXPORT_COLUMNS,
     exportFormat: 'xlsx',
     exportGroupBy: '',
-    exportIncludePosters: true
+    exportIncludePosters: true,
+    showTrailersInDetails: true
 };
 
 let settings = { ...DEFAULT_SETTINGS };
@@ -1020,6 +1021,10 @@ function saveSetting(key, value) {
             break;
         case 'sortLocale':
             applyFilters();
+            break;
+        case 'showTrailersInDetails':
+            if (typeof stopMovieTrailerPlayback === 'function') stopMovieTrailerPlayback();
+            if (typeof refreshOpenMovieDescriptionDialog === 'function') refreshOpenMovieDescriptionDialog();
             break;
     }
 
@@ -1077,6 +1082,9 @@ function loadSettingsToUI() {
 
         const duplicateActionSelect = document.getElementById('duplicate-action-select');
         if (duplicateActionSelect) duplicateActionSelect.value = settings.duplicateAction;
+
+        const showTrailersCheck = document.getElementById('show-trailers-check');
+        if (showTrailersCheck) showTrailersCheck.checked = settings.showTrailersInDetails !== false;
 
         updateTranslationCacheStatus();
     } catch (e) {
@@ -1381,6 +1389,9 @@ function initModalOverlays() {
         };
 
         overlay.close = function() {
+            if (overlay.id === 'movie-description-dialog' && typeof stopMovieTrailerPlayback === 'function') {
+                stopMovieTrailerPlayback();
+            }
             overlay.classList.remove('open');
             overlay.setAttribute('aria-hidden', 'true');
             if (!document.querySelector('.modal-overlay.open')) {

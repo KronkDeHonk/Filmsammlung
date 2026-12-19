@@ -2113,3 +2113,59 @@ tr.row-selected {
     border-radius: 6px;
     padding: 6px 10px;
 }
+
+.movie-trailer-section {
+    width: 100%;
+    flex: 0 0 auto;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.movie-trailer-hide-btn {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 10px;
+    min-height: 32px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.movie-trailer-hide-btn:hover {
+    color: var(--danger);
+    border-color: var(--danger);
+}
+
+.movie-trailer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.movie-trailer-title {
+    font-size: 0.84rem;
+    color: var(--text-muted);
+}
+
+.movie-trailer-embed-wrap {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #000000;
+    border: 1px solid var(--border);
+}
+
+.movie-trailer-iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+}

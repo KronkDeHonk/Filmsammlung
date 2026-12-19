@@ -970,3 +970,96 @@ async function fetchMovieDescription(movie, appLang, options = {}) {
     return { text: '', langUsed: targetLang, fallbackFromLang: null, tmdbId, source: 'none' };
 }
 
+// ===== Lokalisierter Film-Trailer (TMDB / YouTube, de-CH / en) =====
+function pickBestTmdbTrailer(results) {
+    if (!Array.isArray(results) || results.length === 0) return null;
+    const ytVideos = results.filter(v =>
+        v &&
+        String(v.site || '').toLowerCase() === 'youtube' &&
+        /^[A-Za-z0-9_-]{6,20}$/.test(String(v.key || '').trim())
+    );
+    if (ytVideos.length === 0) return null;
+
+    const score = (v) => {
+        const type = String(v.type || '').toLowerCase();
+        let s = 0;
+        if (type === 'trailer') s += 100;
+        else if (type === 'teaser') s += 50;
+        else if (type === 'clip') s += 10;
+        if (v.official) s += 20;
+        return s;
+    };
+
+    const sorted = ytVideos.slice().sort((a, b) => score(b) - score(a));
+    const best = sorted[0];
+    return {
+        key: String(best.key).trim(),
+        name: String(best.name || '').trim(),
+        iso6391: String(best.iso_639_1 || '').toLowerCase()
+    };
+}
+
+async function fetchTmdbTrailerById(tmdbId, tmdbLang) {
+    const cleanId = parseInt(tmdbId, 10);
+    if (!Number.isFinite(cleanId) || cleanId <= 0) return null;
+    try {
+        const langQuery = tmdbLang ? `?language=${encodeURIComponent(tmdbLang)}` : '';
+        const response = await workerFetch(
+            tmdbUrl(toTmdbV3Path(`/movie/${cleanId}/videos${langQuery}`))
+        );
+        if (!response.ok) return null;
+        const data = await response.json();
+        return pickBestTmdbTrailer(data && data.results);
+    } catch (e) {
+        return null;
+    }
+}
+
+async function fetchMovieTrailer(movie, appLang, options = {}) {
+    if (!movie) {
+        return { key: '', name: '', langUsed: 'de-CH', fallbackFromLang: null, tmdbId: null };
+    }
+
+    const targetLang = appLang === 'en' ? 'en' : 'de-CH';
+    const tmdbLang = targetLang === 'en' ? 'en-US' : 'de-DE';
+    const altTargetLang = targetLang === 'en' ? 'de-CH' : 'en';
+    const altTmdbLang = targetLang === 'en' ? 'de-DE' : 'en-US';
+    const cacheProp = targetLang === 'en' ? 'trailerEn' : 'trailerDe';
+    const forceRefresh = !!(options && options.forceRefresh);
+
+    const parsedId = parseInt(movie.id, 10);
+    let tmdbId = (Number.isFinite(parsedId) && parsedId > 0) ? parsedId : null;
+
+    if (!forceRefresh && movie[cacheProp] && typeof movie[cacheProp] === 'object' && movie[cacheProp].key) {
+        return {
+            key: String(movie[cacheProp].key),
+            name: String(movie[cacheProp].name || ''),
+            langUsed: targetLang,
+            fallbackFromLang: null,
+            tmdbId
+        };
+    }
+
+    if (!tmdbId) {
+        const found = await searchTmdbMovieForDescription(movie, tmdbLang);
+        if (found && Number.isFinite(parseInt(found.id, 10))) {
+            tmdbId = parseInt(found.id, 10);
+        }
+    }
+
+    if (tmdbId) {
+        const primary = await fetchTmdbTrailerById(tmdbId, tmdbLang);
+        if (primary && primary.key) {
+            return { key: primary.key, name: primary.name, langUsed: targetLang, fallbackFromLang: null, tmdbId };
+        }
+
+        const alt = await fetchTmdbTrailerById(tmdbId, altTmdbLang);
+        if (alt && alt.key) {
+            return { key: alt.key, name: alt.name, langUsed: altTargetLang, fallbackFromLang: targetLang, tmdbId };
+        }
+    }
+
+    return { key: '', name: '', langUsed: targetLang, fallbackFromLang: null, tmdbId };
+}
+
+

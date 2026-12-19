@@ -559,7 +559,18 @@ const I18N_DICT = {
         movie_desc_overview_heading: 'Beschreibung / Handlung',
         movie_desc_source_tmdb: 'Quelle: TMDB',
         movie_desc_source_wiki: 'Quelle: Wikipedia',
-        movie_desc_btn_reload: '🔄 Neu laden'
+        movie_desc_btn_reload: '🔄 Neu laden',
+
+        settings_show_trailers: 'Trailer in Filmbeschreibung anzeigen (TMDB / YouTube)',
+        movie_trailer_heading: 'Trailer',
+        movie_trailer_loading: 'Trailer wird gesucht…',
+        movie_trailer_empty: 'Kein Trailer in der gewählten Sprache verfügbar.',
+        movie_trailer_play_btn: '▶ Trailer abspielen',
+        movie_trailer_open_yt: 'Auf YouTube öffnen ↗',
+        movie_trailer_hide_btn: '✕ Entfernen',
+        movie_trailer_hidden_toast: 'Trailer ausgeblendet (in Einstellungen wieder aktivierbar).',
+        movie_trailer_fallback_en: 'Hinweis: Kein deutscher Trailer auf TMDB – englischer Trailer wird verwendet.',
+        movie_trailer_fallback_de: 'Hinweis: Kein englischer Trailer auf TMDB – deutscher Trailer wird verwendet.'
     },
     'en': {
         page_title: 'Filmsammlung - Age Rating & Collection Manager',
@@ -1113,7 +1124,18 @@ const I18N_DICT = {
         movie_desc_overview_heading: 'Overview / Synopsis',
         movie_desc_source_tmdb: 'Source: TMDB',
         movie_desc_source_wiki: 'Source: Wikipedia',
-        movie_desc_btn_reload: '🔄 Reload'
+        movie_desc_btn_reload: '🔄 Reload',
+
+        settings_show_trailers: 'Show trailers in movie description (TMDB / YouTube)',
+        movie_trailer_heading: 'Trailer',
+        movie_trailer_loading: 'Looking up trailer…',
+        movie_trailer_empty: 'No trailer available in the selected language.',
+        movie_trailer_play_btn: '▶ Watch Trailer',
+        movie_trailer_open_yt: 'Open on YouTube ↗',
+        movie_trailer_hide_btn: '✕ Remove',
+        movie_trailer_hidden_toast: 'Trailer removed (re-enable anytime in Settings).',
+        movie_trailer_fallback_en: 'Note: No German trailer on TMDB – using the English trailer.',
+        movie_trailer_fallback_de: 'Note: No English trailer on TMDB – using the German trailer.'
     }
 };
 

@@ -1070,13 +1070,86 @@ function editRandomMovie() {
 }
 
 // ===================================================================
-// Filmbeschreibung (Klick auf Filmtitel, de-CH / en)
+// Filmbeschreibung & Lokalisierter Trailer (Klick auf Filmtitel, de-CH / en)
 // ===================================================================
+
+let currentDescriptionState = {};
+
+function buildMovieTrailerSectionHtml(state) {
+    if (typeof settings !== 'undefined' && settings && settings.showTrailersInDetails === false) {
+        return '';
+    }
+
+    const heading = typeof t === 'function' ? t('movie_trailer_heading', 'Trailer') : 'Trailer';
+    const hideLabel = typeof t === 'function' ? t('movie_trailer_hide_btn', '✕ Entfernen') : '✕ Entfernen';
+
+    let fallbackBanner = '';
+    if (state.trailerFallbackFromLang === 'de-CH') {
+        const note = typeof t === 'function'
+            ? t('movie_trailer_fallback_en', 'Hinweis: Kein deutscher Trailer auf TMDB – englischer Trailer wird verwendet.')
+            : 'Hinweis: Kein deutscher Trailer auf TMDB – englischer Trailer wird verwendet.';
+        fallbackBanner = `<div class="movie-desc-fallback-note">${escapeHtml(note)}</div>`;
+    } else if (state.trailerFallbackFromLang === 'en') {
+        const note = typeof t === 'function'
+            ? t('movie_trailer_fallback_de', 'Note: No English trailer on TMDB – using the German trailer.')
+            : 'Note: No English trailer on TMDB – using the German trailer.';
+        fallbackBanner = `<div class="movie-desc-fallback-note">${escapeHtml(note)}</div>`;
+    }
+
+    let bodyHtml = '';
+    if (state.trailerLoading) {
+        const loadingText = typeof t === 'function' ? t('movie_trailer_loading', 'Trailer wird gesucht…') : 'Trailer wird gesucht…';
+        bodyHtml = `<div class="movie-desc-loading">${escapeHtml(loadingText)}</div>`;
+    } else if (state.trailerKey && /^[A-Za-z0-9_-]{6,20}$/.test(state.trailerKey)) {
+        const ytUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(state.trailerKey)}`;
+        const playLabel = typeof t === 'function' ? t('movie_trailer_play_btn', '▶ Trailer abspielen') : '▶ Trailer abspielen';
+        const openYtLabel = typeof t === 'function' ? t('movie_trailer_open_yt', 'Auf YouTube öffnen ↗') : 'Auf YouTube öffnen ↗';
+        const titleLine = state.trailerName
+            ? `<div class="movie-trailer-title">${escapeHtml(state.trailerName)}</div>`
+            : '';
+
+        if (state.trailerPlaying) {
+            const embedUrl = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(state.trailerKey)}?autoplay=1&rel=0&playsinline=1`;
+            bodyHtml = `
+                ${titleLine}
+                <div class="movie-trailer-embed-wrap" id="movie-trailer-player-wrap">
+                    <iframe class="movie-trailer-iframe" src="${escapeHtml(embedUrl)}" title="${escapeHtml(state.trailerName || heading)}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+                </div>
+                <div class="movie-trailer-actions">
+                    <a href="${escapeHtml(ytUrl)}" target="_blank" rel="noopener" class="btn btn-small btn-outline">${escapeHtml(openYtLabel)}</a>
+                </div>
+            `;
+        } else {
+            bodyHtml = `
+                ${titleLine}
+                <div class="movie-trailer-actions" id="movie-trailer-player-wrap">
+                    <button type="button" id="movie-trailer-play-btn" class="btn btn-small btn-primary" onclick="playCurrentMovieTrailer()">${escapeHtml(playLabel)}</button>
+                    <a href="${escapeHtml(ytUrl)}" target="_blank" rel="noopener" class="btn btn-small btn-outline">${escapeHtml(openYtLabel)}</a>
+                </div>
+            `;
+        }
+    } else {
+        const emptyText = typeof t === 'function' ? t('movie_trailer_empty', 'Kein Trailer in der gewählten Sprache verfügbar.') : 'Kein Trailer in der gewählten Sprache verfügbar.';
+        bodyHtml = `<div class="movie-desc-empty">${escapeHtml(emptyText)}</div>`;
+    }
+
+    return `
+        <div class="movie-trailer-section" id="movie-trailer-section">
+            <div class="movie-desc-heading">
+                <span>🎬 ${escapeHtml(heading)}</span>
+                <button type="button" id="movie-trailer-hide-btn" class="movie-trailer-hide-btn" onclick="removeTrailerFromDetails()">${escapeHtml(hideLabel)}</button>
+            </div>
+            ${fallbackBanner}
+            ${bodyHtml}
+        </div>
+    `;
+}
 
 function renderMovieDescriptionDialog(movie, state = {}) {
     const container = document.getElementById('movie-desc-content');
     if (!container || !movie) return;
 
+    currentDescriptionState = { ...state };
     const lang = typeof getAppLanguage === 'function' ? getAppLanguage() : 'de-CH';
     const posterHtml = movie.posterUrl
         ? `<img src="${escapeHtml(movie.posterUrl)}" alt="${escapeHtml(movie.title)}" class="random-movie-poster">`
@@ -1156,6 +1229,8 @@ function renderMovieDescriptionDialog(movie, state = {}) {
         descriptionBody = `<div class="movie-desc-empty">${escapeHtml(emptyText)}</div>`;
     }
 
+    const trailerSectionHtml = buildMovieTrailerSectionHtml(state);
+
     const triggersLabel = typeof t === 'function' ? t('movie_desc_triggers_label', 'Triggerwarnungen') : 'Triggerwarnungen';
     const consolidated = typeof getConsolidatedTriggers === 'function' ? getConsolidatedTriggers(movie) : [];
     const customTriggers = movie.customTriggers || [];
@@ -1192,6 +1267,7 @@ function renderMovieDescriptionDialog(movie, state = {}) {
                     ${fallbackBanner}
                     ${descriptionBody}
                 </div>
+                ${trailerSectionHtml}
                 ${triggersHtml}
             </div>
         </div>
@@ -1203,7 +1279,40 @@ function renderMovieDescriptionDialog(movie, state = {}) {
     }
     const reloadBtn = document.getElementById('movie-desc-reload-btn');
     if (reloadBtn) {
-        reloadBtn.disabled = !!state.loading;
+        reloadBtn.disabled = !!(state.loading || state.trailerLoading);
+    }
+}
+
+function playCurrentMovieTrailer() {
+    if (!currentDescriptionMovie || !currentDescriptionState || !currentDescriptionState.trailerKey) return;
+    currentDescriptionState.trailerPlaying = true;
+    renderMovieDescriptionDialog(currentDescriptionMovie, currentDescriptionState);
+}
+
+function stopMovieTrailerPlayback() {
+    if (currentDescriptionState) {
+        currentDescriptionState.trailerPlaying = false;
+    }
+    const wrap = document.getElementById('movie-trailer-player-wrap');
+    if (wrap && wrap.querySelector && wrap.querySelector('iframe')) {
+        wrap.innerHTML = '';
+    }
+}
+
+function removeTrailerFromDetails() {
+    stopMovieTrailerPlayback();
+    if (typeof saveSetting === 'function') {
+        saveSetting('showTrailersInDetails', false);
+    } else if (typeof settings !== 'undefined') {
+        settings.showTrailersInDetails = false;
+    }
+    const check = document.getElementById('show-trailers-check');
+    if (check) check.checked = false;
+    if (typeof showToast === 'function') {
+        const msg = typeof t === 'function'
+            ? t('movie_trailer_hidden_toast', 'Trailer ausgeblendet (in Einstellungen wieder aktivierbar).')
+            : 'Trailer ausgeblendet (in Einstellungen wieder aktivierbar).';
+        showToast(msg);
     }
 }
 
@@ -1214,51 +1323,109 @@ async function openMovieDescriptionDialog(index, options = {}) {
     currentDescriptionMovie = movie;
     const requestSeq = ++descriptionDialogRequestSeq;
     const lang = typeof getAppLanguage === 'function' ? getAppLanguage() : 'de-CH';
-    const cacheProp = lang === 'en' ? 'overviewEn' : 'overviewDe';
-    const cachedText = (!options.forceRefresh && typeof movie[cacheProp] === 'string') ? movie[cacheProp].trim() : '';
+    const descCacheProp = lang === 'en' ? 'overviewEn' : 'overviewDe';
+    const cachedText = (!options.forceRefresh && typeof movie[descCacheProp] === 'string') ? movie[descCacheProp].trim() : '';
+
+    const trailersEnabled = typeof settings === 'undefined' || settings.showTrailersInDetails !== false;
+    const trailerCacheProp = lang === 'en' ? 'trailerEn' : 'trailerDe';
+    const cachedTrailer = (trailersEnabled && !options.forceRefresh && movie[trailerCacheProp] && typeof movie[trailerCacheProp] === 'object' && movie[trailerCacheProp].key)
+        ? movie[trailerCacheProp]
+        : null;
+
+    const state = {
+        loading: !cachedText,
+        text: cachedText,
+        langUsed: lang,
+        fallbackFromLang: null,
+        source: cachedText ? 'tmdb' : '',
+        trailerLoading: trailersEnabled && !cachedTrailer && typeof fetchMovieTrailer === 'function',
+        trailerKey: cachedTrailer ? String(cachedTrailer.key) : '',
+        trailerName: cachedTrailer ? String(cachedTrailer.name || '') : '',
+        trailerLangUsed: lang,
+        trailerFallbackFromLang: null,
+        trailerPlaying: false
+    };
 
     const dialog = document.getElementById('movie-description-dialog');
-    renderMovieDescriptionDialog(movie, cachedText
-        ? { loading: false, text: cachedText, langUsed: lang, fallbackFromLang: null, source: 'tmdb' }
-        : { loading: true });
+    renderMovieDescriptionDialog(movie, state);
 
     if (dialog && !dialog.classList.contains('open') && typeof dialog.showModal === 'function') {
         dialog.showModal();
     }
 
-    if (cachedText) return;
+    const tasks = [];
 
-    try {
-        const result = await fetchMovieDescription(movie, lang, options);
-        if (result && result.text) {
-            const targetProp = result.langUsed === 'en' ? 'overviewEn' : 'overviewDe';
-            if (result.source === 'tmdb' || !movie[targetProp]) {
-                movie[targetProp] = result.text;
+    if (!cachedText) {
+        tasks.push((async () => {
+            try {
+                const result = await fetchMovieDescription(movie, lang, options);
+                if (result && result.text) {
+                    const targetProp = result.langUsed === 'en' ? 'overviewEn' : 'overviewDe';
+                    if (result.source === 'tmdb' || !movie[targetProp]) {
+                        movie[targetProp] = result.text;
+                    }
+                    if (result.tmdbId && !movie.id && !(typeof isSyncReadOnly === 'function' && isSyncReadOnly())) {
+                        movie.id = result.tmdbId;
+                    }
+                    if (!(typeof isSyncReadOnly === 'function' && isSyncReadOnly())) {
+                        saveMovies(movies);
+                    }
+                }
+                if (requestSeq !== descriptionDialogRequestSeq || currentDescriptionMovie !== movie) return;
+                state.loading = false;
+                state.text = result ? result.text : '';
+                state.langUsed = result ? result.langUsed : lang;
+                state.fallbackFromLang = result ? result.fallbackFromLang : null;
+                state.source = result ? result.source : 'none';
+                renderMovieDescriptionDialog(movie, { ...state, trailerPlaying: currentDescriptionState.trailerPlaying });
+            } catch (e) {
+                if (requestSeq !== descriptionDialogRequestSeq || currentDescriptionMovie !== movie) return;
+                state.loading = false;
+                state.text = '';
+                state.source = 'none';
+                renderMovieDescriptionDialog(movie, { ...state, trailerPlaying: currentDescriptionState.trailerPlaying });
             }
-            if (result.tmdbId && !movie.id && !(typeof isSyncReadOnly === 'function' && isSyncReadOnly())) {
-                movie.id = result.tmdbId;
-            }
-            if (!(typeof isSyncReadOnly === 'function' && isSyncReadOnly())) {
-                saveMovies(movies);
-            }
-        }
+        })());
+    }
 
-        if (requestSeq !== descriptionDialogRequestSeq || currentDescriptionMovie !== movie) return;
-        renderMovieDescriptionDialog(movie, {
-            loading: false,
-            text: result ? result.text : '',
-            langUsed: result ? result.langUsed : lang,
-            fallbackFromLang: result ? result.fallbackFromLang : null,
-            source: result ? result.source : 'none'
-        });
-    } catch (e) {
-        if (requestSeq !== descriptionDialogRequestSeq || currentDescriptionMovie !== movie) return;
-        renderMovieDescriptionDialog(movie, { loading: false, text: '', langUsed: lang, source: 'none' });
+    if (trailersEnabled && !cachedTrailer && typeof fetchMovieTrailer === 'function') {
+        tasks.push((async () => {
+            try {
+                const tr = await fetchMovieTrailer(movie, lang, options);
+                if (tr && tr.key) {
+                    const targetProp = tr.langUsed === 'en' ? 'trailerEn' : 'trailerDe';
+                    movie[targetProp] = { key: tr.key, name: tr.name || '' };
+                    if (tr.tmdbId && !movie.id && !(typeof isSyncReadOnly === 'function' && isSyncReadOnly())) {
+                        movie.id = tr.tmdbId;
+                    }
+                    if (!(typeof isSyncReadOnly === 'function' && isSyncReadOnly())) {
+                        saveMovies(movies);
+                    }
+                }
+                if (requestSeq !== descriptionDialogRequestSeq || currentDescriptionMovie !== movie) return;
+                state.trailerLoading = false;
+                state.trailerKey = tr ? tr.key : '';
+                state.trailerName = tr ? tr.name : '';
+                state.trailerLangUsed = tr ? tr.langUsed : lang;
+                state.trailerFallbackFromLang = tr ? tr.fallbackFromLang : null;
+                renderMovieDescriptionDialog(movie, { ...state, trailerPlaying: currentDescriptionState.trailerPlaying });
+            } catch (e) {
+                if (requestSeq !== descriptionDialogRequestSeq || currentDescriptionMovie !== movie) return;
+                state.trailerLoading = false;
+                state.trailerKey = '';
+                renderMovieDescriptionDialog(movie, { ...state, trailerPlaying: currentDescriptionState.trailerPlaying });
+            }
+        })());
+    }
+
+    if (tasks.length > 0) {
+        await Promise.all(tasks);
     }
 }
 
 function reloadCurrentMovieDescription() {
     if (!currentDescriptionMovie) return;
+    stopMovieTrailerPlayback();
     const idx = movies.indexOf(currentDescriptionMovie);
     if (idx >= 0) {
         openMovieDescriptionDialog(idx, { forceRefresh: true });
@@ -1268,6 +1435,7 @@ function reloadCurrentMovieDescription() {
 function editDescriptionMovie() {
     if (!currentDescriptionMovie) return;
     if (typeof guardWriteAction === 'function' && !guardWriteAction()) return;
+    stopMovieTrailerPlayback();
     const idx = movies.indexOf(currentDescriptionMovie);
     const dialog = document.getElementById('movie-description-dialog');
     if (dialog) dialog.close();
@@ -1277,6 +1445,7 @@ function editDescriptionMovie() {
 function refreshOpenMovieDescriptionDialog() {
     const dialog = document.getElementById('movie-description-dialog');
     if (!dialog || !dialog.classList.contains('open') || !currentDescriptionMovie) return;
+    stopMovieTrailerPlayback();
     const idx = movies.indexOf(currentDescriptionMovie);
     if (idx >= 0) {
         openMovieDescriptionDialog(idx);
