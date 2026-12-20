@@ -2822,6 +2822,8 @@ function lookupDtdd(index) {
 
 let webTriggerCheckRunning = false;
 let webTriggerCheckAbort = false;
+let webTriggerCheckAbortController = null;
+let androidStopPending = false;
 let lastTriggerCheckBannerState = null;
 let lastAndroidCompletionSignature = '';
 let androidDrainInFlight = false;
@@ -3025,14 +3027,17 @@ async function consumeAndroidPendingTriggerResults() {
             if (st) {
                 const wasBannerVisible = !!(lastTriggerCheckBannerState && lastTriggerCheckBannerState.visible);
                 if (st.running) {
+                    const isStopping = androidStopPending || !!st.stopRequested;
                     renderTriggerCheckBanner({
                         visible: true,
                         mode: 'android',
                         done: Number(st.done || 0),
                         total: Number(st.total || 0),
-                        currentTitle: String(st.currentTitle || '')
+                        currentTitle: String(st.currentTitle || ''),
+                        stopping: isStopping
                     });
                 } else {
+                    androidStopPending = false;
                     renderTriggerCheckBanner({ visible: false });
                     if (st.finishedAt && Number(st.total || 0) > 0) {
                         const sig = `${st.finishedAt}:${st.done}:${st.total}:${st.stopReason || ''}`;
@@ -3057,22 +3062,38 @@ window.onAndroidTriggerCheckUpdate = function () {
 
 function stopBackgroundTriggerCheck() {
     if (hasAndroidTriggerCheckBridge()) {
+        let androidActive = false;
+        let st = {};
         try {
-            const st = JSON.parse(window.AndroidTriggerCheckBridge.getStatus() || '{}');
-            if (st && st.running) {
+            st = JSON.parse(window.AndroidTriggerCheckBridge.getStatus() || '{}') || {};
+            androidActive = !!st.running;
+        } catch (e) {}
+        if (!androidActive && lastTriggerCheckBannerState && lastTriggerCheckBannerState.visible && lastTriggerCheckBannerState.mode === 'android') {
+            androidActive = true;
+        }
+        if (androidActive || (typeof window.AndroidTriggerCheckBridge.stopBackgroundCheck === 'function' && !webTriggerCheckRunning)) {
+            androidStopPending = true;
+            try {
                 window.AndroidTriggerCheckBridge.stopBackgroundCheck();
+            } catch (e) {}
+            if (androidActive) {
                 renderTriggerCheckBanner({
                     ...(lastTriggerCheckBannerState || { visible: true, mode: 'android', done: Number(st.done || 0), total: Number(st.total || 0) }),
                     visible: true,
                     stopping: true
                 });
                 showToast(typeof t === 'function' ? t('trigger_bg_stopping', 'Trigger-Check wird gestoppt…') : 'Trigger-Check wird gestoppt…');
+                setTimeout(() => consumeAndroidPendingTriggerResults(), 350);
+                setTimeout(() => consumeAndroidPendingTriggerResults(), 1200);
                 return;
             }
-        } catch (e) {}
+        }
     }
     if (webTriggerCheckRunning) {
         webTriggerCheckAbort = true;
+        if (webTriggerCheckAbortController) {
+            try { webTriggerCheckAbortController.abort(); } catch (e) {}
+        }
         renderTriggerCheckBanner({
             ...(lastTriggerCheckBannerState || { visible: true, mode: 'web', done: 0, total: 1 }),
             visible: true,
@@ -3080,6 +3101,7 @@ function stopBackgroundTriggerCheck() {
         });
         showToast(typeof t === 'function' ? t('trigger_bg_stopping', 'Trigger-Check wird gestoppt…') : 'Trigger-Check wird gestoppt…');
     } else {
+        androidStopPending = false;
         renderTriggerCheckBanner({ visible: false });
     }
 }
@@ -3146,6 +3168,7 @@ async function checkRemainingMoviesImpl() {
                 dtddMediaId: m.dtddMediaId != null ? String(m.dtddMediaId) : ''
             }))
         };
+        androidStopPending = false;
         window.AndroidTriggerCheckBridge.startBackgroundCheck(JSON.stringify(payload));
         renderTriggerCheckBanner({
             visible: true,
@@ -3168,6 +3191,7 @@ async function checkRemainingMoviesImpl() {
 
     webTriggerCheckRunning = true;
     webTriggerCheckAbort = false;
+    webTriggerCheckAbortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
     let checked = 0;
     let stopReason = null;
     const updatedList = [];
@@ -3185,7 +3209,13 @@ async function checkRemainingMoviesImpl() {
                 total: todo.length,
                 currentTitle: todo[i].title
             });
-            const result = await fetchDtddTriggers(todo[i]);
+            const result = await fetchDtddTriggers(todo[i], {
+                signal: webTriggerCheckAbortController ? webTriggerCheckAbortController.signal : undefined
+            });
+            if (result.reason === 'cancelled' || webTriggerCheckAbort) {
+                stopReason = 'cancelled';
+                break;
+            }
             if (['monthly_limit', 'rate_limited', 'proxy_unavailable'].includes(result.reason)) {
                 stopReason = result.reason;
                 break;
@@ -3210,6 +3240,7 @@ async function checkRemainingMoviesImpl() {
     } finally {
         webTriggerCheckRunning = false;
         webTriggerCheckAbort = false;
+        webTriggerCheckAbortController = null;
         hideProgress();
         renderTriggerCheckBanner({ visible: false });
     }

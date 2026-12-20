@@ -18,11 +18,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -51,6 +55,9 @@ class TriggerCheckForegroundService : Service() {
         private const val LOCAL_ORIGIN = "https://filmsammlung.local"
         private const val HTTP_TIMEOUT_MS = 15_000
 
+        @Volatile
+        private var activeInstance: TriggerCheckForegroundService? = null
+
         fun startCheck(context: Context, payloadJson: String) {
             TriggerCheckStore.saveNewJobPayload(context, payloadJson)
             val intent = Intent(context, TriggerCheckForegroundService::class.java).apply {
@@ -60,31 +67,80 @@ class TriggerCheckForegroundService : Service() {
         }
 
         fun stopCheck(context: Context) {
-            val intent = Intent(context, TriggerCheckForegroundService::class.java).apply {
-                action = ACTION_STOP
+            val appCtx = context.applicationContext
+            TriggerCheckStore.setStopRequested(appCtx, true)
+            val inst = activeInstance
+            if (inst != null) {
+                inst.requestStopNow()
+                return
             }
-            context.startService(intent)
+            // No live service instance (e.g. OS stopped it or start hasn't completed):
+            // clear any stale running state and cancel notification immediately.
+            TriggerCheckStore.markStoppedIfStale(appCtx)
+            runCatching {
+                val nm = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                nm?.cancel(NOTIFICATION_ID)
+            }
+            appCtx.sendBroadcast(Intent(ACTION_PROGRESS).apply { setPackage(appCtx.packageName) })
+            runCatching {
+                val intent = Intent(appCtx, TriggerCheckForegroundService::class.java).apply {
+                    action = ACTION_STOP
+                }
+                appCtx.stopService(intent)
+            }
         }
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var activeJob: Job? = null
+    private val jobTokenSeq = AtomicLong(0L)
+    @Volatile
+    private var activeJobToken = 0L
+    private val activeConnection = AtomicReference<HttpURLConnection?>(null)
     private var wakeLock: PowerManager.WakeLock? = null
     @Volatile
     private var stopRequested = false
+
+    private fun disconnectActiveHttpAsync() {
+        val conn = activeConnection.getAndSet(null) ?: return
+        Thread {
+            runCatching { conn.disconnect() }
+        }.start()
+    }
+
+    private fun requestStopNow() {
+        stopRequested = true
+        TriggerCheckStore.setStopRequested(this, true)
+        disconnectActiveHttpAsync()
+        val job = activeJob
+        if (job != null && job.isActive) {
+            job.cancel()
+        } else {
+            // No active coroutine (stale service or stop tapped before start finished): finalize right away.
+            TriggerCheckStore.markStoppedIfStale(this)
+            runCatching {
+                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                nm?.cancel(NOTIFICATION_ID)
+            }
+            notifyProgressBroadcast()
+            releaseWakeLock()
+            runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
+            stopSelf()
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
+        activeInstance = this
         ensureNotificationChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                stopRequested = true
-                activeJob?.cancel()
+                requestStopNow()
                 return START_NOT_STICKY
             }
             ACTION_START -> {
@@ -99,6 +155,11 @@ class TriggerCheckForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        if (activeInstance === this) {
+            activeInstance = null
+        }
+        stopRequested = true
+        disconnectActiveHttpAsync()
         releaseWakeLock()
         serviceScope.cancel()
         super.onDestroy()
@@ -106,7 +167,10 @@ class TriggerCheckForegroundService : Service() {
 
     private fun startTriggerCheckJob() {
         activeJob?.cancel()
-        stopRequested = false
+        disconnectActiveHttpAsync()
+        val myToken = jobTokenSeq.incrementAndGet()
+        activeJobToken = myToken
+        stopRequested = TriggerCheckStore.isStopRequested(this)
 
         val rawPayload = TriggerCheckStore.getJobPayload(this)
         val payload = runCatching { JSONObject(rawPayload ?: "{}") }.getOrElse { JSONObject() }
@@ -125,8 +189,16 @@ class TriggerCheckForegroundService : Service() {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         )
 
-        if (todo.length() == 0) {
-            TriggerCheckStore.updateProgress(this, false, 0, 0, "", "", System.currentTimeMillis())
+        if (stopRequested || todo.length() == 0) {
+            TriggerCheckStore.updateProgress(
+                this,
+                running = false,
+                done = 0,
+                total = todo.length(),
+                currentTitle = "",
+                stopReason = if (stopRequested) "cancelled" else "",
+                finishedAt = System.currentTimeMillis()
+            )
             notifyProgressBroadcast()
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -145,7 +217,7 @@ class TriggerCheckForegroundService : Service() {
 
             try {
                 for (i in 0 until todo.length()) {
-                    if (!isActive || stopRequested) {
+                    if (!isActive || stopRequested || TriggerCheckStore.isStopRequested(this@TriggerCheckForegroundService)) {
                         stopReason = "cancelled"
                         break
                     }
@@ -179,6 +251,10 @@ class TriggerCheckForegroundService : Service() {
 
                     if (tmdbId > 0 && (imdbId.isBlank() || englishTitle.isBlank())) {
                         val resolved = resolveEnglishIds(tmdbId)
+                        if (stopRequested || !isActive) {
+                            stopReason = "cancelled"
+                            break
+                        }
                         if (imdbId.isBlank() && resolved.first.isNotBlank()) imdbId = resolved.first
                         if (englishTitle.isBlank() && resolved.second.isNotBlank()) englishTitle = resolved.second
                     }
@@ -201,6 +277,10 @@ class TriggerCheckForegroundService : Service() {
                     )
 
                     val reason = dtddOutcome.optString("reason", "error")
+                    if (reason == "cancelled" || stopRequested || !isActive) {
+                        stopReason = "cancelled"
+                        break
+                    }
                     if (reason == "monthly_limit" || reason == "rate_limited" || reason == "proxy_unavailable") {
                         stopReason = reason
                         break
@@ -224,26 +304,35 @@ class TriggerCheckForegroundService : Service() {
             } catch (_: CancellationException) {
                 stopReason = "cancelled"
             } catch (_: Throwable) {
-                stopReason = "error"
+                stopReason = if (stopRequested) "cancelled" else "error"
             } finally {
-                if (stopRequested && stopReason.isBlank()) {
-                    stopReason = "cancelled"
+                withContext(NonCancellable) {
+                    if (myToken != activeJobToken) return@withContext
+                    if (stopRequested && stopReason.isBlank()) {
+                        stopReason = "cancelled"
+                    }
+                    val finishedAt = System.currentTimeMillis()
+                    TriggerCheckStore.updateProgress(
+                        this@TriggerCheckForegroundService,
+                        running = false,
+                        done = checked,
+                        total = todo.length(),
+                        currentTitle = "",
+                        stopReason = stopReason,
+                        finishedAt = finishedAt
+                    )
+                    notifyProgressBroadcast()
+                    runCatching {
+                        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                        nm?.cancel(NOTIFICATION_ID)
+                    }
+                    runCatching { showCompletionNotification(isEn, checked, todo.length(), stopReason) }
+                    releaseWakeLock()
+                    runCatching {
+                        ServiceCompat.stopForeground(this@TriggerCheckForegroundService, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                    }
+                    stopSelf()
                 }
-                val finishedAt = System.currentTimeMillis()
-                TriggerCheckStore.updateProgress(
-                    this@TriggerCheckForegroundService,
-                    running = false,
-                    done = checked,
-                    total = todo.length(),
-                    currentTitle = "",
-                    stopReason = stopReason,
-                    finishedAt = finishedAt
-                )
-                notifyProgressBroadcast()
-                showCompletionNotification(isEn, checked, todo.length(), stopReason)
-                releaseWakeLock()
-                ServiceCompat.stopForeground(this@TriggerCheckForegroundService, ServiceCompat.STOP_FOREGROUND_REMOVE)
-                stopSelf()
             }
         }
     }
@@ -368,6 +457,7 @@ class TriggerCheckForegroundService : Service() {
     }
 
     private fun httpGet(urlString: String): Triple<Int, String?, Map<String, String>> {
+        if (stopRequested) return Triple(-2, null, emptyMap())
         var conn: HttpURLConnection? = null
         return try {
             val url = URL(urlString)
@@ -382,16 +472,23 @@ class TriggerCheckForegroundService : Service() {
                 setRequestProperty("Origin", LOCAL_ORIGIN)
                 setRequestProperty("Referer", "$LOCAL_ORIGIN/")
             }
+            activeConnection.set(conn)
+            if (stopRequested) {
+                return Triple(-2, null, emptyMap())
+            }
             val code = conn.responseCode
             val headers = mutableMapOf<String, String>()
             conn.getHeaderField("Retry-After")?.let { headers["retry-after"] = it }
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val body = stream?.bufferedReader()?.use { it.readText() }
-            Triple(code, body, headers)
+            if (stopRequested) Triple(-2, null, emptyMap()) else Triple(code, body, headers)
         } catch (_: Exception) {
-            Triple(-1, null, emptyMap())
+            if (stopRequested) Triple(-2, null, emptyMap()) else Triple(-1, null, emptyMap())
         } finally {
-            conn?.disconnect()
+            if (conn != null) {
+                activeConnection.compareAndSet(conn, null)
+                runCatching { conn.disconnect() }
+            }
         }
     }
 
@@ -437,6 +534,7 @@ class TriggerCheckForegroundService : Service() {
             val workerUrl = DTDD_WORKER_URL + urlEncode(targetUrl)
             val (code, body, headers) = httpGet(workerUrl)
             when {
+                code == -2 || stopRequested || !coroutineContext.isActive -> return DtddCallResult.Err("cancelled")
                 code == -1 -> return DtddCallResult.Err("proxy_unavailable")
                 code == 429 -> {
                     if (attempt == 0) {

@@ -282,26 +282,57 @@ function updateDtddUsageStatus() {
     el.style.color = remaining === 0 ? 'var(--danger, #c0392b)' : '';
 }
 
-const sleepMs = ms => new Promise(r => setTimeout(r, ms));
+const sleepMs = (ms, signal) => new Promise(resolve => {
+    if (ms <= 0 || (signal && signal.aborted)) {
+        resolve();
+        return;
+    }
+    const timer = setTimeout(() => {
+        if (signal) signal.removeEventListener('abort', onAbort);
+        resolve();
+    }, ms);
+    const onAbort = () => {
+        clearTimeout(timer);
+        resolve();
+    };
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
+});
 
 // Einzige Stelle, ueber die DoesTheDogDie angefragt wird (Pacing, Monatsbudget, 429 Retry/Backoff)
-async function dtddGet(path) {
+async function dtddGet(path, signal) {
+    if (signal && signal.aborted) {
+        throw Object.assign(new Error('cancelled'), { code: 'cancelled' });
+    }
     const limits = getDtddLimits();
     if (getDtddUsage().count >= limits.perMonth) {
         throw Object.assign(new Error('monthly_limit'), { code: 'monthly_limit' });
     }
     const wait = lastDtddRequestAt + 60000 / limits.perMinute - Date.now();
-    if (wait > 0) await sleepMs(wait);
+    if (wait > 0) await sleepMs(wait, signal);
+    if (signal && signal.aborted) {
+        throw Object.assign(new Error('cancelled'), { code: 'cancelled' });
+    }
 
     for (let attempt = 0; attempt < 2; attempt++) {
+        if (signal && signal.aborted) {
+            throw Object.assign(new Error('cancelled'), { code: 'cancelled' });
+        }
         lastDtddRequestAt = Date.now();
         countDtddRequest();
-        const res = await workerFetch(dtddUrl(path), { headers: { Accept: 'application/json' } });
+        let res;
+        try {
+            res = await workerFetch(dtddUrl(path), { headers: { Accept: 'application/json' }, signal });
+        } catch (err) {
+            if (signal && signal.aborted) {
+                throw Object.assign(new Error('cancelled'), { code: 'cancelled' });
+            }
+            throw err;
+        }
         if (res.status === 429) {
             if (attempt === 0) {
                 const ra = parseFloat(res.headers.get('Retry-After'));
                 const backoffSec = isFinite(ra) ? Math.max(1, Math.min(120, ra)) : 60;
-                await sleepMs(backoffSec * 1000);
+                await sleepMs(backoffSec * 1000, signal);
                 continue;
             }
             throw Object.assign(new Error('rate_limited'), { code: 'rate_limited' });
@@ -326,12 +357,13 @@ function dtddPickItem(items, year) {
 }
 
 // IMDb-ID und englischen Titel ueber TMDB (en-US) ermitteln
-async function resolveEnglishIds(movie, force = false) {
+async function resolveEnglishIds(movie, force = false, signal = undefined) {
+    if (signal && signal.aborted) return;
     if (!movie.id || (!force && movie.imdbId && movie.englishTitle)) return;
     const cleanId = parseInt(movie.id, 10);
     if (!Number.isFinite(cleanId) || cleanId <= 0) return;
     try {
-        const r = await workerFetch(tmdbUrl(toTmdbV3Path(`/movie/${cleanId}?language=en-US&append_to_response=external_ids`)));
+        const r = await workerFetch(tmdbUrl(toTmdbV3Path(`/movie/${cleanId}?language=en-US&append_to_response=external_ids`)), { signal });
         if (r.ok) {
             const d = await r.json();
             movie.imdbId = d.imdb_id || (d.external_ids && d.external_ids.imdb_id) || movie.imdbId || null;
@@ -462,7 +494,8 @@ async function translateMissingDtddTopics(triggers) {
 }
 
 // Triggerwarnungen laden. Suchreihenfolge: IMDb-ID -> englischer Titel -> Originaltitel (nie deutscher Titel).
-async function fetchDtddTriggers(movie) {
+async function fetchDtddTriggers(movie, options = {}) {
+    const signal = options && options.signal ? options.signal : undefined;
     const base = {
         found: false,
         mediaId: null,
@@ -474,13 +507,15 @@ async function fetchDtddTriggers(movie) {
     };
 
     try {
-        await resolveEnglishIds(movie);
+        if (signal && signal.aborted) return { ...base, reason: 'cancelled' };
+        await resolveEnglishIds(movie, false, signal);
+        if (signal && signal.aborted) return { ...base, reason: 'cancelled' };
 
         let mediaId = movie.dtddMediaId || null;
         if (!mediaId) {
             let item = null;
             if (movie.imdbId) {
-                const data = await dtddGet(`/dddsearch?imdb=${encodeURIComponent(movie.imdbId)}`).catch(e => {
+                const data = await dtddGet(`/dddsearch?imdb=${encodeURIComponent(movie.imdbId)}`, signal).catch(e => {
                     if (e.code) throw e;
                     return null;
                 });
@@ -488,16 +523,16 @@ async function fetchDtddTriggers(movie) {
             }
             const enTitle = movie.englishTitle || movie.originalTitle || movie.title || '';
             if (!item && enTitle) {
-                item = dtddPickItem((await dtddGet(`/dddsearch?q=${encodeURIComponent(enTitle)}`))?.items, movie.year);
+                item = dtddPickItem((await dtddGet(`/dddsearch?q=${encodeURIComponent(enTitle)}`, signal))?.items, movie.year);
             }
             if (!item && movie.originalTitle && movie.originalTitle !== enTitle) {
-                item = dtddPickItem((await dtddGet(`/dddsearch?q=${encodeURIComponent(movie.originalTitle)}`))?.items, movie.year);
+                item = dtddPickItem((await dtddGet(`/dddsearch?q=${encodeURIComponent(movie.originalTitle)}`, signal))?.items, movie.year);
             }
             if (!item) return { ...base, reason: 'not_found' };
             mediaId = String(item.id);
         }
 
-        const media = await dtddGet(`/media/${encodeURIComponent(mediaId)}`);
+        const media = await dtddGet(`/media/${encodeURIComponent(mediaId)}`, signal);
         const stats = Array.isArray(media?.topicItemStats) ? media.topicItemStats : [];
         const triggers = stats
             .filter(s => Number(s.yesSum || 0) > Number(s.noSum || 0))
@@ -528,6 +563,7 @@ async function fetchDtddTriggers(movie) {
             });
 
         // Fehlende Themen in einem einzigen Batch ueber den Translation Worker (de-CH) nachuebersetzen
+        if (signal && signal.aborted) return { ...base, reason: 'cancelled' };
         await translateMissingDtddTopics(triggers);
 
         return {
@@ -539,6 +575,7 @@ async function fetchDtddTriggers(movie) {
             reason: 'ok'
         };
     } catch (e) {
+        if (signal && signal.aborted) return { ...base, reason: 'cancelled' };
         const reason = e.code || (e instanceof TypeError ? 'proxy_unavailable' : 'error');
         return { ...base, reason };
     }

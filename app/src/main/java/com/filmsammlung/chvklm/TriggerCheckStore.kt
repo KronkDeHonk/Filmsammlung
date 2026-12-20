@@ -16,6 +16,7 @@ object TriggerCheckStore {
     private const val KEY_LANG = "lang"
     private const val KEY_REQUESTS_USED = "pending_requests_used"
     private const val KEY_PENDING_RESULTS = "pending_results"
+    private const val KEY_STOP_REQUESTED = "stop_requested"
 
     val lock = Any()
 
@@ -30,12 +31,38 @@ object TriggerCheckStore {
             prefs(context).edit()
                 .putString(KEY_PAYLOAD, payloadJson)
                 .putBoolean(KEY_RUNNING, todo.length() > 0)
+                .putBoolean(KEY_STOP_REQUESTED, false)
                 .putInt(KEY_DONE, 0)
                 .putInt(KEY_TOTAL, todo.length())
                 .putString(KEY_CURRENT_TITLE, "")
                 .putString(KEY_STOP_REASON, "")
                 .putLong(KEY_FINISHED_AT, 0L)
                 .putString(KEY_LANG, lang)
+                .apply()
+        }
+    }
+
+    fun setStopRequested(context: Context, requested: Boolean) {
+        synchronized(lock) {
+            prefs(context).edit().putBoolean(KEY_STOP_REQUESTED, requested).apply()
+        }
+    }
+
+    fun isStopRequested(context: Context): Boolean {
+        synchronized(lock) {
+            return prefs(context).getBoolean(KEY_STOP_REQUESTED, false)
+        }
+    }
+
+    fun markStoppedIfStale(context: Context) {
+        synchronized(lock) {
+            val p = prefs(context)
+            p.edit()
+                .putBoolean(KEY_RUNNING, false)
+                .putBoolean(KEY_STOP_REQUESTED, false)
+                .putString(KEY_CURRENT_TITLE, "")
+                .putString(KEY_STOP_REASON, "cancelled")
+                .putLong(KEY_FINISHED_AT, System.currentTimeMillis())
                 .apply()
         }
     }
@@ -56,14 +83,17 @@ object TriggerCheckStore {
         finishedAt: Long = 0L
     ) {
         synchronized(lock) {
-            prefs(context).edit()
+            val editor = prefs(context).edit()
                 .putBoolean(KEY_RUNNING, running)
                 .putInt(KEY_DONE, done)
                 .putInt(KEY_TOTAL, total)
                 .putString(KEY_CURRENT_TITLE, currentTitle)
                 .putString(KEY_STOP_REASON, stopReason)
                 .putLong(KEY_FINISHED_AT, finishedAt)
-                .apply()
+            if (!running) {
+                editor.putBoolean(KEY_STOP_REQUESTED, false)
+            }
+            editor.apply()
         }
     }
 
@@ -95,6 +125,7 @@ object TriggerCheckStore {
             }.getOrElse { JSONArray() }
             return JSONObject().apply {
                 put("running", p.getBoolean(KEY_RUNNING, false))
+                put("stopRequested", p.getBoolean(KEY_STOP_REQUESTED, false))
                 put("done", p.getInt(KEY_DONE, 0))
                 put("total", p.getInt(KEY_TOTAL, 0))
                 put("currentTitle", p.getString(KEY_CURRENT_TITLE, "") ?: "")
@@ -116,6 +147,7 @@ object TriggerCheckStore {
             val used = p.getInt(KEY_REQUESTS_USED, 0)
             val statusObj = JSONObject().apply {
                 put("running", p.getBoolean(KEY_RUNNING, false))
+                put("stopRequested", p.getBoolean(KEY_STOP_REQUESTED, false))
                 put("done", p.getInt(KEY_DONE, 0))
                 put("total", p.getInt(KEY_TOTAL, 0))
                 put("currentTitle", p.getString(KEY_CURRENT_TITLE, "") ?: "")
