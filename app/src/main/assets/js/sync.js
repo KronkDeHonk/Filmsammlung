@@ -1337,9 +1337,12 @@ async function joinSyncGroupByCode(rawOverride) {
 }
 
 async function selectSyncGroup(groupId) {
+    const prevGroupId = syncState.activeGroupId;
+    const prevMovies = Array.isArray(movies) ? movies.slice() : [];
+
     // Vor erstem Wechsel von lokal -> Cloud lokale Sammlung sichern
-    if (!syncState.activeGroupId && movies.length > 0) {
-        try { localStorage.setItem('filmsammlung_local_backup_v1', JSON.stringify(movies)); } catch (e) {}
+    if (!prevGroupId && prevMovies.length > 0) {
+        try { localStorage.setItem('filmsammlung_local_backup_v1', JSON.stringify(prevMovies)); } catch (e) {}
     }
 
     const res = await syncApi(`/groups/${encodeURIComponent(groupId)}/movies`);
@@ -1351,10 +1354,30 @@ async function selectSyncGroup(groupId) {
     saveSyncState();
 
     const cloudMovies = Array.isArray(res.movies) ? res.movies : [];
-    if (cloudMovies.length === 0 && movies.length > 0 && canWriteSyncGroup()) {
-        if (confirm(syncTr('grp_confirm_upload_empty', 'Die Gruppe „{name}“ ist noch leer. Möchtest du deine {count} lokalen Filme jetzt in diese Gruppe hochladen?', { name: syncState.activeGroupName, count: movies.length }))) {
-            await syncPushMoviesChunked(groupId, movies);
+    if (cloudMovies.length === 0 && prevMovies.length > 0 && canWriteSyncGroup()) {
+        if (confirm(syncTr('grp_confirm_upload_empty', 'Die Gruppe „{name}“ ist noch leer. Möchtest du deine {count} lokalen Filme jetzt in diese Gruppe hochladen?', { name: syncState.activeGroupName, count: prevMovies.length }))) {
+            await syncPushMoviesChunked(groupId, prevMovies);
             await syncPullFromGroup(groupId, { silent: true });
+            await refreshGroupsDialog();
+            return;
+        }
+    }
+
+    // Erneutes Oeffnen derselben Gruppe: niemals lokale ungesyncte Änderungen verwerfen
+    if (prevGroupId === groupId && prevMovies.length > 0) {
+        await syncCloudNow({ silent: false });
+        await refreshGroupsDialog();
+        return;
+    }
+
+    // Wechsel von lokal (ohne Gruppe) in bestehende Gruppe: optional sicher zusammenführen
+    if (!prevGroupId && prevMovies.length > 0 && cloudMovies.length > 0 && canWriteSyncGroup()) {
+        if (confirm(syncTr('grp_confirm_merge_local', 'Die Gruppe „{name}“ enthält bereits {cloudCount} Filme. Möchtest du deine {localCount} lokalen Filme (inkl. Trigger-Checks) damit zusammenführen, statt sie zu ersetzen?', {
+            name: syncState.activeGroupName,
+            cloudCount: cloudMovies.length,
+            localCount: prevMovies.length
+        }))) {
+            await syncCloudNow({ silent: false });
             await refreshGroupsDialog();
             return;
         }
@@ -1506,6 +1529,15 @@ function cloneSyncValue(v) {
     try { return JSON.parse(JSON.stringify(v)); } catch (e) { return v; }
 }
 
+function parseSyncTimestamp(val) {
+    if (!val) return 0;
+    if (typeof val === 'number' && Number.isFinite(val)) return val;
+    const asNum = Number(val);
+    if (Number.isFinite(asNum)) return asNum;
+    const parsed = Date.parse(String(val));
+    return Number.isFinite(parsed) ? parsed : 0;
+}
+
 function mergeMovieRecords(localM, cloudM) {
     const merged = {};
     const skip = new Set([
@@ -1513,8 +1545,8 @@ function mergeMovieRecords(localM, cloudM) {
         'dtddTriggers', 'dtddMediaId', 'dtddUrl', 'dtddSearchUrl', 'dtddStatus', 'dtddFetchedAt', 'triggersChecked'
     ]);
     const allKeys = new Set([...Object.keys(localM || {}), ...Object.keys(cloudM || {})]);
-    const localTs = Number(localM?._localUpdatedAt || 0);
-    const cloudTs = Number(cloudM?._updatedAt || 0);
+    const localTs = parseSyncTimestamp(localM?._localUpdatedAt);
+    const cloudTs = parseSyncTimestamp(cloudM?._updatedAt);
 
     let localChanged = false;
     let cloudChanged = false;
@@ -1551,14 +1583,26 @@ function mergeMovieRecords(localM, cloudM) {
 
     const aTr = Array.isArray(localM?.dtddTriggers) ? localM.dtddTriggers : [];
     const bTr = Array.isArray(cloudM?.dtddTriggers) ? cloudM.dtddTriggers : [];
-    const aFetch = Number(localM?.dtddFetchedAt || 0);
-    const bFetch = Number(cloudM?.dtddFetchedAt || 0);
+    const aFetch = parseSyncTimestamp(localM?.dtddFetchedAt);
+    const bFetch = parseSyncTimestamp(cloudM?.dtddFetchedAt);
     const aChecked = !!localM?.triggersChecked;
     const bChecked = !!cloudM?.triggersChecked;
+    const aStatus = String(localM?.dtddStatus || '').trim();
+    const bStatus = String(cloudM?.dtddStatus || '').trim();
 
     const dtddFields = ['dtddTriggers', 'dtddMediaId', 'dtddUrl', 'dtddSearchUrl', 'dtddStatus', 'dtddFetchedAt', 'triggersChecked'];
-    const aHasDtddInfo = aTr.length > 0 || !isMovieFieldEmpty('dtddUrl', localM?.dtddUrl) || aChecked;
-    const bHasDtddInfo = bTr.length > 0 || !isMovieFieldEmpty('dtddUrl', cloudM?.dtddUrl) || bChecked;
+    const aHasDtddInfo = aTr.length > 0
+        || !isMovieFieldEmpty('dtddUrl', localM?.dtddUrl)
+        || aChecked
+        || aFetch > 0
+        || aStatus === 'ok'
+        || aStatus === 'not_found';
+    const bHasDtddInfo = bTr.length > 0
+        || !isMovieFieldEmpty('dtddUrl', cloudM?.dtddUrl)
+        || bChecked
+        || bFetch > 0
+        || bStatus === 'ok'
+        || bStatus === 'not_found';
 
     const copyDtddFrom = (src) => {
         for (const df of dtddFields) {
@@ -1596,20 +1640,53 @@ function mergeMovieRecords(localM, cloudM) {
         }
     }
 
+    if (!merged.triggersChecked && (aChecked || bChecked)) {
+        merged.triggersChecked = true;
+        if (!aChecked) localChanged = true;
+        if (!bChecked) cloudChanged = true;
+    }
+
     return { merged, localChanged, cloudChanged };
+}
+
+function estimateJsonByteSize(value) {
+    const json = JSON.stringify(value);
+    if (typeof TextEncoder !== 'undefined') {
+        return new TextEncoder().encode(json).length;
+    }
+    return json.length * 2;
 }
 
 async function syncPushMoviesChunkedToPath(moviesPath, list, onProgress) {
     if (!moviesPath || !Array.isArray(list) || list.length === 0) return;
-    const CHUNK = 100;
-    for (let i = 0; i < list.length; i += CHUNK) {
-        const slice = list.slice(i, i + CHUNK);
+    const MAX_ITEMS = 25;
+    const MAX_BYTES = 900 * 1024; // Comfortably below Worker's 2 MB request body limit
+
+    const chunks = [];
+    let current = [];
+    let currentBytes = 16; // {"movies":[]}
+
+    for (const item of list) {
+        const itemBytes = estimateJsonByteSize(item) + 1;
+        if (current.length > 0 && (current.length >= MAX_ITEMS || currentBytes + itemBytes > MAX_BYTES)) {
+            chunks.push(current);
+            current = [];
+            currentBytes = 16;
+        }
+        current.push(item);
+        currentBytes += itemBytes;
+    }
+    if (current.length > 0) chunks.push(current);
+
+    let sent = 0;
+    for (const slice of chunks) {
         await syncApi(moviesPath, {
             method: 'PUT',
             body: { movies: slice },
             timeoutMs: 30000
         });
-        if (onProgress) onProgress(Math.min(i + slice.length, list.length), list.length);
+        sent += slice.length;
+        if (onProgress) onProgress(sent, list.length);
     }
 }
 
