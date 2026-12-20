@@ -578,8 +578,8 @@ function getExportCellValue(movie, key, seriesStatus) {
                 ? getConsolidatedTriggers(movie).map(g => `${g.parent}${g.count > 1 ? ` (${g.count})` : ''}${!g.allTranslated ? ' (EN)' : ''}`)
                 : (movie.dtddTriggers || []).filter(t => t.enabled !== false).map(t => {
                     const disp = getTriggerDisplay(t);
-                    return disp.parent + (disp.translated === false ? ' (EN)' : '');
-                });
+                    return disp.parent ? disp.parent + (disp.translated === false ? ' (EN)' : '') : '';
+                }).filter(Boolean);
             const custom = (movie.customTriggers || []).map(c => toSwissGerman(c));
             return [...new Set([...consolidated, ...custom])].join(', ');
         }

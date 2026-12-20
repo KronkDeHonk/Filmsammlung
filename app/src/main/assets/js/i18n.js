@@ -58,7 +58,7 @@ const I18N_DICT = {
 
         trigger_exclude_title: 'Trigger ausschliessen',
         trigger_exclude_title_attr: 'Filme mit den ausgewählten Triggerwarnungen werden ausgeblendet',
-        trigger_search_placeholder: 'Trigger suchen (z. B. Tierleid, Hund, Gewalt)…',
+        trigger_search_placeholder: 'Trigger filtern (z. B. Gewalt, Blut, Horror)…',
         trigger_none_yet: 'Noch keine Triggerwarnungen in der Sammlung gefunden.',
         trigger_reset: 'Auswahl zurücksetzen',
 
@@ -638,7 +638,7 @@ const I18N_DICT = {
 
         trigger_exclude_title: 'Exclude triggers',
         trigger_exclude_title_attr: 'Movies matching the selected trigger warnings will be hidden',
-        trigger_search_placeholder: 'Search triggers (e.g. animal harm, dog, violence)…',
+        trigger_search_placeholder: 'Filter triggers (e.g. violence, blood, horror)…',
         trigger_none_yet: 'No trigger warnings found in your collection yet.',
         trigger_reset: 'Reset selection',
 
@@ -1328,7 +1328,7 @@ function translateExcludedTriggersForLang(targetLang) {
         if (typeof excludedTriggers === 'undefined' || !excludedTriggers || typeof localizeTriggerParent !== 'function') return;
         const next = new Set();
         for (const label of excludedTriggers) {
-            next.add(localizeTriggerParent(label, targetLang));
+            next.add(localizeTriggerParent(label, targetLang) || label);
         }
         excludedTriggers.clear();
         for (const item of next) excludedTriggers.add(item);

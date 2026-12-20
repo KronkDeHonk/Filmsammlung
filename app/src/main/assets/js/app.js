@@ -37,19 +37,27 @@ document.addEventListener('DOMContentLoaded', () => {
 // Vorhandene Trigger ohne de-CH Uebersetzung beim Start einmalig als Batch nachuebersetzen
 async function translateUntranslatedStoredTriggers() {
     const untranslated = [];
+    let parentMigrated = false;
     for (const m of movies) {
         for (const t of m.dtddTriggers || []) {
             const disp = getTriggerDisplay(t);
+            if (t.parentCategory !== disp.parentDe) {
+                t.parentCategory = disp.parentDe;
+                parentMigrated = true;
+            }
             t.deName = disp.de;
             t.translated = disp.translated;
-            t.parentCategory = disp.parent;
-            if (!disp.translated) untranslated.push(t);
+            if (!disp.translated && disp.parentDe) untranslated.push(t);
         }
     }
-    if (untranslated.length === 0) return;
-    await translateMissingDtddTopics(untranslated);
-    saveMovies(movies);
-    applyFilters();
+    if (untranslated.length > 0) {
+        await translateMissingDtddTopics(untranslated);
+        saveMovies(movies);
+        applyFilters();
+    } else if (parentMigrated) {
+        saveMovies(movies);
+        applyFilters();
+    }
 }
 
 function populateGenreFilter() {
@@ -2114,13 +2122,14 @@ function getActiveTriggers(movie) {
     return (movie.dtddTriggers || []).filter(t => t.enabled !== false);
 }
 
-// Gruppiert aktive Trigger eines Films nach ihrer uebergeordneten Eltern-Kategorie (z. B. Tierleid / Animal Harm)
+// Gruppiert aktive Trigger eines Films ausschliesslich in die 6 Hauptkategorien
 function getConsolidatedTriggers(movie) {
     const langLocale = typeof getAppLanguage === 'function' ? getAppLanguage() : 'de-CH';
     const groups = new Map();
     for (const t of getActiveTriggers(movie)) {
         const disp = getTriggerDisplay(t);
-        const parent = disp.parent || disp.de;
+        const parent = disp.parent;
+        if (!parent) continue;
         if (!groups.has(parent)) {
             groups.set(parent, {
                 parent,
@@ -2215,7 +2224,7 @@ function renderTriggerCell(movie, index) {
         return `<div class="trigger-status">${escapeHtml(status)} · <button type="button" class="link-btn" onclick="lookupDtdd(${index})" title="${escapeHtml(tr('trigger_dtdd_lookup_title', 'IMDb-ID und englischen Titel über TMDB ermitteln, dann auf DoesTheDogDie suchen'))}">🔍 DTDD</button> ${checked}</div>`;
     }
 
-    const MAX = 4;
+    const MAX = 6;
     const badges = groups.slice(0, MAX).map(g => {
         const countTag = g.count > 1 ? ` <span class="en-tag">(${g.count})</span>` : '';
         const enTag = lang !== 'en' && !g.allTranslated ? ' <span class="en-tag">(EN)</span>' : '';
@@ -2257,11 +2266,12 @@ function openTriggerDialog(index) {
         : tr('trigger_dialog_checked_no', 'Nicht manuell geprüft'));
     document.getElementById('trigger-dialog-meta').textContent = meta.join(' · ');
 
-    // Alle Trigger (aktiv + ausgeblendet) nach uebergeordneter Kategorie gruppieren
+    // Alle Trigger (aktiv + ausgeblendet) ausschliesslich in die 6 Hauptkategorien gruppieren
     const grouped = new Map();
     for (const trItem of all) {
         const disp = getTriggerDisplay(trItem);
-        const parent = disp.parent || disp.de;
+        const parent = disp.parent;
+        if (!parent) continue;
         if (!grouped.has(parent)) grouped.set(parent, []);
         grouped.get(parent).push({ t: trItem, disp });
     }
@@ -2355,9 +2365,7 @@ function renderTriggerChips() {
     const selected = sortLabels([...excludedTriggers]);
     const matchesSearch = label => label.toLocaleLowerCase(langLocale).includes(search)
         || [...(triggerAliases.get(label) || [])].some(a => a.includes(search));
-    const matches = search
-        ? sortLabels([...triggerCounts.keys()].filter(l => !excludedTriggers.has(l) && matchesSearch(l))).slice(0, 50)
-        : [];
+    const matches = sortLabels([...triggerCounts.keys()].filter(l => !excludedTriggers.has(l) && (!search || matchesSearch(l)))).slice(0, 50);
     const showAgainTitle = typeof t === 'function' ? t('trigger_chip_show_again', 'Wieder einblenden') : 'Wieder einblenden';
     const hideTitle = typeof t === 'function' ? t('trigger_chip_hide', 'Filme mit diesem Trigger ausblenden') : 'Filme mit diesem Trigger ausblenden';
     const chip = label => {
@@ -2365,13 +2373,6 @@ function renderTriggerChips() {
         return `<button type="button" class="chip trigger-chip${active ? ' active' : ''}" data-trigger="${escapeHtml(label)}"
             onclick="toggleTriggerExclusion(this.dataset.trigger)" title="${escapeHtml(active ? showAgainTitle : hideTitle)}">${escapeHtml(label)}<span class="chip-count">${triggerCounts.get(label) || 0}</span></button>`;
     };
-    if (!search && selected.length === 0) {
-        const hintText = typeof t === 'function'
-            ? t('trigger_search_hint_count', 'Trigger suchen, um sie auszuschliessen ({count} verfügbar).', { count: triggerCounts.size })
-            : `Trigger suchen, um sie auszuschliessen (${triggerCounts.size} verfügbar).`;
-        container.innerHTML = `<span class="hint">${escapeHtml(hintText)}</span>`;
-        return;
-    }
     let html = '';
     if (selected.length) {
         const excludedLabel = typeof t === 'function'
@@ -2379,13 +2380,13 @@ function renderTriggerChips() {
             : 'Ausgeschlossen (klicken zum Entfernen):';
         html += `<div class="trigger-selected-group"><span class="hint">${escapeHtml(excludedLabel)}</span>${selected.map(chip).join('')}</div>`;
     }
-    if (search) {
+    if (matches.length) {
+        html += matches.map(chip).join('');
+    } else if (search) {
         const noMatchText = typeof t === 'function'
             ? t('trigger_no_matches', 'Keine Treffer für „{query}“.', { query: search })
             : `Keine Treffer für „${search}“.`;
-        html += matches.length
-            ? matches.map(chip).join('')
-            : `<span class="hint">${escapeHtml(noMatchText)}</span>`;
+        html += `<span class="hint">${escapeHtml(noMatchText)}</span>`;
     }
     container.innerHTML = html;
 }
@@ -2403,6 +2404,7 @@ function populateTriggerFilter() {
         for (const t of getActiveTriggers(movie)) {
             const disp = getTriggerDisplay(t);
             const parent = disp.parent;
+            if (!parent) continue;
             if (!triggerAliases.has(parent)) triggerAliases.set(parent, new Set());
             [disp.de, disp.deLabel, disp.en, disp.parentDe, t.enName, t.enQuestion, t.enShort]
                 .filter(Boolean)
@@ -2450,7 +2452,8 @@ function renderEditTriggerList() {
         const grouped = new Map();
         editDtddDraft.triggers.forEach((trItem, idx) => {
             const disp = getTriggerDisplay(trItem);
-            const parent = disp.parent || disp.de;
+            const parent = disp.parent;
+            if (!parent) return;
             if (!grouped.has(parent)) grouped.set(parent, []);
             grouped.get(parent).push({ t: trItem, idx, disp });
         });
@@ -2468,6 +2471,9 @@ function renderEditTriggerList() {
                     <span>${triggerLabelHtml(trItem)} <span class="en-tag">${trItem.yesVotes}/${trItem.noVotes}</span></span>
                 </label>`;
             }).join('');
+        }
+        if (!html) {
+            html = `<span class="hint">${escapeHtml(tr('trigger_none_confirmed', 'Keine bestätigten Trigger auf DoesTheDogDie.'))}</span>`;
         }
         list.innerHTML = html;
     }

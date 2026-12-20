@@ -482,50 +482,31 @@ const DTDD_TOPIC_TRANSLATIONS_DE = {
     'a haunting': 'Spuk'
 };
 
-// ===== Konsolidierung von DoesTheDogDie-Triggern in uebergeordnete Eltern-Kategorien (de-CH) =====
+// ===== Konsolidierung von DoesTheDogDie-Triggern in die 6 Hauptkategorien (de-CH) =====
+const DTDD_MAIN_CATEGORIES = Object.freeze([
+    'Gewalt, Missbrauch & Kriminalität',
+    'Blut, Tod & Tierleid',
+    'Psychische Gesundheit, Sucht & Medizin',
+    'Diskriminierung, Mobbing & Konflikte',
+    'Krieg, Katastrophen & Unfälle',
+    'Horror, Sinne, Sexualität & Emotionen'
+]);
+
 const DTDD_PARENT_RULES = [
     {
-        parent: 'Tierleid',
+        parent: 'Gewalt, Missbrauch & Kriminalität',
         keys: [
-            'a dog dies', 'the dog dies', 'does the dog die', 'a cat dies', 'does the cat die',
-            'an animal dies', 'a pet dies', 'a horse dies', 'an animal is sad', 'a dog is hurt',
-            'a dog gets hurt', 'a cat is hurt', 'an animal is abused', 'animal cruelty',
-            'animals are abused', 'a dog fights', 'a dog is abused', 'a horse is hurt', 'a pet is abandoned'
-        ],
-        pattern: /\b(dog|cat|pet|horse|animal|puppy|kitten|wildlife|bird|deer|wolf|bear|tier|hund|katze|pferd|haustier|tierquaelerei|tierquälerei|tierleid)\b.*\b(die|dies|dead|death|kill|hurt|injur|harm|abus|cruel|abandon|sad|fight|neglect|stirbt|tod|verletzt|misshandelt|quael|quäl|ausgesetzt|leidet)\b|\b(animal cruelty|animal abuse|animal harm|tierquälerei|tierleid)\b/i
-    },
-    {
-        parent: 'Suizid & Selbstverletzung',
-        keys: [
-            'someone dies by suicide', 'someone commits suicide', 'suicide', 'someone attempts suicide',
-            'suicide attempt', 'someone talks about suicide', 'suicidal thoughts', 'someone self harms',
-            'self harm', 'someone cuts themselves'
-        ],
-        pattern: /\b(suicid|self[\s-]?harm|cuts themselves|suizid|selbstverletzung|selbstmord|ritzen)\b/i
-    },
-    {
-        parent: 'Sexuelle Gewalt',
-        keys: [
+            // Sexuelle Gewalt
             'sexual assault', 'someone is sexually assaulted', 'rape', 'someone is raped',
             'rape is mentioned', 'sexual assault is mentioned', 'child sexual abuse',
-            'a child is sexually abused', 'pedophilia', 'incest'
-        ],
-        pattern: /\b(sexual assault|rape|raped|pedophil|incest|sexuelle gewalt|vergewaltig|kindesmissbrauch|pädophil|inzest)\b/i
-    },
-    {
-        parent: 'Häusliche Gewalt & Missbrauch',
-        keys: [
+            'a child is sexually abused', 'pedophilia', 'incest',
+            // Haeusliche Gewalt & Missbrauch
             'child abuse', 'a child is abused', 'a kid is abused', 'domestic violence',
             'there is domestic violence', 'someone is abused', 'emotional abuse',
             'there is emotional abuse', 'gaslighting', 'someone is gaslit', 'someone is gaslighted',
             'physical abuse', 'there is a toxic relationship', 'there is an abusive relationship',
-            'someone is manipulated', 'someone is humiliated', 'there is public humiliation'
-        ],
-        pattern: /\b(domestic violence|child abuse|emotional abuse|physical abuse|gaslight|abusive relationship|toxic relationship|häusliche gewalt|kindesmisshandlung|misshandlung|missbrauch|manipulation|demütigung)\b/i
-    },
-    {
-        parent: 'Körperliche Gewalt & Waffen',
-        keys: [
+            'someone is manipulated', 'someone is humiliated', 'there is public humiliation',
+            // Koerperliche Gewalt, Waffen & Kriminalitaet
             'someone is kidnapped', 'kidnapping', 'a child is kidnapped', 'someone is tortured', 'torture',
             'there is gun violence', 'gun violence', 'someone is shot', 'a school shooting', 'school shooting',
             'mass shooting', 'there is a mass shooting', 'someone is stabbed', 'there is a knife',
@@ -536,24 +517,25 @@ const DTDD_PARENT_RULES = [
             'violence', 'someone is hit', 'someone is chased', 'there is vehicular violence',
             'there is a hostage situation', 'prison'
         ],
-        pattern: /\b(kidnap|tortur|gun|shoot|shot|stab|knife|beaten|fight|brutal|execut|murder|stalk|captive|trafficking|slavery|lynch|home invasion|hostage|vehicular violence|mord|folter|entführ|waffen|schiess|schlägerei|gewalt|geisel|gefangen|menschenhandel|sklaverei)\b/i
+        pattern: /\b(sexual assault|sexual abuse|rape|raped|molest|pedophil|incest|domestic violence|child abuse|emotional abuse|physical abuse|gaslight|abusive relationship|toxic relationship|abuse|abused|kidnap|abduct|tortur|gun|shoot|shooting|shot|stab|knife|beaten|fight|brutal|execut|murder|homicid|stalk|captive|trafficking|slavery|lynch|home invasion|burglar|robbery|crime|criminal|hostage|vehicular violence|police|prison|jail|manipulation|humiliat|violence|violent|gewalt|missbrauch|misshandlung|vergewaltig|kindesmissbrauch|kindesmisshandlung|pädophil|inzest|kidnapping|entführ|folter|waffen|schiess|schlägerei|mord|geisel|gefangen|gefängnis|menschenhandel|sklaverei|verbrechen|kriminal|einbruch|stalking|demütigung|häuslich|verfolgung)\b/i
     },
     {
-        parent: 'Blut, Gore & Körperhorror',
+        parent: 'Blut, Tod & Tierleid',
         keys: [
+            // Tierleid
+            'a dog dies', 'the dog dies', 'does the dog die', 'a cat dies', 'does the cat die',
+            'an animal dies', 'a pet dies', 'a horse dies', 'an animal is sad', 'a dog is hurt',
+            'a dog gets hurt', 'a cat is hurt', 'an animal is abused', 'animal cruelty',
+            'animals are abused', 'a dog fights', 'a dog is abused', 'a horse is hurt', 'a pet is abandoned',
+            // Blut, Gore & Koerperhorror
             'blood gore', 'blood', 'gore', 'there is blood', 'there is gore', 'there is body horror',
             'body horror', 'there is excessive gore', 'someone loses a limb', 'amputation',
             'someone loses their teeth', 'teeth damage', 'eye trauma', 'there is eye trauma',
             'mutilation', 'decapitation', 'dismemberment', 'cannibalism', 'someone is eaten',
             'someone is buried alive', 'someone is burned alive', 'someone is decapitated',
             'someone drowns', 'drowning', 'someone suffocates', 'someone is strangled',
-            'someone is hanged', 'hanging', 'someone falls to their death'
-        ],
-        pattern: /\b(blood|gore|body horror|amputat|limb|teeth|eye trauma|mutilat|decapitat|dismember|cannibal|buried alive|burned alive|drown|suffocat|strangl|hanged|hanging|blut|verstümmel|enthaupt|zerstückel|kannibal|ertrink|erstick|würg|erhäng|körperhorror)\b/i
-    },
-    {
-        parent: 'Tod & Verlust',
-        keys: [
+            'someone is hanged', 'hanging', 'someone falls to their death',
+            // Tod & Verlust
             'someone dies', 'a parent dies', 'a mother dies', 'a father dies', 'a child dies', 'a kid dies',
             'a baby dies', 'a pregnant person dies', 'a lgbt person dies', 'an lgbt person dies',
             'the black guy dies first', 'a main character dies', 'there is a funeral', 'a dead body is shown',
@@ -562,7 +544,57 @@ const DTDD_PARENT_RULES = [
             'child death', 'death of a child', 'death of a parent', 'stillbirth', 'there is a parental death',
             'there is grief', 'someone is grieving'
         ],
-        pattern: /\b(dies|death|funeral|dead bod|terminally ill|cancer|miscarriage|stillbirth|abortion|grief|grieving|stirbt|tod|beerdigung|leiche|krebs|fehlgeburt|totgeburt|schwangerschaftsabbruch|trauer)\b/i
+        pattern: /\b(dog|cat|pet|horse|animal|puppy|kitten|wildlife|bird|deer|wolf|bear|tier|hund|katze|pferd|haustier|tierquälerei|tierquaelerei|tierleid)\b.*\b(die|dies|dead|death|kill|hurt|injur|harm|abus|cruel|abandon|sad|fight|neglect|stirbt|tod|verletzt|misshandelt|quäl|quael|ausgesetzt|leidet)\b|\b(animal cruelty|animal abuse|animal harm|blood|gore|body horror|amputat|limb|teeth|eye trauma|mutilat|decapitat|behead|dismember|cannibal|buried alive|burned alive|drown|suffocat|chok|strangl|hanged|hanging|die|dies|dying|death|dead bod|corpse|coffin|funeral|terminally ill|cancer|miscarriage|stillbirth|abortion|grief|grieving|mourn|blut|verstümmel|enthaupt|zerstückel|kannibal|ertrink|erstick|würg|erhäng|körperhorror|stirbt|tod|beerdigung|leiche|krebs|fehlgeburt|totgeburt|schwangerschaftsabbruch|trauer|tierquälerei|tierleid|hundekampf)\b/i
+    },
+    {
+        parent: 'Psychische Gesundheit, Sucht & Medizin',
+        keys: [
+            // Suizid & Selbstverletzung
+            'someone dies by suicide', 'someone commits suicide', 'suicide', 'someone attempts suicide',
+            'suicide attempt', 'someone talks about suicide', 'suicidal thoughts', 'someone self harms',
+            'self harm', 'someone cuts themselves',
+            // Psychische Gesundheit
+            'mental illness', 'someone is mentally ill', 'there is a mental institution',
+            'someone is institutionalized', 'someone has a panic attack', 'panic attacks', 'panic attack',
+            'someone has ptsd', 'ptsd', 'someone is depressed', 'depression', 'someone hallucinates',
+            'hallucinations', 'someone has a mental breakdown', 'someone has an eating disorder',
+            'eating disorders', 'eating disorder', 'there is a dissociation', 'someone dissociates',
+            'there is paranoia', 'someone has amnesia', 'someone is lonely', 'there is isolation',
+            'existential dread', 'there is existential dread',
+            // Sucht & Substanzen
+            'drug abuse', 'drug use', 'there is drug use', 'someone uses drugs', 'someone overdoses',
+            'overdose', 'alcohol abuse', 'alcoholism', 'someone is an alcoholic', 'there is alcohol abuse',
+            'someone drinks alcohol', 'someone smokes', 'smoking', 'there is addiction', 'addiction',
+            'gambling', 'someone relapses', 'someone is drugged',
+            // Medizin & Koerper
+            'needles syringes', 'needles', 'there are needles', 'there are needles syringes',
+            'someone vomits', 'vomiting', 'someone throws up', 'someone has a seizure', 'seizures',
+            'there is surgery', 'surgery', 'medical procedures', 'someone is in a hospital',
+            'hospital scenes', 'hospital', 'someone gives birth', 'childbirth', 'someone is pregnant',
+            'pregnancy', 'there is a disease', 'someone has dementia', 'dementia', 'chronic pain'
+        ],
+        pattern: /\b(suicid|self[\s-]?harm|cuts themselves|mental|psychiatr|psycholog|institutionaliz|panic|anxiety|ptsd|trauma|depress|hallucinat|eating disorder|anorex|bulim|dissociat|paranoia|amnesia|lonely|isolation|existential|drug|overdose|alcohol|drunk|smok|cigarett|addict|gambl|relaps|needle|syring|vomit|throw up|nausea|seizure|epilep|surgery|medical|doctor|hospital|childbirth|birth|pregnant|pregnancy|disease|illness|dementia|alzheimer|chronic pain|suizid|selbstverletzung|selbstmord|ritzen|psychisch|psychiatrie|panik|angststörung|ptbs|halluzination|essstörung|dissoziation|einsamkeit|drogen|überdosis|alkohol|rauchen|sucht|abhängigkeit|glücksspiel|nadel|spritze|erbrechen|krampfanfall|operation|chirurg|krankenhaus|geburt|schwanger|krankheit|epidemie|demenz|schmerzen|medizin)\b/i
+    },
+    {
+        parent: 'Diskriminierung, Mobbing & Konflikte',
+        keys: [
+            // Diskriminierung & Mobbing
+            'bullying', 'someone is bullied', 'there is bullying', 'cyberbullying', 'homophobia',
+            'there is homophobia', 'transphobia', 'there is transphobia', 'homophobia transphobia',
+            'someone is outed', 'someone is misgendered', 'someone is deadnamed', 'conversion therapy',
+            'racism', 'there is racism', 'there are racial slurs', 'racial slurs', 'antisemitism',
+            'there is antisemitism', 'sexism', 'there is sexism', 'misogyny', 'there is misogyny',
+            'there is hate speech', 'hate speech', 'xenophobia', 'there is a ableism', 'ableism',
+            'there is ableist language', 'the r word is used', 'body shaming', 'there is body shaming',
+            'fat jokes', 'there are fat jokes', 'someone is fat shamed', 'religious trauma',
+            'there is religious trauma', 'religious persecution',
+            // Familien- & Beziehungskonflikte
+            'someone is cheated on', 'cheating', 'infidelity', 'there is a divorce', 'divorce',
+            'a parent abandons a child', 'someone is abandoned', 'someone is homeless', 'homelessness',
+            'there is poverty', 'poverty', 'someone is betrayed', 'there is infertility',
+            'there is foster care', 'someone is adopted'
+        ],
+        pattern: /\b(bully|cyberbull|homophob|transphob|outed|misgender|deadnam|conversion therapy|racis|racial|slur|antisemit|sexis|misogyn|hate speech|xenophob|ableis|r word|body sham|fat joke|religious trauma|religious persecut|cheat|infidel|affair|divorce|abandon|homeless|poverty|poor|betray|infertilit|foster care|adopt|mobbing|rassism|hassrede|diskriminier|fremdenfeind|behindertenfeind|frauenfeind|ableism|körpergewicht|religiös|untreue|fremdgehen|scheidung|obdachlos|armut|verrat|unfruchtbar|pflegefamilie|adoption|verlassenwerden)\b/i
     },
     {
         parent: 'Krieg, Katastrophen & Unfälle',
@@ -573,104 +605,33 @@ const DTDD_PARENT_RULES = [
             'fire', 'a fire', 'there is a natural disaster', 'an earthquake', 'apocalypse', 'the world ends',
             'there is a pandemic', 'a pandemic'
         ],
-        pattern: /\b(bomb|terror|war|genocid|holocaust|car crash|plane crash|house fire|natural disaster|earthquake|apocalypse|pandemic|krieg|terror|anschlag|völkermord|unfall|absturz|brand|feuer|katastrophe|erdbeben|apokalypse|pandemie)\b/i
+        pattern: /\b(bomb|explod|explos|terror|war|battle|military|soldier|genocid|holocaust|car crash|plane crash|train crash|crash|accident|wreck|house fire|fire|wildfire|natural disaster|disaster|earthquake|tsunami|flood|hurricane|tornado|apocalypse|end of the world|pandemic|plague|outbreak|krieg|terror|anschlag|bombe|völkermord|unfall|absturz|brand|feuer|katastrophe|erdbeben|überschwemmung|apokalypse|weltuntergang|pandemie|seuche)\b/i
     },
     {
-        parent: 'Medizin & Körper',
+        parent: 'Horror, Sinne, Sexualität & Emotionen',
         keys: [
-            'needles syringes', 'needles', 'there are needles', 'there are needles syringes',
-            'someone vomits', 'vomiting', 'someone throws up', 'someone has a seizure', 'seizures',
-            'there is surgery', 'surgery', 'medical procedures', 'someone is in a hospital',
-            'hospital scenes', 'hospital', 'someone gives birth', 'childbirth', 'someone is pregnant',
-            'pregnancy', 'there is a disease', 'someone has dementia', 'dementia', 'chronic pain'
-        ],
-        pattern: /\b(needle|syring|vomit|throw up|seizure|surgery|medical|hospital|childbirth|birth|pregnant|pregnancy|disease|dementia|chronic pain|nadel|spritze|erbrechen|krampfanfall|operation|chirurg|krankenhaus|geburt|schwanger|krankheit|demenz|schmerzen)\b/i
-    },
-    {
-        parent: 'Psychische Gesundheit',
-        keys: [
-            'mental illness', 'someone is mentally ill', 'there is a mental institution',
-            'someone is institutionalized', 'someone has a panic attack', 'panic attacks', 'panic attack',
-            'someone has ptsd', 'ptsd', 'someone is depressed', 'depression', 'someone hallucinates',
-            'hallucinations', 'someone has a mental breakdown', 'someone has an eating disorder',
-            'eating disorders', 'eating disorder', 'there is a dissociation', 'someone dissociates',
-            'there is paranoia', 'someone has amnesia', 'someone is lonely', 'there is isolation',
-            'existential dread', 'there is existential dread'
-        ],
-        pattern: /\b(mental|psychiatr|institutionaliz|panic|ptsd|depress|hallucinat|eating disorder|dissociat|paranoia|amnesia|lonely|isolation|existential|psychisch|panik|ptbs|halluzination|essstörung|dissoziation|einsamkeit)\b/i
-    },
-    {
-        parent: 'Sucht & Substanzen',
-        keys: [
-            'drug abuse', 'drug use', 'there is drug use', 'someone uses drugs', 'someone overdoses',
-            'overdose', 'alcohol abuse', 'alcoholism', 'someone is an alcoholic', 'there is alcohol abuse',
-            'someone drinks alcohol', 'someone smokes', 'smoking', 'there is addiction', 'addiction',
-            'gambling', 'someone relapses', 'someone is drugged'
-        ],
-        pattern: /\b(drug|overdose|alcohol|smok|addict|gambl|relaps|drogen|überdosis|alkohol|rauchen|sucht|abhängigkeit|glücksspiel)\b/i
-    },
-    {
-        parent: 'Diskriminierung & Mobbing',
-        keys: [
-            'bullying', 'someone is bullied', 'there is bullying', 'cyberbullying', 'homophobia',
-            'there is homophobia', 'transphobia', 'there is transphobia', 'homophobia transphobia',
-            'someone is outed', 'someone is misgendered', 'someone is deadnamed', 'conversion therapy',
-            'racism', 'there is racism', 'there are racial slurs', 'racial slurs', 'antisemitism',
-            'there is antisemitism', 'sexism', 'there is sexism', 'misogyny', 'there is misogyny',
-            'there is hate speech', 'hate speech', 'xenophobia', 'there is a ableism', 'ableism',
-            'there is ableist language', 'the r word is used', 'body shaming', 'there is body shaming',
-            'fat jokes', 'there are fat jokes', 'someone is fat shamed', 'religious trauma',
-            'there is religious trauma', 'religious persecution'
-        ],
-        pattern: /\b(bully|homophob|transphob|outed|misgender|deadnam|conversion therapy|racis|racial|antisemit|sexis|misogyn|hate speech|xenophob|ableis|r word|body sham|fat joke|religious trauma|religious persecut|mobbing|rassism|hassrede|diskriminier|fremdenfeind|behindertenfeind)\b/i
-    },
-    {
-        parent: 'Sinne & Schreckmomente',
-        keys: [
+            // Sinne & Schreckmomente
             'flashing lights', 'there are flashing lights', 'flashing lights or images',
             'jumpscares', 'there are jump scares', 'there are jumpscares', 'jump scares',
             'claustrophobia', 'claustrophobic scenes', 'there are claustrophobic scenes',
             'someone is trapped', 'heights', 'there are heights', 'a fear of heights',
             'there is shaky cam', 'shaky cam', 'there is screaming', 'screaming',
             'loud noises', 'there are loud noises', 'deep water', 'there is deep water',
-            'there are thunderstorms', 'darkness'
-        ],
-        pattern: /\b(flashing|jumpscare|jump scare|claustrophob|trapped|heights|shaky cam|screaming|loud noise|deep water|thunderstorm|darkness|flackernd|schreckmoment|klaustrophob|höhenangst|wackelkamera|laute geräusche)\b/i
-    },
-    {
-        parent: 'Phobien & Horror-Motive',
-        keys: [
+            'there are thunderstorms', 'darkness',
+            // Phobien & Horror-Motive
             'there are spiders', 'spiders', 'there are snakes', 'snakes', 'there are bugs', 'insects',
             'there are rats', 'there are sharks', 'sharks', 'there are clowns', 'clowns',
             'there are ghosts', 'ghosts', 'there are zombies', 'zombies', 'there are dolls',
             'creepy dolls', 'there are demons', 'someone is possessed', 'possession',
-            'there is an exorcism', 'exorcism', 'a cult', 'cults', 'a haunting'
-        ],
-        pattern: /\b(spider|snake|bug|insect|rat|shark|clown|ghost|zombie|doll|demon|possess|exorcis|cult|haunt|spinnen|schlangen|insekten|ratten|haie|geister|puppen|dämon|besessen|exorzismus|sekte|spuk)\b/i
-    },
-    {
-        parent: 'Sexuelle Inhalte & Nacktheit',
-        keys: ['there is nudity', 'nudity', 'there are sex scenes', 'sex scenes', 'a sex scene', 'sex scene', 'sexual content'],
-        pattern: /\b(nudity|sex scene|sexual content|nacktheit|sexszen|sexuelle inhalte)\b/i
-    },
-    {
-        parent: 'Familien- & Beziehungskonflikte',
-        keys: [
-            'someone is cheated on', 'cheating', 'infidelity', 'there is a divorce', 'divorce',
-            'a parent abandons a child', 'someone is abandoned', 'someone is homeless', 'homelessness',
-            'there is poverty', 'poverty', 'someone is betrayed', 'there is infertility',
-            'there is foster care', 'someone is adopted'
-        ],
-        pattern: /\b(cheat|infidel|divorce|abandon|homeless|poverty|betray|infertilit|foster care|adopt|untreue|fremdgehen|scheidung|obdachlos|armut|verrat|unfruchtbar|pflegefamilie|adoption)\b/i
-    },
-    {
-        parent: 'Emotionale Handlung & Sprache',
-        keys: [
+            'there is an exorcism', 'exorcism', 'a cult', 'cults', 'a haunting',
+            // Sexuelle Inhalte & Nacktheit
+            'there is nudity', 'nudity', 'there are sex scenes', 'sex scenes', 'a sex scene', 'sex scene', 'sexual content',
+            // Emotionale Handlung & Sprache
             'there is a sad ending', 'sad ending', 'there is an unhappy ending', 'someone cries',
             'there is a cliffhanger', 'there is profanity', 'swearing', 'there is excessive swearing',
             'strong language', 'someone is ghosted', 'there is a time loop'
         ],
-        pattern: /\b(sad ending|unhappy ending|cries|cliffhanger|profanity|swearing|strong language|ghosted|time loop|trauriges ende|vulgäre sprache|starke sprache|zeitschleife)\b/i
+        pattern: /\b(flashing|strobe|jumpscare|jump scare|claustrophob|trapped|heights|shaky cam|scream|loud noise|deep water|ocean|thunderstorm|darkness|spider|snake|bug|insect|rat|shark|clown|ghost|zombie|vampire|monster|doll|demon|possess|exorcis|cult|haunt|witch|horror|scary|creepy|nudity|nude|sex scene|sexual content|erotic|sad ending|unhappy ending|cries|crying|cry|cliffhanger|profanity|swearing|swear|curse|strong language|ghosted|time loop|flackernd|schreckmoment|klaustrophob|höhenangst|wackelkamera|schreien|laute geräusche|tiefes wasser|gewitter|dunkelheit|spinnen|schlangen|insekten|ratten|haie|geister|puppen|dämon|besessen|exorzismus|sekte|spuk|nacktheit|sexszen|sexuelle inhalte|trauriges ende|weinen|vulgäre sprache|starke sprache|zeitschleife|kontaktabbruch)\b/i
     }
 ];
 
@@ -683,37 +644,73 @@ const DTDD_KEY_TO_PARENT = (() => {
 })();
 
 const DTDD_PARENT_TRANSLATIONS_EN = Object.freeze({
-    'Tierleid': 'Animal Harm',
-    'Suizid & Selbstverletzung': 'Suicide & Self-Harm',
-    'Sexuelle Gewalt': 'Sexual Violence',
-    'Häusliche Gewalt & Missbrauch': 'Domestic Violence & Abuse',
-    'Körperliche Gewalt & Waffen': 'Physical Violence & Weapons',
-    'Blut, Gore & Körperhorror': 'Blood, Gore & Body Horror',
-    'Tod & Verlust': 'Death & Loss',
+    'Gewalt, Missbrauch & Kriminalität': 'Violence, Abuse & Crime',
+    'Blut, Tod & Tierleid': 'Blood, Death & Animal Harm',
+    'Psychische Gesundheit, Sucht & Medizin': 'Mental Health, Addiction & Medical',
+    'Diskriminierung, Mobbing & Konflikte': 'Discrimination, Bullying & Conflict',
     'Krieg, Katastrophen & Unfälle': 'War, Disasters & Accidents',
-    'Medizin & Körper': 'Medical & Body',
-    'Psychische Gesundheit': 'Mental Health',
-    'Sucht & Substanzen': 'Addiction & Substances',
-    'Diskriminierung & Mobbing': 'Discrimination & Bullying',
-    'Sinne & Schreckmomente': 'Sensory & Jump Scares',
-    'Phobien & Horror-Motive': 'Phobias & Horror Motifs',
-    'Sexuelle Inhalte & Nacktheit': 'Sexual Content & Nudity',
-    'Familien- & Beziehungskonflikte': 'Family & Relationship Conflict',
-    'Emotionale Handlung & Sprache': 'Emotional Plot & Language'
+    'Horror, Sinne, Sexualität & Emotionen': 'Horror, Sensory, Sexual Content & Emotion'
 });
 
 const DTDD_PARENT_TRANSLATIONS_DE = Object.freeze(
     Object.fromEntries(Object.entries(DTDD_PARENT_TRANSLATIONS_EN).map(([de, en]) => [en, de]))
 );
 
+// Migration der bisherigen 17 Kategorien (de-CH & en) auf die 6 Hauptkategorien
+const DTDD_LEGACY_PARENT_MAP = Object.freeze({
+    'Tierleid': 'Blut, Tod & Tierleid',
+    'Animal Harm': 'Blut, Tod & Tierleid',
+    'Blut, Gore & Körperhorror': 'Blut, Tod & Tierleid',
+    'Blood, Gore & Body Horror': 'Blut, Tod & Tierleid',
+    'Tod & Verlust': 'Blut, Tod & Tierleid',
+    'Death & Loss': 'Blut, Tod & Tierleid',
+    'Suizid & Selbstverletzung': 'Psychische Gesundheit, Sucht & Medizin',
+    'Suicide & Self-Harm': 'Psychische Gesundheit, Sucht & Medizin',
+    'Medizin & Körper': 'Psychische Gesundheit, Sucht & Medizin',
+    'Medical & Body': 'Psychische Gesundheit, Sucht & Medizin',
+    'Psychische Gesundheit': 'Psychische Gesundheit, Sucht & Medizin',
+    'Mental Health': 'Psychische Gesundheit, Sucht & Medizin',
+    'Sucht & Substanzen': 'Psychische Gesundheit, Sucht & Medizin',
+    'Addiction & Substances': 'Psychische Gesundheit, Sucht & Medizin',
+    'Sexuelle Gewalt': 'Gewalt, Missbrauch & Kriminalität',
+    'Sexual Violence': 'Gewalt, Missbrauch & Kriminalität',
+    'Häusliche Gewalt & Missbrauch': 'Gewalt, Missbrauch & Kriminalität',
+    'Domestic Violence & Abuse': 'Gewalt, Missbrauch & Kriminalität',
+    'Körperliche Gewalt & Waffen': 'Gewalt, Missbrauch & Kriminalität',
+    'Physical Violence & Weapons': 'Gewalt, Missbrauch & Kriminalität',
+    'Krieg, Katastrophen & Unfälle': 'Krieg, Katastrophen & Unfälle',
+    'War, Disasters & Accidents': 'Krieg, Katastrophen & Unfälle',
+    'Diskriminierung & Mobbing': 'Diskriminierung, Mobbing & Konflikte',
+    'Discrimination & Bullying': 'Diskriminierung, Mobbing & Konflikte',
+    'Familien- & Beziehungskonflikte': 'Diskriminierung, Mobbing & Konflikte',
+    'Family & Relationship Conflict': 'Diskriminierung, Mobbing & Konflikte',
+    'Sinne & Schreckmomente': 'Horror, Sinne, Sexualität & Emotionen',
+    'Sensory & Jump Scares': 'Horror, Sinne, Sexualität & Emotionen',
+    'Phobien & Horror-Motive': 'Horror, Sinne, Sexualität & Emotionen',
+    'Phobias & Horror Motifs': 'Horror, Sinne, Sexualität & Emotionen',
+    'Sexuelle Inhalte & Nacktheit': 'Horror, Sinne, Sexualität & Emotionen',
+    'Sexual Content & Nudity': 'Horror, Sinne, Sexualität & Emotionen',
+    'Emotionale Handlung & Sprache': 'Horror, Sinne, Sexualität & Emotionen',
+    'Emotional Plot & Language': 'Horror, Sinne, Sexualität & Emotionen'
+});
+
+function canonicalizeTriggerParentDe(label) {
+    const clean = toSwissGerman(String(label || '').trim());
+    if (!clean) return '';
+    if (DTDD_PARENT_TRANSLATIONS_EN[clean]) return clean;
+    if (DTDD_PARENT_TRANSLATIONS_DE[clean]) return DTDD_PARENT_TRANSLATIONS_DE[clean];
+    if (DTDD_LEGACY_PARENT_MAP[clean]) return DTDD_LEGACY_PARENT_MAP[clean];
+    return '';
+}
+
 function localizeTriggerParent(parentLabel, langOverride) {
     const lang = langOverride || (typeof getAppLanguage === 'function' ? getAppLanguage() : 'de-CH');
-    const clean = String(parentLabel || '').trim();
-    if (!clean) return '';
+    const canonicalDe = canonicalizeTriggerParentDe(parentLabel);
+    if (!canonicalDe) return '';
     if (lang === 'en') {
-        return DTDD_PARENT_TRANSLATIONS_EN[clean] || clean;
+        return DTDD_PARENT_TRANSLATIONS_EN[canonicalDe] || canonicalDe;
     }
-    return toSwissGerman(DTDD_PARENT_TRANSLATIONS_DE[clean] || clean);
+    return canonicalDe;
 }
 
 function getEnglishTriggerLabel(t) {
@@ -723,19 +720,20 @@ function getEnglishTriggerLabel(t) {
 }
 
 function resolveTriggerParentLabel(t, deLabel) {
-    if (t && t.parentCategory) return toSwissGerman(t.parentCategory);
     const candidates = [t?.enShort, t?.enName, t?.enQuestion, t?.deName, deLabel].filter(Boolean);
     for (const c of candidates) {
         const key = normalizeDtddTopicKey(c);
         const stripped = key.replace(/^(does|do|is|are|was|were|will)\s+/, '').replace(/^(there is|there are)\s+/, '');
-        if (DTDD_KEY_TO_PARENT[key]) return toSwissGerman(DTDD_KEY_TO_PARENT[key]);
-        if (DTDD_KEY_TO_PARENT[stripped]) return toSwissGerman(DTDD_KEY_TO_PARENT[stripped]);
+        if (DTDD_KEY_TO_PARENT[key]) return DTDD_KEY_TO_PARENT[key];
+        if (DTDD_KEY_TO_PARENT[stripped]) return DTDD_KEY_TO_PARENT[stripped];
     }
     const combined = `${candidates.join(' ')} ${deLabel || ''}`;
     for (const rule of DTDD_PARENT_RULES) {
-        if (rule.pattern.test(combined)) return toSwissGerman(rule.parent);
+        if (rule.pattern.test(combined)) return rule.parent;
     }
-    return toSwissGerman(deLabel || 'Unbekannter Trigger');
+    const fromStored = canonicalizeTriggerParentDe(t?.parentCategory || '');
+    if (fromStored) return fromStored;
+    return '';
 }
 
 // ===== localStorage-Uebersetzungscache (de-CH) =====
@@ -917,8 +915,7 @@ function getTriggerDisplay(t) {
 
     if (lang === 'en') {
         const label = enLabel || deLabel;
-        const parent = DTDD_PARENT_TRANSLATIONS_EN[parentDe]
-            || (parentDe === deLabel ? label : localizeTriggerParent(parentDe, 'en'));
+        const parent = parentDe ? (DTDD_PARENT_TRANSLATIONS_EN[parentDe] || localizeTriggerParent(parentDe, 'en')) : '';
         return {
             de: label,
             deLabel,
