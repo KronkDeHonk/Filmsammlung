@@ -103,9 +103,28 @@ const EXPORT_COLUMNS = [
     { key: 'triggers', label: 'Triggerwarnungen (DoesTheDogDie – de-CH)', width: 60 },
     { key: 'triggersChecked', label: 'Trigger-Prüfstatus', width: 16 },
     { key: 'dtddLink', label: 'DoesTheDogDie-Link', width: 45 },
+    { key: 'tmdbLink', label: 'TMDB-Link', width: 42 },
     { key: 'source', label: 'Datenquelle', width: 15 }
 ];
 const DEFAULT_EXPORT_COLUMNS = ['title', 'originalTitle', 'year', 'fsk', 'genres', 'director', 'runtime', 'shelf', 'series', 'triggers', 'triggersChecked'];
+
+// Kanonischer TMDB-Link (direkt per ID, sonst Fallback auf TMDB-Suche)
+function buildTmdbMovieLink(movie) {
+    const rawId = movie && movie.id != null ? String(movie.id).trim() : '';
+    if (/^\d+$/.test(rawId) && Number(rawId) > 0) {
+        return {
+            url: `https://www.themoviedb.org/movie/${rawId}`,
+            isDirect: true,
+            tmdbId: Number(rawId)
+        };
+    }
+    const query = String((movie && (movie.originalTitle || movie.title)) || '').trim();
+    return {
+        url: `https://www.themoviedb.org/search?query=${encodeURIComponent(query)}`,
+        isDirect: false,
+        tmdbId: null
+    };
+}
 
 // Englisch -> Schweizer Hochdeutsch (de-CH, immer ss statt ß): DoesTheDogDie-Themen
 const DTDD_TOPIC_TRANSLATIONS_DE = {
@@ -979,6 +998,7 @@ const DEFAULT_SETTINGS = {
     exportFormat: 'xlsx',
     exportGroupBy: '',
     exportIncludePosters: true,
+    exportIncludeTmdbQr: false,
     showTrailersInDetails: true
 };
 

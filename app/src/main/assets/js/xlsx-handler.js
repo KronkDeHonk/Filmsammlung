@@ -82,6 +82,8 @@ function detectImportColumnMap(headerRow) {
             map.triggersChecked = idx; recognized++;
         } else if (map.dtddLink == null && (h.includes('doesthedogdie') || h === 'dtdd link' || h === 'dtdd')) {
             map.dtddLink = idx; recognized++;
+        } else if (map.tmdbLink == null && (h === 'tmdb link' || h === 'tmdb url' || h === 'tmdb' || h === 'themoviedb')) {
+            map.tmdbLink = idx; recognized++;
         } else if (map.source == null && (h === 'datenquelle' || h === 'source' || h === 'quelle')) {
             map.source = idx; recognized++;
         }
@@ -184,6 +186,10 @@ function buildImportedMovieRecord(row, colMap) {
         ? dtddLink
         : buildDtddSearchUrl(originalTitle || title);
 
+    const tmdbLink = get('tmdbLink');
+    const tmdbMatch = tmdbLink.match(/themoviedb\.org\/movie\/(\d+)/i);
+    const importedTmdbId = tmdbMatch ? Number(tmdbMatch[1]) : null;
+
     const sourceRaw = get('source');
     const seriesRaw = get('series');
     const collectionName = seriesRaw ? seriesRaw.split(/[–;]/)[0].trim() : null;
@@ -194,7 +200,7 @@ function buildImportedMovieRecord(row, colMap) {
 
     return {
         movie: {
-            id: null,
+            id: importedTmdbId,
             title,
             originalTitle: originalTitle || '',
             year,
@@ -464,6 +470,9 @@ function mergeImportedAndFetchedMovie(imported, fetched) {
     if (imported.runtime && !merged.runtime) merged.runtime = imported.runtime;
     if (imported.voteAverage > 0 && !merged.voteAverage) merged.voteAverage = imported.voteAverage;
     if (imported.triggersChecked) merged.triggersChecked = true;
+    if (imported.id && !merged.id) {
+        merged.id = imported.id;
+    }
     if (imported.dtddUrl && !merged.dtddUrl) {
         merged.dtddUrl = imported.dtddUrl;
         merged.dtddMediaId = imported.dtddMediaId;
@@ -560,6 +569,62 @@ async function runConfirmedImport() {
 
 // ===== Export: Spaltenwerte, Sortierung, Download =====
 
+function getExportColumnLabel(col) {
+    if (!col) return '';
+    const tr = (k, fb) => (typeof t === 'function' ? t(k, fb) : fb);
+    if (col.key === 'triggers') return tr('export_col_triggers', 'Triggerwarnungen (6 Hauptkategorien)');
+    if (col.key === 'tmdbLink') return tr('export_col_tmdb_link', 'TMDB-Link');
+    return col.label;
+}
+
+function getStrictExportTriggerGroups(movie) {
+    const lang = typeof getAppLanguage === 'function' ? getAppLanguage() : 'de-CH';
+    const labels = [];
+    const seen = new Set();
+    const pushCanonical = (rawParent) => {
+        const localized = typeof localizeTriggerParent === 'function'
+            ? localizeTriggerParent(rawParent, lang)
+            : '';
+        if (localized && !seen.has(localized)) {
+            seen.add(localized);
+            labels.push(localized);
+        }
+    };
+    if (typeof getConsolidatedTriggers === 'function') {
+        for (const g of getConsolidatedTriggers(movie)) {
+            pushCanonical(g && g.parent);
+        }
+    } else {
+        for (const trItem of (movie.dtddTriggers || [])) {
+            if (trItem && trItem.enabled === false) continue;
+            const disp = typeof getTriggerDisplay === 'function' ? getTriggerDisplay(trItem) : null;
+            if (disp && disp.parent) pushCanonical(disp.parent);
+        }
+    }
+    return labels;
+}
+
+function buildSafeTmdbQrUrl(movie) {
+    const linkInfo = buildTmdbMovieLink(movie);
+    const maxBytes = (typeof QrCodeSvg !== 'undefined' && QrCodeSvg.maxBytes) ? QrCodeSvg.maxBytes : 213;
+    if (linkInfo.isDirect) return linkInfo;
+    const encLen = (s) => (typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(s).length : unescape(encodeURIComponent(s)).length);
+    if (encLen(linkInfo.url) <= maxBytes) return linkInfo;
+    const prefix = 'https://www.themoviedb.org/search?query=';
+    const chars = Array.from(String((movie && (movie.originalTitle || movie.title)) || '').trim());
+    let truncated = '';
+    for (const ch of chars) {
+        const next = truncated + ch;
+        if (encLen(prefix + encodeURIComponent(next)) > maxBytes) break;
+        truncated = next;
+    }
+    return {
+        url: prefix + encodeURIComponent(truncated),
+        isDirect: false,
+        tmdbId: null
+    };
+}
+
 function getExportCellValue(movie, key, seriesStatus) {
     switch (key) {
         case 'title': return movie.title || '';
@@ -573,18 +638,10 @@ function getExportCellValue(movie, key, seriesStatus) {
         case 'shelf': return movie.shelfCategory ? toSwissGerman(movie.shelfCategory) : '';
         case 'series': return typeof getSeriesExportText === 'function' ? getSeriesExportText(movie, seriesStatus) : (movie.collectionName || '');
         case 'note': return movie.note || '';
-        case 'triggers': {
-            const consolidated = typeof getConsolidatedTriggers === 'function'
-                ? getConsolidatedTriggers(movie).map(g => `${g.parent}${g.count > 1 ? ` (${g.count})` : ''}${!g.allTranslated ? ' (EN)' : ''}`)
-                : (movie.dtddTriggers || []).filter(t => t.enabled !== false).map(t => {
-                    const disp = getTriggerDisplay(t);
-                    return disp.parent ? disp.parent + (disp.translated === false ? ' (EN)' : '') : '';
-                }).filter(Boolean);
-            const custom = (movie.customTriggers || []).map(c => toSwissGerman(c));
-            return [...new Set([...consolidated, ...custom])].join(', ');
-        }
+        case 'triggers': return getStrictExportTriggerGroups(movie).join(', ');
         case 'triggersChecked': return movie.triggersChecked ? 'Geprüft' : 'Ungeprüft';
         case 'dtddLink': return movie.dtddUrl || movie.dtddSearchUrl || buildDtddSearchUrl(movie.originalTitle || movie.title);
+        case 'tmdbLink': return buildTmdbMovieLink(movie).url;
         case 'source': return movie.source || '';
         default: return '';
     }
@@ -594,9 +651,7 @@ function sortMoviesForExport(list, sortValue) {
     const locale = settings.sortLocale === 'en' ? 'en-US' : 'de-CH';
     const categories = getShelfCategories();
     const fskVal = m => (m.fsk === 'unknown' || m.fsk == null ? 99 : m.fsk);
-    const triggerCount = m => (typeof getConsolidatedTriggers === 'function'
-        ? getConsolidatedTriggers(m).length
-        : (m.dtddTriggers || []).filter(t => t.enabled !== false).length) + (m.customTriggers || []).length;
+    const triggerCount = m => getStrictExportTriggerGroups(m).length;
 
     return list.slice().sort((a, b) => {
         switch (sortValue) {
@@ -640,7 +695,9 @@ function getPrintGroupLabel(movie, groupBy) {
     return '';
 }
 
-function buildPrintSheetHtml(list, columns, groupBy, includePosters, scope) {
+function buildPrintSheetHtml(list, columns, groupBy, includePosters, scope, includeTmdbQr) {
+    const tr = (k, fb) => (typeof t === 'function' ? t(k, fb) : fb);
+    const showQr = Boolean(includeTmdbQr) && typeof QrCodeSvg !== 'undefined' && typeof QrCodeSvg.generateSvg === 'function';
     const seriesStatus = columns.some(c => c.key === 'series') && typeof computeSeriesStatus === 'function'
         ? computeSeriesStatus()
         : null;
@@ -648,11 +705,12 @@ function buildPrintSheetHtml(list, columns, groupBy, includePosters, scope) {
         ? 'Ausgewählte Filme'
         : (scope === 'filtered' ? 'Aktuell gefilterte Filme' : 'Alle Filme');
     const dateStr = new Date().toLocaleDateString('de-CH');
-    const totalCols = columns.length + (includePosters ? 1 : 0);
+    const totalCols = columns.length + (includePosters ? 1 : 0) + (showQr ? 1 : 0);
 
     const headerCells = [
         ...(includePosters ? ['<th style="width:36px;">Bild</th>'] : []),
-        ...columns.map(c => `<th>${escapeHtml(c.label)}</th>`)
+        ...columns.map(c => `<th>${escapeHtml(getExportColumnLabel(c))}</th>`),
+        ...(showQr ? [`<th class="print-qr-cell">${escapeHtml(tr('print_qr_header', 'TMDB-QR'))}</th>`] : [])
     ].join('');
 
     const renderPrintRow = (movie) => {
@@ -676,11 +734,35 @@ function buildPrintSheetHtml(list, columns, groupBy, includePosters, scope) {
             if (col.key === 'title') {
                 return `<td><b>${escapeHtml(movie.title || '')}</b></td>`;
             }
+            if (col.key === 'tmdbLink') {
+                const linkInfo = buildTmdbMovieLink(movie);
+                const label = linkInfo.isDirect
+                    ? `TMDB #${linkInfo.tmdbId}`
+                    : tr('print_tmdb_search', 'TMDB-Suche');
+                const titleAttr = linkInfo.isDirect
+                    ? tr('print_tmdb_direct_title', 'TMDB-Filmseite öffnen')
+                    : tr('print_tmdb_search_title', 'Auf TMDB suchen (keine TMDB-ID gespeichert)');
+                return `<td><a class="print-tmdb-link" href="${escapeHtml(linkInfo.url)}" target="_blank" rel="noopener" title="${escapeHtml(titleAttr)}">${escapeHtml(label)}</a></td>`;
+            }
             const val = getExportCellValue(movie, col.key, seriesStatus);
             return `<td>${val !== '' && val != null ? escapeHtml(String(val)) : '–'}</td>`;
         }).join('');
 
-        return `<tr>${posterCell}${cells}</tr>`;
+        let qrCell = '';
+        if (showQr) {
+            const qrInfo = buildSafeTmdbQrUrl(movie);
+            const qrLabel = qrInfo.isDirect
+                ? `TMDB #${qrInfo.tmdbId}`
+                : `${tr('print_tmdb_search', 'TMDB-Suche')}: ${movie.title || ''}`;
+            const svg = QrCodeSvg.generateSvg(qrInfo.url, {
+                className: 'print-qr-svg',
+                quietZone: 2,
+                ariaLabel: qrLabel
+            });
+            qrCell = `<td class="print-qr-cell">${svg || '–'}</td>`;
+        }
+
+        return `<tr>${posterCell}${cells}${qrCell}</tr>`;
     };
 
     let bodyHtml = '';
@@ -723,7 +805,7 @@ function cleanupCustomPrint() {
 window.onNativePrintFinished = cleanupCustomPrint;
 window.addEventListener('afterprint', cleanupCustomPrint);
 
-function printMovies(scope, sortValue, columnKeys, groupBy, includePosters) {
+function printMovies(scope, sortValue, columnKeys, groupBy, includePosters, includeTmdbQr) {
     const source = getExportSourceMovies(scope);
     if (source.length === 0) {
         throw new Error('Keine Filme für die ausgewählte Option vorhanden.');
@@ -737,7 +819,7 @@ function printMovies(scope, sortValue, columnKeys, groupBy, includePosters) {
         throw new Error('Druckbereich konnte nicht initialisiert werden.');
     }
 
-    sheet.innerHTML = buildPrintSheetHtml(list, columns, groupBy, includePosters, scope);
+    sheet.innerHTML = buildPrintSheetHtml(list, columns, groupBy, includePosters, scope, includeTmdbQr);
     sheet.setAttribute('aria-hidden', 'false');
     document.body.classList.add('custom-print-active');
 
@@ -764,7 +846,7 @@ function exportMovies(format, scope, sortValue, columnKeys) {
     const columns = EXPORT_COLUMNS.filter(c => columnKeys.includes(c.key));
     if (columns.length === 0) throw new Error('Bitte mindestens eine Spalte auswählen.');
 
-    const header = columns.map(c => c.label);
+    const header = columns.map(c => getExportColumnLabel(c));
     const seriesStatus = columnKeys.includes('series') && typeof computeSeriesStatus === 'function' ? computeSeriesStatus() : null;
     const rows = list.map(m => columns.map(c => getExportCellValue(m, c.key, seriesStatus)));
     const timestamp = new Date().toISOString().slice(0, 10);
@@ -840,12 +922,17 @@ function openExportDialog(format, forcedScope) {
         posterCheck.checked = settings.exportIncludePosters !== false;
     }
 
+    const qrCheck = document.getElementById('export-pdf-tmdb-qr');
+    if (qrCheck) {
+        qrCheck.checked = settings.exportIncludeTmdbQr === true;
+    }
+
     const selectedCols = Array.isArray(settings.exportColumns) && settings.exportColumns.length ? settings.exportColumns : DEFAULT_EXPORT_COLUMNS;
     const container = document.getElementById('export-columns');
     container.innerHTML = EXPORT_COLUMNS.map(c => `
         <label class="export-col">
             <input type="checkbox" value="${c.key}" ${selectedCols.includes(c.key) ? 'checked' : ''}>
-            <span>${escapeHtml(c.label)}</span>
+            <span>${escapeHtml(getExportColumnLabel(c))}</span>
         </label>`).join('');
 
     updateExportSummary();
@@ -895,6 +982,7 @@ function runExport() {
     const sortValue = document.getElementById('export-dialog-sort').value;
     const groupBy = document.getElementById('export-dialog-group')?.value || '';
     const includePosters = document.getElementById('export-pdf-posters')?.checked !== false;
+    const includeTmdbQr = document.getElementById('export-pdf-tmdb-qr')?.checked === true;
     const columnKeys = [...document.querySelectorAll('#export-columns input:checked')].map(cb => cb.value);
 
     if (columnKeys.length === 0) {
@@ -909,12 +997,13 @@ function runExport() {
     if (format === 'pdf') {
         settings.exportGroupBy = groupBy;
         settings.exportIncludePosters = includePosters;
+        settings.exportIncludeTmdbQr = includeTmdbQr;
     }
     saveSettings();
 
     try {
         if (format === 'pdf') {
-            const count = printMovies(scope, sortValue, columnKeys, groupBy, includePosters);
+            const count = printMovies(scope, sortValue, columnKeys, groupBy, includePosters, includeTmdbQr);
             dialog.close();
             showToast(`Druck- / PDF-Ansicht für ${count} Film(e) wird geöffnet…`);
         } else {

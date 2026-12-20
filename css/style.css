@@ -1840,6 +1840,29 @@ tr.row-selected {
         color: #64748b;
         font-size: 10pt;
     }
+
+    .print-qr-cell {
+        width: 18mm;
+        text-align: center !important;
+        padding: 3px 4px !important;
+    }
+
+    .print-qr-svg {
+        width: 16mm;
+        height: 16mm;
+        display: block;
+        margin: 0 auto;
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .print-tmdb-link {
+        color: #0369a1 !important;
+        text-decoration: underline;
+        word-break: break-word;
+        font-weight: 600;
+    }
 }
 
 /* App Footer: TMDB Attribution & Legal Links */
