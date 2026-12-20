@@ -2169,3 +2169,76 @@ tr.row-selected {
     border: 0;
     display: block;
 }
+
+/* ===== Hintergrund Trigger-Check Banner ===== */
+.trigger-check-banner {
+    margin: 10px 0 14px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(79, 70, 229, 0.35);
+    background: rgba(79, 70, 229, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.trigger-check-banner-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.trigger-check-banner-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1 1 220px;
+}
+
+.trigger-check-banner-info strong {
+    font-size: 0.92rem;
+    color: var(--text);
+}
+
+.trigger-check-banner-meta {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.trigger-check-banner-progress {
+    width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--border);
+    overflow: hidden;
+}
+
+.trigger-check-banner-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: var(--primary);
+    transition: width 0.25s ease;
+}
+
+@media (max-width: 520px) {
+    .trigger-check-banner-top {
+        align-items: flex-start;
+    }
+    #btn-stop-trigger-check {
+        width: 100%;
+    }
+}
+
+@media print {
+    .trigger-check-banner {
+        display: none !important;
+    }
+}
+

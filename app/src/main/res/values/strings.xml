@@ -6,4 +6,7 @@
     <string name="widget_empty_subtitle">App öffnen und Filme hinzufügen</string>
     <string name="widget_next_label">🎲 Neu</string>
     <string name="widget_label">Zufallsfilm</string>
+    <string name="trigger_check_channel_name">Trigger-Check Hintergrunddienst</string>
+    <string name="trigger_check_channel_desc">Zeigt den Fortschritt der Triggerwarnungs-Prüfung im Hintergrund an.</string>
+    <string name="trigger_check_stop_action">Stoppen</string>
 </resources>

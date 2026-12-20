@@ -31,6 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const editForm = document.getElementById('edit-form');
     if (editForm) editForm.addEventListener('submit', handleEditSubmit);
     if (typeof initSync === 'function') initSync();
+    if (typeof consumeAndroidPendingTriggerResults === 'function') consumeAndroidPendingTriggerResults();
 });
 
 // Vorhandene Trigger ohne de-CH Uebersetzung beim Start einmalig als Batch nachuebersetzen
@@ -2819,8 +2820,294 @@ function lookupDtdd(index) {
     return runTerminalAction('DTDD-Suche (Einzelfilm)', () => lookupDtddImpl(index));
 }
 
+let webTriggerCheckRunning = false;
+let webTriggerCheckAbort = false;
+let lastTriggerCheckBannerState = null;
+let lastAndroidCompletionSignature = '';
+let androidDrainInFlight = false;
+let androidDrainPending = false;
+
+function hasAndroidTriggerCheckBridge() {
+    return typeof window !== 'undefined'
+        && !!window.AndroidTriggerCheckBridge
+        && typeof window.AndroidTriggerCheckBridge.startBackgroundCheck === 'function';
+}
+
+function buildTriggerClientKey(movie) {
+    if (!movie) return '';
+    return `${String(movie.id || '')}|${normalizeTitleKey(movie.title || '')}|${movie.year || ''}`;
+}
+
+function findMovieByTriggerClientKey(clientKey) {
+    if (!clientKey) return null;
+    return movies.find(m => buildTriggerClientKey(m) === clientKey && !m.dtddFetchedAt)
+        || movies.find(m => buildTriggerClientKey(m) === clientKey)
+        || null;
+}
+
+function recordDtddUsageBatch(delta) {
+    const n = parseInt(delta, 10) || 0;
+    if (n <= 0) return;
+    const u = getDtddUsage();
+    u.count += n;
+    try { localStorage.setItem(DTDD_USAGE_KEY, JSON.stringify(u)); } catch (e) {}
+    updateDtddUsageStatus();
+}
+
+function mapRawAndroidTriggers(rawTriggers) {
+    if (!Array.isArray(rawTriggers)) return [];
+    return rawTriggers.map(item => {
+        const enName = String(item.enName || '');
+        const enShort = String(item.enShort || '');
+        const enQuestion = String(item.enQuestion || '');
+        const tr = typeof translateDtddTopic === 'function'
+            ? translateDtddTopic(enShort, enName, enQuestion)
+            : { de: enShort || enName || enQuestion, translated: false };
+        const parentCategory = typeof resolveTriggerParentLabel === 'function'
+            ? resolveTriggerParentLabel({ enShort, enName, enQuestion, deName: tr.de }, tr.de)
+            : tr.de;
+        return {
+            topicId: item.topicId ?? null,
+            enName: enName || enQuestion || enShort,
+            enShort,
+            enQuestion,
+            deName: tr.de,
+            parentCategory,
+            translated: tr.translated,
+            yesVotes: Number(item.yesVotes || 0),
+            noVotes: Number(item.noVotes || 0),
+            comment: String(item.comment || '').slice(0, 500),
+            enabled: item.enabled !== false
+        };
+    });
+}
+
+function renderTriggerCheckBanner(state) {
+    const banner = document.getElementById('trigger-check-banner');
+    const titleEl = document.getElementById('trigger-check-banner-title');
+    const metaEl = document.getElementById('trigger-check-banner-meta');
+    const fillEl = document.getElementById('trigger-check-banner-fill');
+    const stopBtn = document.getElementById('btn-stop-trigger-check');
+
+    if (!state || !state.visible) {
+        lastTriggerCheckBannerState = null;
+        if (banner) banner.style.display = 'none';
+        return;
+    }
+
+    lastTriggerCheckBannerState = { ...state };
+    if (!banner) return;
+
+    const done = Math.max(0, Number(state.done || 0));
+    const total = Math.max(1, Number(state.total || 1));
+    const pct = Math.min(100, Math.max(0, Math.round((done / total) * 100)));
+    const left = Math.max(0, getDtddLimits().perMonth - getDtddUsage().count);
+    const titleKey = state.mode === 'android' ? 'trigger_bg_running_android' : 'trigger_bg_running_web';
+    const defaultTitle = state.mode === 'android'
+        ? `🔍 Trigger-Check läuft im Hintergrund (${done}/${total})…`
+        : `🔍 Trigger-Check läuft (${done}/${total})…`;
+
+    if (titleEl) {
+        titleEl.textContent = typeof t === 'function'
+            ? t(titleKey, defaultTitle, { done, total })
+            : defaultTitle;
+    }
+    if (metaEl) {
+        const curTitle = String(state.currentTitle || '').trim();
+        if (curTitle) {
+            metaEl.textContent = typeof t === 'function'
+                ? t('trigger_bg_meta', 'Aktuell: {title} · Monatsbudget übrig: {left}', { title: curTitle, left })
+                : `Aktuell: ${curTitle} · Monatsbudget übrig: ${left}`;
+        } else {
+            metaEl.textContent = typeof t === 'function'
+                ? t('trigger_bg_meta_no_title', 'Monatsbudget übrig: {left} Anfragen', { left })
+                : `Monatsbudget übrig: ${left} Anfragen`;
+        }
+    }
+    if (fillEl) fillEl.style.width = `${pct}%`;
+    if (stopBtn) {
+        stopBtn.disabled = !!state.stopping;
+        stopBtn.textContent = typeof t === 'function' ? t('trigger_bg_stop_btn', '⏹ Stoppen') : '⏹ Stoppen';
+    }
+    banner.style.display = 'flex';
+}
+
+function buildTriggerCheckDoneMessage(checked, stopReason) {
+    const left = Math.max(0, getDtddLimits().perMonth - getDtddUsage().count);
+    let stoppedText = '';
+    if (stopReason) {
+        const reasonLabel = stopReason === 'cancelled'
+            ? (typeof t === 'function' ? t('trigger_bg_stopped_label', 'Gestoppt') : 'Gestoppt')
+            : getDtddStatusText(stopReason);
+        stoppedText = typeof t === 'function'
+            ? t('dtdd_check_remaining_stopped', ' (abgebrochen: {reason})', { reason: reasonLabel })
+            : ` (abgebrochen: ${reasonLabel})`;
+    }
+    return typeof t === 'function'
+        ? t('dtdd_check_remaining_done', '{checked} Filme geprüft{stopped}. Verbleibend diesen Monat: {left} Anfragen.', {
+            checked,
+            stopped: stoppedText,
+            left
+        })
+        : `${checked} Filme geprüft${stoppedText}. Verbleibend diesen Monat: ${left} Anfragen.`;
+}
+
+async function consumeAndroidPendingTriggerResults() {
+    if (!hasAndroidTriggerCheckBridge()) return;
+    if (androidDrainInFlight) {
+        androidDrainPending = true;
+        return;
+    }
+    androidDrainInFlight = true;
+    try {
+        do {
+            androidDrainPending = false;
+            let rawJson = '{}';
+            try {
+                rawJson = window.AndroidTriggerCheckBridge.drainPendingResults() || '{}';
+            } catch (e) {
+                break;
+            }
+            let payload = null;
+            try { payload = JSON.parse(rawJson); } catch (e) { payload = null; }
+            if (!payload || typeof payload !== 'object') break;
+
+            if (payload.requestsUsed > 0) {
+                recordDtddUsageBatch(payload.requestsUsed);
+            }
+
+            const rawResults = Array.isArray(payload.results) ? payload.results : [];
+            const prepared = [];
+            const untranslatedPool = [];
+
+            for (const item of rawResults) {
+                if (!item || typeof item !== 'object') continue;
+                const movie = findMovieByTriggerClientKey(item.clientKey);
+                if (!movie) continue;
+                const mappedTriggers = mapRawAndroidTriggers(item.triggers);
+                for (const tr of mappedTriggers) {
+                    if (!tr.translated) untranslatedPool.push(tr);
+                }
+                prepared.push({ movie, item, mappedTriggers });
+            }
+
+            if (untranslatedPool.length > 0 && typeof translateMissingDtddTopics === 'function') {
+                try {
+                    await translateMissingDtddTopics(untranslatedPool);
+                } catch (e) {}
+            }
+
+            const updatedMovies = [];
+            for (const entry of prepared) {
+                if (entry.item.imdbId && !entry.movie.imdbId) entry.movie.imdbId = entry.item.imdbId;
+                if (entry.item.englishTitle && !entry.movie.englishTitle) entry.movie.englishTitle = entry.item.englishTitle;
+                applyDtddResult(entry.movie, {
+                    found: !!entry.item.found,
+                    mediaId: entry.item.mediaId ?? null,
+                    url: entry.item.url || null,
+                    searchUrl: entry.item.searchUrl || buildDtddSearchUrl(entry.movie.englishTitle || entry.movie.originalTitle || entry.movie.title),
+                    triggers: entry.mappedTriggers,
+                    reason: entry.item.reason || 'error',
+                    fetchedAt: entry.item.fetchedAt || new Date().toISOString()
+                });
+                updatedMovies.push(entry.movie);
+            }
+
+            if (updatedMovies.length > 0) {
+                saveMovies(movies);
+                if (typeof syncOnMoviesUpserted === 'function') {
+                    try { syncOnMoviesUpserted(updatedMovies); } catch (e) {}
+                }
+                applyFilters();
+            }
+
+            const st = payload.status && typeof payload.status === 'object' ? payload.status : null;
+            if (st) {
+                const wasBannerVisible = !!(lastTriggerCheckBannerState && lastTriggerCheckBannerState.visible);
+                if (st.running) {
+                    renderTriggerCheckBanner({
+                        visible: true,
+                        mode: 'android',
+                        done: Number(st.done || 0),
+                        total: Number(st.total || 0),
+                        currentTitle: String(st.currentTitle || '')
+                    });
+                } else {
+                    renderTriggerCheckBanner({ visible: false });
+                    if (st.finishedAt && Number(st.total || 0) > 0) {
+                        const sig = `${st.finishedAt}:${st.done}:${st.total}:${st.stopReason || ''}`;
+                        if (sig !== lastAndroidCompletionSignature && (updatedMovies.length > 0 || wasBannerVisible)) {
+                            lastAndroidCompletionSignature = sig;
+                            showToast(buildTriggerCheckDoneMessage(Number(st.done || 0), st.stopReason || ''), { durationMs: 5000 });
+                        } else {
+                            lastAndroidCompletionSignature = sig;
+                        }
+                    }
+                }
+            }
+        } while (androidDrainPending);
+    } finally {
+        androidDrainInFlight = false;
+    }
+}
+
+window.onAndroidTriggerCheckUpdate = function () {
+    consumeAndroidPendingTriggerResults();
+};
+
+function stopBackgroundTriggerCheck() {
+    if (hasAndroidTriggerCheckBridge()) {
+        try {
+            const st = JSON.parse(window.AndroidTriggerCheckBridge.getStatus() || '{}');
+            if (st && st.running) {
+                window.AndroidTriggerCheckBridge.stopBackgroundCheck();
+                renderTriggerCheckBanner({
+                    ...(lastTriggerCheckBannerState || { visible: true, mode: 'android', done: Number(st.done || 0), total: Number(st.total || 0) }),
+                    visible: true,
+                    stopping: true
+                });
+                showToast(typeof t === 'function' ? t('trigger_bg_stopping', 'Trigger-Check wird gestoppt…') : 'Trigger-Check wird gestoppt…');
+                return;
+            }
+        } catch (e) {}
+    }
+    if (webTriggerCheckRunning) {
+        webTriggerCheckAbort = true;
+        renderTriggerCheckBanner({
+            ...(lastTriggerCheckBannerState || { visible: true, mode: 'web', done: 0, total: 1 }),
+            visible: true,
+            stopping: true
+        });
+        showToast(typeof t === 'function' ? t('trigger_bg_stopping', 'Trigger-Check wird gestoppt…') : 'Trigger-Check wird gestoppt…');
+    } else {
+        renderTriggerCheckBanner({ visible: false });
+    }
+}
+
 async function checkRemainingMoviesImpl() {
     if (typeof guardWriteAction === 'function' && !guardWriteAction()) return;
+
+    if (webTriggerCheckRunning) {
+        showToast(typeof t === 'function' ? t('trigger_bg_already_running', 'Ein Trigger-Check läuft bereits.') : 'Ein Trigger-Check läuft bereits.');
+        return;
+    }
+    if (hasAndroidTriggerCheckBridge()) {
+        try {
+            const st = JSON.parse(window.AndroidTriggerCheckBridge.getStatus() || '{}');
+            if (st && st.running) {
+                renderTriggerCheckBanner({
+                    visible: true,
+                    mode: 'android',
+                    done: Number(st.done || 0),
+                    total: Number(st.total || 0),
+                    currentTitle: String(st.currentTitle || '')
+                });
+                showToast(typeof t === 'function' ? t('trigger_bg_already_running', 'Ein Trigger-Check läuft bereits.') : 'Ein Trigger-Check läuft bereits.');
+                return;
+            }
+        } catch (e) {}
+    }
+
     const L = getDtddLimits();
     const remaining = L.perMonth - getDtddUsage().count;
     const todo = movies.filter(m => !m.dtddFetchedAt);
@@ -2832,38 +3119,117 @@ async function checkRemainingMoviesImpl() {
         showToast('Monatsbudget aufgebraucht – bitte im nächsten Monat erneut prüfen.');
         return;
     }
-    if (!confirm(`${todo.length} Filme sind noch nicht geprüft. Verbleibendes Monatsbudget: ${remaining} Anfragen (ein Film braucht 1–4 Anfragen). Es werden höchstens ${L.perMinute} Anfragen pro Minute gesendet. Jetzt prüfen?`)) return;
 
+    const isAndroid = hasAndroidTriggerCheckBridge();
+    const confirmKey = isAndroid ? 'trigger_bg_confirm_android' : 'trigger_bg_confirm_web';
+    const confirmDefault = isAndroid
+        ? `${todo.length} Filme sind noch nicht geprüft. Verbleibendes Monatsbudget: ${remaining} Anfragen (ein Film braucht 1–4 Anfragen, max. ${L.perMinute}/Min.).\n\nDer Trigger-Check läuft auf Android im Hintergrund weiter (mit Fortschritts-Benachrichtigung), auch wenn du die App minimierst. Jetzt starten?`
+        : `${todo.length} Filme sind noch nicht geprüft. Verbleibendes Monatsbudget: ${remaining} Anfragen (ein Film braucht 1–4 Anfragen, max. ${L.perMinute}/Min.).\n\nDer Check läuft oben im Banner weiter und du kannst die App normal weiterbenutzen (mit Stopp-Taste). Jetzt starten?`;
+    const confirmText = typeof t === 'function'
+        ? t(confirmKey, confirmDefault, { count: todo.length, remaining, perMin: L.perMinute })
+        : confirmDefault;
+    if (!confirm(confirmText)) return;
+
+    if (isAndroid) {
+        const payload = {
+            lang: typeof getAppLanguage === 'function' ? getAppLanguage() : 'de-CH',
+            perMinute: L.perMinute,
+            remainingMonthly: remaining,
+            todo: todo.map(m => ({
+                clientKey: buildTriggerClientKey(m),
+                id: m.id != null ? String(m.id) : '',
+                title: m.title || '',
+                originalTitle: m.originalTitle || '',
+                englishTitle: m.englishTitle || '',
+                imdbId: m.imdbId || '',
+                year: m.year || null,
+                dtddMediaId: m.dtddMediaId != null ? String(m.dtddMediaId) : ''
+            }))
+        };
+        window.AndroidTriggerCheckBridge.startBackgroundCheck(JSON.stringify(payload));
+        renderTriggerCheckBanner({
+            visible: true,
+            mode: 'android',
+            done: 0,
+            total: todo.length,
+            currentTitle: todo[0] ? todo[0].title : ''
+        });
+        showToast(typeof t === 'function'
+            ? t('trigger_bg_started_android', 'Trigger-Check im Hintergrund gestartet ({count} Filme).', { count: todo.length })
+            : `Trigger-Check im Hintergrund gestartet (${todo.length} Filme).`);
+        return;
+    }
+
+    try {
+        if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+            Notification.requestPermission().catch(() => {});
+        }
+    } catch (e) {}
+
+    webTriggerCheckRunning = true;
+    webTriggerCheckAbort = false;
     let checked = 0;
     let stopReason = null;
     const updatedList = [];
-    for (let i = 0; i < todo.length; i++) {
-        updateProgress((i + 1) / todo.length);
-        const result = await fetchDtddTriggers(todo[i]);
-        if (['monthly_limit', 'rate_limited', 'proxy_unavailable'].includes(result.reason)) {
-            stopReason = result.reason;
-            break;
+    try {
+        for (let i = 0; i < todo.length; i++) {
+            if (webTriggerCheckAbort) {
+                stopReason = 'cancelled';
+                break;
+            }
+            updateProgress((i + 1) / todo.length);
+            renderTriggerCheckBanner({
+                visible: true,
+                mode: 'web',
+                done: i,
+                total: todo.length,
+                currentTitle: todo[i].title
+            });
+            const result = await fetchDtddTriggers(todo[i]);
+            if (['monthly_limit', 'rate_limited', 'proxy_unavailable'].includes(result.reason)) {
+                stopReason = result.reason;
+                break;
+            }
+            applyDtddResult(todo[i], result);
+            updatedList.push(todo[i]);
+            checked++;
+            saveMovies(movies);
+            applyFilters();
+            if (webTriggerCheckAbort) {
+                stopReason = 'cancelled';
+                break;
+            }
+            renderTriggerCheckBanner({
+                visible: true,
+                mode: 'web',
+                done: checked,
+                total: todo.length,
+                currentTitle: todo[i].title
+            });
         }
-        applyDtddResult(todo[i], result);
-        updatedList.push(todo[i]);
-        checked++;
-        saveMovies(movies);
-        showToast(`Geprüft ${i + 1}/${todo.length}: ${todo[i].title}`);
+    } finally {
+        webTriggerCheckRunning = false;
+        webTriggerCheckAbort = false;
+        hideProgress();
+        renderTriggerCheckBanner({ visible: false });
     }
-    hideProgress();
+
     saveMovies(movies);
     if (typeof syncOnMoviesUpserted === 'function' && updatedList.length) syncOnMoviesUpserted(updatedList);
     applyFilters();
-    const left = Math.max(0, getDtddLimits().perMonth - getDtddUsage().count);
-    const stoppedText = stopReason
-        ? (typeof t === 'function'
-            ? t('dtdd_check_remaining_stopped', ' (abgebrochen: {reason})', { reason: getDtddStatusText(stopReason) })
-            : ` (abgebrochen: ${getDtddStatusText(stopReason)})`)
-        : '';
-    const doneMsg = typeof t === 'function'
-        ? t('dtdd_check_remaining_done', '{checked} Filme geprüft{stopped}. Verbleibend diesen Monat: {left} Anfragen.', { checked, stopped: stoppedText, left })
-        : `${checked} Filme geprüft${stoppedText}. Verbleibend diesen Monat: ${left} Anfragen.`;
-    showToast(doneMsg);
+    const doneMsg = buildTriggerCheckDoneMessage(checked, stopReason);
+    showToast(doneMsg, { durationMs: 5000 });
+
+    try {
+        if (typeof document !== 'undefined' && document.hidden
+            && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            const nTitle = typeof t === 'function' ? t('trigger_bg_web_done_notif_title', 'Trigger-Check abgeschlossen') : 'Trigger-Check abgeschlossen';
+            const nBody = typeof t === 'function'
+                ? t('trigger_bg_web_done_notif_body', '{checked} Filme geprüft.', { checked })
+                : `${checked} Filme geprüft.`;
+            new Notification(nTitle, { body: nBody });
+        }
+    } catch (e) {}
 }
 
 function checkRemainingMovies() {

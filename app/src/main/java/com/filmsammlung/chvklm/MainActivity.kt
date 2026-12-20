@@ -1,11 +1,15 @@
 package com.filmsammlung.chvklm
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.BroadcastReceiver
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -41,6 +45,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +54,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.filmsammlung.chvklm.ui.theme.MyApplicationTheme
 import java.io.ByteArrayInputStream
 
@@ -336,15 +345,117 @@ private class AndroidBarcodeBridge(
   }
 }
 
+@Keep
+private class AndroidTriggerCheckBridge(
+  private val contextProvider: () -> Context,
+  private val notificationPermissionRequester: () -> Unit
+) {
+  @Keep
+  @JavascriptInterface
+  fun startBackgroundCheck(payloadJson: String?) {
+    val ctx = contextProvider()
+    notificationPermissionRequester()
+    val safePayload = payloadJson?.takeIf { it.isNotBlank() } ?: "{}"
+    android.os.Handler(ctx.mainLooper).post {
+      try {
+        TriggerCheckForegroundService.startCheck(ctx.applicationContext, safePayload)
+      } catch (_: Exception) {}
+    }
+  }
+
+  @Keep
+  @JavascriptInterface
+  fun stopBackgroundCheck() {
+    val ctx = contextProvider()
+    android.os.Handler(ctx.mainLooper).post {
+      try {
+        TriggerCheckForegroundService.stopCheck(ctx.applicationContext)
+      } catch (_: Exception) {}
+    }
+  }
+
+  @Keep
+  @JavascriptInterface
+  fun drainPendingResults(): String {
+    return TriggerCheckStore.drainPendingResultsJson(contextProvider().applicationContext)
+  }
+
+  @Keep
+  @JavascriptInterface
+  fun getStatus(): String {
+    return TriggerCheckStore.getStatusJson(contextProvider().applicationContext)
+  }
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun FilmsammlungWebViewScreen(
   pendingInvitePayload: String? = null,
   onInviteDispatched: () -> Unit = {}
 ) {
+  val context = LocalContext.current
+  val lifecycleOwner = LocalLifecycleOwner.current
   var webViewRef by remember { mutableStateOf<WebView?>(null) }
   var isPageLoaded by remember { mutableStateOf(false) }
   val callbackHolder = remember { object { var pending: ValueCallback<Array<Uri>>? = null } }
+
+  val notificationPermissionLauncher = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.RequestPermission()
+  ) { _ -> }
+
+  val requestNotificationsIfNeeded = remember(context, notificationPermissionLauncher) {
+    {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val granted = ContextCompat.checkSelfPermission(
+          context,
+          Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+          android.os.Handler(context.mainLooper).post {
+            try {
+              notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } catch (_: Exception) {}
+          }
+        }
+      }
+    }
+  }
+
+  DisposableEffect(context, lifecycleOwner) {
+    val progressReceiver = object : BroadcastReceiver() {
+      override fun onReceive(ctx: Context?, intent: Intent?) {
+        val view = webViewRef ?: return
+        view.post {
+          view.evaluateJavascript(
+            "window.onAndroidTriggerCheckUpdate && window.onAndroidTriggerCheckUpdate();",
+            null
+          )
+        }
+      }
+    }
+    val filter = IntentFilter(TriggerCheckForegroundService.ACTION_PROGRESS)
+    runCatching {
+      ContextCompat.registerReceiver(context, progressReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    val lifecycleObserver = LifecycleEventObserver { _, event ->
+      if (event == Lifecycle.Event.ON_RESUME && isPageLoaded) {
+        val view = webViewRef ?: return@LifecycleEventObserver
+        view.post {
+          view.evaluateJavascript(
+            "window.onAndroidTriggerCheckUpdate && window.onAndroidTriggerCheckUpdate();",
+            null
+          )
+        }
+      }
+    }
+    lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+
+    onDispose {
+      runCatching { context.unregisterReceiver(progressReceiver) }
+      runCatching { lifecycleOwner.lifecycle.removeObserver(lifecycleObserver) }
+    }
+  }
 
   LaunchedEffect(webViewRef, isPageLoaded, pendingInvitePayload) {
     val view = webViewRef ?: return@LaunchedEffect
@@ -400,6 +511,13 @@ fun FilmsammlungWebViewScreen(
         addJavascriptInterface(AndroidDownloadBridge(ctx), "AndroidDownloadBridge")
         addJavascriptInterface(AndroidPrintBridge(ctx) { webViewRef }, "AndroidPrintBridge")
         addJavascriptInterface(AndroidWidgetBridge(ctx), "AndroidWidgetBridge")
+        addJavascriptInterface(
+          AndroidTriggerCheckBridge(
+            contextProvider = { ctx },
+            notificationPermissionRequester = requestNotificationsIfNeeded
+          ),
+          "AndroidTriggerCheckBridge"
+        )
         addJavascriptInterface(
           AndroidBarcodeBridge(
             activityProvider = { ctx as? Activity },
@@ -536,6 +654,10 @@ fun FilmsammlungWebViewScreen(
             """.trimIndent()
             view?.evaluateJavascript(hookScript, null)
             isPageLoaded = true
+            view?.evaluateJavascript(
+              "window.onAndroidTriggerCheckUpdate && window.onAndroidTriggerCheckUpdate();",
+              null
+            )
           }
         }
 

@@ -570,7 +570,21 @@ const I18N_DICT = {
         movie_trailer_hide_btn: '✕ Entfernen',
         movie_trailer_hidden_toast: 'Trailer ausgeblendet (in Einstellungen wieder aktivierbar).',
         movie_trailer_fallback_en: 'Hinweis: Kein deutscher Trailer auf TMDB – englischer Trailer wird verwendet.',
-        movie_trailer_fallback_de: 'Hinweis: Kein englischer Trailer auf TMDB – deutscher Trailer wird verwendet.'
+        movie_trailer_fallback_de: 'Hinweis: Kein englischer Trailer auf TMDB – deutscher Trailer wird verwendet.',
+
+        trigger_bg_stop_btn: '⏹ Stoppen',
+        trigger_bg_running_android: '🔍 Trigger-Check läuft im Hintergrund ({done}/{total})…',
+        trigger_bg_running_web: '🔍 Trigger-Check läuft ({done}/{total})…',
+        trigger_bg_meta: 'Aktuell: {title} · Monatsbudget übrig: {left}',
+        trigger_bg_meta_no_title: 'Monatsbudget übrig: {left} Anfragen',
+        trigger_bg_confirm_android: '{count} Filme sind noch nicht geprüft. Verbleibendes Monatsbudget: {remaining} Anfragen (ein Film braucht 1–4 Anfragen, max. {perMin}/Min.).\n\nDer Trigger-Check läuft auf Android im Hintergrund weiter (mit Fortschritts-Benachrichtigung), auch wenn du die App minimierst. Jetzt starten?',
+        trigger_bg_confirm_web: '{count} Filme sind noch nicht geprüft. Verbleibendes Monatsbudget: {remaining} Anfragen (ein Film braucht 1–4 Anfragen, max. {perMin}/Min.).\n\nDer Check läuft oben im Banner weiter und du kannst die App normal weiterbenutzen (mit Stopp-Taste). Jetzt starten?',
+        trigger_bg_started_android: 'Trigger-Check im Hintergrund gestartet ({count} Filme).',
+        trigger_bg_already_running: 'Ein Trigger-Check läuft bereits.',
+        trigger_bg_stopping: 'Trigger-Check wird gestoppt…',
+        trigger_bg_stopped_label: 'Gestoppt',
+        trigger_bg_web_done_notif_title: 'Trigger-Check abgeschlossen',
+        trigger_bg_web_done_notif_body: '{checked} Filme geprüft.'
     },
     'en': {
         page_title: 'Filmsammlung - Age Rating & Collection Manager',
@@ -1135,7 +1149,21 @@ const I18N_DICT = {
         movie_trailer_hide_btn: '✕ Remove',
         movie_trailer_hidden_toast: 'Trailer removed (re-enable anytime in Settings).',
         movie_trailer_fallback_en: 'Note: No German trailer on TMDB – using the English trailer.',
-        movie_trailer_fallback_de: 'Note: No English trailer on TMDB – using the German trailer.'
+        movie_trailer_fallback_de: 'Note: No English trailer on TMDB – using the German trailer.',
+
+        trigger_bg_stop_btn: '⏹ Stop',
+        trigger_bg_running_android: '🔍 Checking triggers in background ({done}/{total})…',
+        trigger_bg_running_web: '🔍 Checking triggers ({done}/{total})…',
+        trigger_bg_meta: 'Current: {title} · Monthly budget left: {left}',
+        trigger_bg_meta_no_title: 'Monthly budget left: {left} requests',
+        trigger_bg_confirm_android: '{count} movies have not been checked yet. Remaining monthly budget: {remaining} requests (each movie needs 1–4 requests, max {perMin}/min).\n\nOn Android, the check continues in the background (with a progress notification) even if you minimize the app. Start now?',
+        trigger_bg_confirm_web: '{count} movies have not been checked yet. Remaining monthly budget: {remaining} requests (each movie needs 1–4 requests, max {perMin}/min).\n\nThe check runs inline in the banner so you can keep using the app (with a Stop button). Start now?',
+        trigger_bg_started_android: 'Background trigger check started ({count} movies).',
+        trigger_bg_already_running: 'A trigger check is already running.',
+        trigger_bg_stopping: 'Stopping trigger check…',
+        trigger_bg_stopped_label: 'Stopped',
+        trigger_bg_web_done_notif_title: 'Trigger check complete',
+        trigger_bg_web_done_notif_body: '{checked} movies checked.'
     }
 };
 
@@ -1277,6 +1305,13 @@ function applyTranslations(langOverride) {
         () => {
             if (typeof refreshOpenMovieDescriptionDialog === 'function') {
                 refreshOpenMovieDescriptionDialog();
+            }
+        },
+        () => {
+            if (typeof renderTriggerCheckBanner === 'function'
+                && typeof lastTriggerCheckBannerState !== 'undefined'
+                && lastTriggerCheckBannerState) {
+                renderTriggerCheckBanner(lastTriggerCheckBannerState);
             }
         },
         () => { if (typeof updateBatchModeUI === 'function') updateBatchModeUI(); }

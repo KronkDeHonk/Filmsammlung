@@ -124,7 +124,20 @@
         <!-- Movie Table -->
         <section class="card table-section">
             <h2 onclick="toggleMovieList()" style="cursor:pointer;" data-i18n-title="toggle_expand_collapse" title="Ein-/Ausklappen"><span data-i18n="movie_list_title">Filmliste</span> (<span id="movie-count">0</span>) <span id="movie-list-toggle-icon">▼</span></h2>
-            
+
+            <div id="trigger-check-banner" class="trigger-check-banner" style="display:none;" role="status" aria-live="polite">
+                <div class="trigger-check-banner-top">
+                    <div class="trigger-check-banner-info">
+                        <strong id="trigger-check-banner-title">🔍 Trigger-Check läuft im Hintergrund…</strong>
+                        <div id="trigger-check-banner-meta" class="trigger-check-banner-meta"></div>
+                    </div>
+                    <button type="button" id="btn-stop-trigger-check" onclick="stopBackgroundTriggerCheck()" class="btn btn-small btn-danger" data-i18n="trigger_bg_stop_btn">⏹ Stoppen</button>
+                </div>
+                <div class="trigger-check-banner-progress">
+                    <div id="trigger-check-banner-fill" class="trigger-check-banner-fill" style="width:0%;"></div>
+                </div>
+            </div>
+
             <div id="movie-list-body">
                 <div class="table-wrapper">
                     <table id="movie-table">
