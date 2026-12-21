@@ -425,6 +425,33 @@ function compareMovies(a, b) {
             if (idxB === -1) return currentSort.dir * -1;
             return currentSort.dir * (idxA - idxB);
         }
+        case 'manual': {
+            const rankOf = m => {
+                const hasId = m && m.id != null && String(m.id).trim() !== '';
+                const safePoster = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(m && m.posterUrl) : (m && m.posterUrl);
+                if (!hasId && !safePoster) return 0;
+                if (!hasId) return 1;
+                if (m && (m.tmdbLookupFailed || m.source === 'manual')) return 2;
+                if (!safePoster) return 3;
+                return 4;
+            };
+            const diff = rankOf(a) - rankOf(b);
+            if (diff !== 0) return currentSort.dir * diff;
+            return (a.title || '').localeCompare(b.title || '', locale);
+        }
+        case 'noposter': {
+            const rankOf = m => {
+                const hasId = m && m.id != null && String(m.id).trim() !== '';
+                const safePoster = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(m && m.posterUrl) : (m && m.posterUrl);
+                if (!safePoster && !hasId) return 0;
+                if (!safePoster) return 1;
+                if (!hasId) return 2;
+                return 3;
+            };
+            const diff = rankOf(a) - rankOf(b);
+            if (diff !== 0) return currentSort.dir * diff;
+            return (a.title || '').localeCompare(b.title || '', locale);
+        }
         default:
             return 0;
     }
@@ -533,6 +560,7 @@ function getMovieSearchData(movie) {
     ];
     const fields = [
         movie.title,
+        movie.tmdbTitle,
         movie.originalTitle,
         movie.englishTitle,
         ...extractAlternativeTitles(movie),
@@ -860,6 +888,7 @@ function editMovie(index) {
     editingMovieIndex = index;
 
     document.getElementById('edit-title').value = movie.title || '';
+    renderEditTitleHint(movie);
     const mediaTypeSelect = document.getElementById('edit-media-type');
     if (mediaTypeSelect) {
         mediaTypeSelect.value = typeof normalizeMediaType === 'function' ? normalizeMediaType(movie.mediaType) : 'movie';
@@ -927,7 +956,40 @@ function editMovie(index) {
     editDialog.focus({ preventScroll: true });
 }
 
-function handleEditSubmit(event) {
+function renderEditTitleHint(movie) {
+    const hintEl = document.getElementById('edit-title-hint');
+    if (!hintEl) return;
+    const tmdbTitle = movie && movie.tmdbTitle ? String(movie.tmdbTitle).trim() : '';
+    const currentTitle = movie && movie.title ? String(movie.title).trim() : '';
+    if (tmdbTitle && tmdbTitle !== currentTitle && movie.id != null) {
+        const hintText = typeof t === 'function'
+            ? t('edit_title_tmdb_hint', 'TMDB-Titel: {title} · Eigener Anzeigename bleibt verknüpft.', { title: tmdbTitle })
+            : `TMDB-Titel: ${tmdbTitle} · Eigener Anzeigename bleibt verknüpft.`;
+        const resetLabel = typeof t === 'function'
+            ? t('edit_title_reset_btn', 'Zurücksetzen')
+            : 'Zurücksetzen';
+        hintEl.innerHTML = `${escapeHtml(hintText)} <button type="button" class="btn-link" onclick="resetEditTitleToTmdb()" style="margin-left:4px;">${escapeHtml(resetLabel)}</button>`;
+        hintEl.style.display = 'block';
+    } else {
+        hintEl.textContent = '';
+        hintEl.style.display = 'none';
+    }
+}
+
+function resetEditTitleToTmdb() {
+    if (editingMovieIndex < 0 || !movies[editingMovieIndex]) return;
+    const movie = movies[editingMovieIndex];
+    if (!movie.tmdbTitle) return;
+    const titleEl = document.getElementById('edit-title');
+    if (titleEl) titleEl.value = movie.tmdbTitle;
+    const hintEl = document.getElementById('edit-title-hint');
+    if (hintEl) {
+        hintEl.textContent = '';
+        hintEl.style.display = 'none';
+    }
+}
+
+async function handleEditSubmit(event) {
     event.preventDefault();
     if (typeof guardWriteAction === 'function' && !guardWriteAction()) return;
 
@@ -946,7 +1008,22 @@ function handleEditSubmit(event) {
 
     const movie = movies[editingMovieIndex];
     const previousSyncKey = movie._syncKey || (typeof computeMovieSyncKey === 'function' ? computeMovieSyncKey(movie) : '');
-    movie.title = document.getElementById('edit-title').value.trim();
+    const previousTitle = (movie.title || '').trim();
+    const hadTmdbId = movie.id != null && String(movie.id).trim() !== '';
+    const newTitle = document.getElementById('edit-title').value.trim();
+
+    // Eigenen Anzeigenamen merken, ohne die TMDB-Verknüpfung zu verlieren
+    if (hadTmdbId && newTitle && newTitle !== previousTitle) {
+        if (!movie.tmdbTitle && previousTitle) {
+            movie.tmdbTitle = previousTitle;
+        }
+        movie.customTitle = !!(movie.tmdbTitle && newTitle !== movie.tmdbTitle);
+        delete movie.tmdbLookupFailed;
+        if (!movie.source || movie.source === 'manual') movie.source = 'tmdb';
+    } else if (hadTmdbId && movie.tmdbTitle) {
+        movie.customTitle = newTitle !== movie.tmdbTitle;
+    }
+    movie.title = newTitle;
 
     const mediaTypeEl = document.getElementById('edit-media-type');
     if (mediaTypeEl) {
@@ -968,6 +1045,44 @@ function handleEditSubmit(event) {
     movie.note = document.getElementById('edit-note').value.trim();
     movie.externalUrl = safeExtUrl;
     movie.posterUrl = safePosterUrl;
+
+    // Wenn bei einem manuellen Eintrag eine gültige TMDB-URL eingefügt wurde, automatisch verknüpfen (Anzeigename bleibt erhalten!)
+    let autoLinkedFromExt = false;
+    if (!hadTmdbId && safeExtUrl && typeof parseTmdbUrl === 'function') {
+        const parsedExt = parseTmdbUrl(safeExtUrl);
+        if (parsedExt.isTmdb && parsedExt.id) {
+            movie.id = parsedExt.id;
+            movie.mediaType = parsedExt.mediaType;
+            movie.externalUrl = parsedExt.cleanUrl;
+            movie.source = 'tmdb';
+            delete movie.tmdbLookupFailed;
+            autoLinkedFromExt = true;
+            try {
+                const details = parsedExt.mediaType === 'tv'
+                    ? await getTvDetailsFromTmdb(parsedExt.id)
+                    : await getMovieDetailsFromTmdb(parsedExt.id);
+                if (details) {
+                    if (details.title) {
+                        movie.tmdbTitle = details.title;
+                        movie.customTitle = !!(movie.title && movie.title !== details.title);
+                    }
+                    if (!movie.title) movie.title = details.title;
+                    if (!movie.originalTitle && details.originalTitle) movie.originalTitle = details.originalTitle;
+                    if (!movie.year && details.year) movie.year = details.year;
+                    if ((movie.fsk === 'unknown' || movie.fsk == null) && details.fsk && details.fsk !== 'unknown') movie.fsk = details.fsk;
+                    if ((!movie.genres || !movie.genres.length) && details.genres && details.genres.length) movie.genres = details.genres;
+                    if (!movie.director && details.director) movie.director = details.director;
+                    if (!movie.runtime && details.runtime) movie.runtime = details.runtime;
+                    if (!movie.posterUrl && details.posterUrl) movie.posterUrl = details.posterUrl;
+                    if (!movie.overviewDe && details.overviewDe) movie.overviewDe = details.overviewDe;
+                    if (!movie.imdbId && details.imdbId) movie.imdbId = details.imdbId;
+                    if (!movie.voteAverage && details.voteAverage) movie.voteAverage = details.voteAverage;
+                    if (movie.collectionId == null && details.collectionId != null) movie.collectionId = details.collectionId;
+                    if (!movie.collectionName && details.collectionName) movie.collectionName = details.collectionName;
+                }
+            } catch (e) {}
+        }
+    }
 
     if (editDtddDraft) {
         document.querySelectorAll('#edit-trigger-list input[type="checkbox"]').forEach(cb => {
@@ -994,7 +1109,9 @@ function handleEditSubmit(event) {
     saveMovies(movies);
     if (typeof syncOnMoviesUpserted === 'function') syncOnMoviesUpserted([movie], previousSyncKey);
     applyFilters();
-    showToast('Eintrag aktualisiert.');
+    showToast(autoLinkedFromExt
+        ? (typeof t === 'function' ? t('relink_success_toast', 'Mit TMDB verknüpft: „{title}“', { title: movie.title }) : `Mit TMDB verknüpft: „${movie.title}“`)
+        : 'Eintrag aktualisiert.');
 
     editingMovieIndex = -1;
     editDtddDraft = null;
@@ -1052,8 +1169,12 @@ async function relinkCurrentEditEntry() {
         delete movie.tmdbLookupFailed;
         if (details.externalUrl) movie.externalUrl = details.externalUrl;
 
+        if (details.title) movie.tmdbTitle = details.title;
+
         if (!preserveMissingOnly) {
-            movie.title = details.title || movie.title;
+            if (!movie.customTitle) {
+                movie.title = details.title || movie.title;
+            }
             movie.originalTitle = details.originalTitle || movie.originalTitle;
             movie.year = details.year || movie.year;
             if (details.fsk && details.fsk !== 'unknown') movie.fsk = details.fsk;
@@ -1068,6 +1189,9 @@ async function relinkCurrentEditEntry() {
             movie.collectionName = details.collectionName ?? movie.collectionName ?? null;
         } else {
             if (!movie.title) movie.title = details.title;
+            if (movie.title && details.title && movie.title !== details.title) {
+                movie.customTitle = true;
+            }
             if (!movie.originalTitle && details.originalTitle) movie.originalTitle = details.originalTitle;
             if (!movie.year && details.year) movie.year = details.year;
             if ((movie.fsk === 'unknown' || movie.fsk == null) && details.fsk && details.fsk !== 'unknown') movie.fsk = details.fsk;
@@ -1083,6 +1207,7 @@ async function relinkCurrentEditEntry() {
         }
 
         document.getElementById('edit-title').value = movie.title || '';
+        renderEditTitleHint(movie);
         const mtEl = document.getElementById('edit-media-type');
         if (mtEl) mtEl.value = movie.mediaType || 'movie';
         document.getElementById('edit-year').value = movie.year || '';
@@ -1280,6 +1405,7 @@ async function refetchMissingImpl() {
                         id: fresh.id,
                         mediaType: fresh.mediaType || mType,
                         title: orig.title || fresh.title,
+                        tmdbTitle: orig.tmdbTitle || fresh.title || undefined,
                         originalTitle: orig.originalTitle || fresh.originalTitle,
                         year: orig.year || fresh.year,
                         fsk: (orig.fsk === 'unknown' || orig.fsk == null) ? fresh.fsk : orig.fsk,
@@ -1607,6 +1733,12 @@ function renderMovieDescriptionDialog(movie, state = {}) {
 
     const subtitleParts = [];
     if (movie.originalTitle && movie.originalTitle !== movie.title) subtitleParts.push(movie.originalTitle);
+    if (movie.tmdbTitle && movie.tmdbTitle !== movie.title && movie.tmdbTitle !== movie.originalTitle) {
+        const tmdbTitleText = typeof t === 'function'
+            ? t('movie_desc_tmdb_title_prefix', 'TMDB: {title}', { title: movie.tmdbTitle })
+            : `TMDB: ${movie.tmdbTitle}`;
+        subtitleParts.push(tmdbTitleText);
+    }
     if (movie.director) {
         const dirText = typeof t === 'function'
             ? t('movie_desc_director_prefix', 'Regie: {director}', { director: movie.director })

@@ -682,6 +682,29 @@ function sortMoviesForExport(list, sortValue) {
                 const va = ia === -1 ? 9999 : ia, vb = ib === -1 ? 9999 : ib;
                 return va - vb || (a.title || '').localeCompare(b.title || '', locale);
             }
+            case 'manual-asc': {
+                const rankOf = m => {
+                    const hasId = m && m.id != null && String(m.id).trim() !== '';
+                    const safePoster = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(m && m.posterUrl) : (m && m.posterUrl);
+                    if (!hasId && !safePoster) return 0;
+                    if (!hasId) return 1;
+                    if (m && (m.tmdbLookupFailed || m.source === 'manual')) return 2;
+                    if (!safePoster) return 3;
+                    return 4;
+                };
+                return rankOf(a) - rankOf(b) || (a.title || '').localeCompare(b.title || '', locale);
+            }
+            case 'noposter-asc': {
+                const rankOf = m => {
+                    const hasId = m && m.id != null && String(m.id).trim() !== '';
+                    const safePoster = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(m && m.posterUrl) : (m && m.posterUrl);
+                    if (!safePoster && !hasId) return 0;
+                    if (!safePoster) return 1;
+                    if (!hasId) return 2;
+                    return 3;
+                };
+                return rankOf(a) - rankOf(b) || (a.title || '').localeCompare(b.title || '', locale);
+            }
             default: return (a.title || '').localeCompare(b.title || '', locale);
         }
     });

@@ -105,6 +105,8 @@
                     <option value="shelf-asc" data-i18n="sort_shelf_asc">Sortierung (Regal-Fach)</option>
                     <option value="triggers-asc" data-i18n="sort_triggers_asc">Triggerwarnungen (wenigste zuerst)</option>
                     <option value="triggers-desc" data-i18n="sort_triggers_desc">Triggerwarnungen (meiste zuerst)</option>
+                    <option value="manual-asc" data-i18n="sort_manual_first">Manuell / Ohne TMDB-ID zuerst</option>
+                    <option value="noposter-asc" data-i18n="sort_noposter_first">Ohne Poster zuerst</option>
                 </select>
                 <button id="btn-random-movie" onclick="pickRandomMovie()" class="btn btn-small btn-outline" data-i18n="btn_random_movie" data-i18n-title="btn_random_movie_title" title="Zufälligen Film aus den aktuellen Filtern wählen">🎲 Zufallsfilm</button>
                 <button id="btn-print-list" onclick="openExportDialog('pdf')" class="btn btn-small btn-outline" data-i18n="btn_print_list" data-i18n-title="btn_print_list_title" title="Druck- / PDF-Ansicht konfigurieren (Auswahl, Spalten, Gruppierung)">🖨️ Drucken / PDF</button>
@@ -244,6 +246,8 @@
                             <option value="year-desc" data-i18n="sort_year_desc">Jahr (neueste zuerst)</option>
                             <option value="year-asc" data-i18n="sort_year_asc">Jahr (älteste zuerst)</option>
                             <option value="fsk-asc" data-i18n="sort_fsk_asc">FSK (niedrigste zuerst)</option>
+                            <option value="manual-asc" data-i18n="sort_manual_first">Manuell / Ohne TMDB-ID zuerst</option>
+                            <option value="noposter-asc" data-i18n="sort_noposter_first">Ohne Poster zuerst</option>
                         </select>
                     </div>
                     
@@ -318,6 +322,8 @@
                             <option value="shelf-asc" data-i18n="sort_shelf_short">Regal-Fach</option>
                             <option value="triggers-desc" data-i18n="sort_triggers_desc_short">Trigger (meiste zuerst)</option>
                             <option value="triggers-asc" data-i18n="sort_triggers_asc_short">Trigger (wenigste zuerst)</option>
+                            <option value="manual-asc" data-i18n="sort_manual_first">Manuell / Ohne TMDB-ID zuerst</option>
+                            <option value="noposter-asc" data-i18n="sort_noposter_first">Ohne Poster zuerst</option>
                         </select>
                     </div>
                     
@@ -449,6 +455,7 @@
                 <div class="dialog-field">
                     <label for="edit-title" data-i18n="edit_label_title">Titel *</label>
                     <input type="text" id="edit-title" required>
+                    <p class="hint" id="edit-title-hint" style="display:none;margin:4px 0 0;"></p>
                 </div>
 
                 <div class="dialog-field">
@@ -675,6 +682,8 @@
                             <option value="shelf-asc" data-i18n="sort_shelf_short">Regal-Fach</option>
                             <option value="triggers-desc" data-i18n="sort_triggers_desc_short">Trigger (meiste zuerst)</option>
                             <option value="triggers-asc" data-i18n="sort_triggers_asc_short">Trigger (wenigste zuerst)</option>
+                            <option value="manual-asc" data-i18n="sort_manual_first">Manuell / Ohne TMDB-ID zuerst</option>
+                            <option value="noposter-asc" data-i18n="sort_noposter_first">Ohne Poster zuerst</option>
                         </select>
                     </fieldset>
                 </div>
