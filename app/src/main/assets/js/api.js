@@ -576,18 +576,20 @@ function dtddPickItem(items, year) {
     return pool[0];
 }
 
-// IMDb-ID und englischen Titel ueber TMDB (en-US) ermitteln
+// IMDb-ID und englischen Titel ueber TMDB (en-US) ermitteln (unterstuetzt Film und Serie)
 async function resolveEnglishIds(movie, force = false, signal = undefined) {
     if (signal && signal.aborted) return;
     if (!movie.id || (!force && movie.imdbId && movie.englishTitle)) return;
     const cleanId = parseInt(movie.id, 10);
     if (!Number.isFinite(cleanId) || cleanId <= 0) return;
     try {
-        const r = await workerFetch(tmdbUrl(toTmdbV3Path(`/movie/${cleanId}?language=en-US&append_to_response=external_ids`)), { signal });
+        const isTv = movie.mediaType === 'tv';
+        const endpoint = isTv ? 'tv' : 'movie';
+        const r = await workerFetch(tmdbUrl(toTmdbV3Path(`/${endpoint}/${cleanId}?language=en-US&append_to_response=external_ids`)), { signal });
         if (r.ok) {
             const d = await r.json();
             movie.imdbId = d.imdb_id || (d.external_ids && d.external_ids.imdb_id) || movie.imdbId || null;
-            movie.englishTitle = d.title || movie.englishTitle || null;
+            movie.englishTitle = (isTv ? d.name : d.title) || movie.englishTitle || null;
         }
     } catch (e) { /* ohne TMDB-Daten weiter */ }
 }
@@ -713,7 +715,38 @@ async function translateMissingDtddTopics(triggers) {
     return triggers;
 }
 
-// Triggerwarnungen laden. Suchreihenfolge: IMDb-ID -> englischer Titel -> Originaltitel (nie deutscher Titel).
+function mapDtddTopicStats(media) {
+    const stats = Array.isArray(media?.topicItemStats) ? media.topicItemStats : [];
+    return stats
+        .filter(s => Number(s.yesSum || 0) > Number(s.noSum || 0))
+        .map(s => {
+            const topic = s.topic || {};
+            const comments = Array.isArray(s.comments) ? s.comments : [];
+            const top = comments
+                .filter(c => c && c.comment)
+                .sort((a, b) => Number(b.voteSum || 0) - Number(a.voteSum || 0))[0];
+            const enName = topic.doesName || topic.smmwDescription || topic.name || '';
+            const enQuestion = topic.name || '';
+            const enShort = topic.smmwDescription || '';
+            const tr = translateDtddTopic(enShort, enName, enQuestion);
+            const parentCategory = resolveTriggerParentLabel({ enShort, enName, enQuestion, deName: tr.de }, tr.de);
+            return {
+                topicId: topic.id ?? s.topicId ?? null,
+                enName: enName || enQuestion || enShort,
+                enShort: enShort || '',
+                enQuestion: enQuestion || '',
+                deName: tr.de,
+                parentCategory,
+                translated: tr.translated,
+                yesVotes: Number(s.yesSum || 0),
+                noVotes: Number(s.noSum || 0),
+                comment: (top?.comment || s.comment || '').toString().slice(0, 500),
+                enabled: true
+            };
+        });
+}
+
+// Triggerwarnungen laden. Suchreihenfolge: Manuelle mediaId -> IMDb-ID -> englischer Titel -> Originaltitel.
 async function fetchDtddTriggers(movie, options = {}) {
     const signal = options && options.signal ? options.signal : undefined;
     const base = {
@@ -731,7 +764,7 @@ async function fetchDtddTriggers(movie, options = {}) {
         await resolveEnglishIds(movie, false, signal);
         if (signal && signal.aborted) return { ...base, reason: 'cancelled' };
 
-        let mediaId = movie.dtddMediaId || null;
+        let mediaId = movie.dtddMediaId ? String(movie.dtddMediaId).trim() : null;
         if (!mediaId) {
             let item = null;
             if (movie.imdbId) {
@@ -752,37 +785,10 @@ async function fetchDtddTriggers(movie, options = {}) {
             mediaId = String(item.id);
         }
 
+        if (signal && signal.aborted) return { ...base, reason: 'cancelled' };
         const media = await dtddGet(`/media/${encodeURIComponent(mediaId)}`, signal);
-        const stats = Array.isArray(media?.topicItemStats) ? media.topicItemStats : [];
-        const triggers = stats
-            .filter(s => Number(s.yesSum || 0) > Number(s.noSum || 0))
-            .map(s => {
-                const topic = s.topic || {};
-                const comments = Array.isArray(s.comments) ? s.comments : [];
-                const top = comments
-                    .filter(c => c && c.comment)
-                    .sort((a, b) => Number(b.voteSum || 0) - Number(a.voteSum || 0))[0];
-                const enName = topic.doesName || topic.smmwDescription || topic.name || '';
-                const enQuestion = topic.name || '';
-                const enShort = topic.smmwDescription || '';
-                const tr = translateDtddTopic(enShort, enName, enQuestion);
-                const parentCategory = resolveTriggerParentLabel({ enShort, enName, enQuestion, deName: tr.de }, tr.de);
-                return {
-                    topicId: topic.id ?? s.topicId ?? null,
-                    enName: enName || enQuestion || enShort,
-                    enShort: enShort || '',
-                    enQuestion: enQuestion || '',
-                    deName: tr.de,
-                    parentCategory,
-                    translated: tr.translated,
-                    yesVotes: Number(s.yesSum || 0),
-                    noVotes: Number(s.noSum || 0),
-                    comment: (top?.comment || s.comment || '').toString().slice(0, 500),
-                    enabled: true
-                };
-            });
+        const triggers = mapDtddTopicStats(media);
 
-        // Fehlende Themen in einem einzigen Batch ueber den Translation Worker (de-CH) nachuebersetzen
         if (signal && signal.aborted) return { ...base, reason: 'cancelled' };
         await translateMissingDtddTopics(triggers);
 

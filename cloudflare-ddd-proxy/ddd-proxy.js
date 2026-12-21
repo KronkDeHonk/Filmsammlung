@@ -22,10 +22,12 @@ const DEFAULT_ALLOWED_ORIGINS = [
   'https://filmsammlung.github.io'
 ];
 const UPSTREAM_TIMEOUT_MS = 12000;
+const MAX_REDIRECTS = 3;
 const FAILOVER_STATUSES = new Set([401, 403, 429]);
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 function parseAllowedOrigins(env) {
-  const raw = String(env.ALLOWED_ORIGINS || '').trim();
+  const raw = String((env && env.ALLOWED_ORIGINS) || '').trim();
   if (!raw) return DEFAULT_ALLOWED_ORIGINS;
   return raw
     .split(',')
@@ -39,7 +41,7 @@ function buildCorsHeaders(request, allowedOrigins) {
     'Vary': 'Origin',
     'Access-Control-Allow-Methods': 'GET, OPTIONS',
     'Access-Control-Allow-Headers': 'Accept, Content-Type',
-    'Access-Control-Expose-Headers': 'Retry-After, X-DTDD-Key-Slot, X-RateLimit-Remaining, X-RateLimit-Reset',
+    'Access-Control-Expose-Headers': 'Retry-After, X-DTDD-Key-Slot, X-DTDD-Final-Url, X-RateLimit-Remaining, X-RateLimit-Reset',
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'no-store'
   });
@@ -60,14 +62,14 @@ function jsonResponse(data, status, corsHeaders) {
 
 function loadApiKeys(env) {
   const ordered = [
-    env.DTDD_API_KEY_1,
-    env.DTDD_API_KEY_2,
-    env.DTDD_API_KEY_3,
-    env.DTDD_API_KEY,
-    env.DTDD_API_KEY_BACKUP
+    env && env.DTDD_API_KEY_1,
+    env && env.DTDD_API_KEY_2,
+    env && env.DTDD_API_KEY_3,
+    env && env.DTDD_API_KEY,
+    env && env.DTDD_API_KEY_BACKUP
   ];
 
-  const listKeys = String(env.DTDD_API_KEYS || '')
+  const listKeys = String((env && env.DTDD_API_KEYS) || '')
     .split(',')
     .map((k) => k.trim())
     .filter(Boolean);
@@ -94,7 +96,13 @@ function validateTargetUrl(rawTarget) {
     return { error: 'Invalid url parameter' };
   }
 
-  if (parsed.protocol !== 'https:' || parsed.hostname !== DTDD_HOST || parsed.port !== '') {
+  if (
+    parsed.protocol !== 'https:' ||
+    parsed.hostname !== DTDD_HOST ||
+    parsed.port !== '' ||
+    parsed.username ||
+    parsed.password
+  ) {
     return { error: 'Only https://www.doesthedogdie.com URLs are allowed' };
   }
 
@@ -116,7 +124,14 @@ function validateTargetUrl(rawTarget) {
     }
     parsed.search = allowedParams.toString();
   } else {
-    parsed.search = '';
+    const allowedParams = new URLSearchParams();
+    for (const key of ['index1', 'index2']) {
+      const val = parsed.searchParams.get(key);
+      if (val !== null && /^-?\d+$/.test(val.trim())) {
+        allowedParams.set(key, val.trim());
+      }
+    }
+    parsed.search = allowedParams.toString();
   }
 
   parsed.hash = '';
@@ -135,6 +150,86 @@ async function fetchWithTimeout(url, init, timeoutMs) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function fetchDtddWithSafeRedirects(startUrl, apiKey, timeoutMs) {
+  let currentUrl = startUrl;
+  const visited = new Set([currentUrl]);
+  const chain = [];
+
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const upstream = await fetchWithTimeout(
+      currentUrl,
+      {
+        method: 'GET',
+        headers: {
+          'Accept': 'application/json',
+          'X-API-KEY': apiKey
+        }
+      },
+      timeoutMs
+    );
+
+    if (REDIRECT_STATUSES.has(upstream.status)) {
+      const location = upstream.headers.get('Location');
+      if (!location) {
+        return {
+          response: upstream,
+          finalUrl: currentUrl,
+          chain,
+          redirectError: 'redirect_without_location'
+        };
+      }
+
+      const nextUrl = new URL(location, currentUrl).toString();
+      const validation = validateTargetUrl(nextUrl);
+      chain.push({ hop, status: upstream.status, from: currentUrl, to: nextUrl });
+
+      if (validation.error) {
+        return {
+          response: upstream,
+          finalUrl: nextUrl,
+          chain,
+          redirectError: 'disallowed_redirect_target'
+        };
+      }
+
+      if (visited.has(validation.url)) {
+        return {
+          response: upstream,
+          finalUrl: validation.url,
+          chain,
+          redirectError: 'redirect_loop'
+        };
+      }
+
+      visited.add(validation.url);
+      currentUrl = validation.url;
+      continue;
+    }
+
+    return {
+      response: upstream,
+      finalUrl: currentUrl,
+      chain,
+      redirectError: null
+    };
+  }
+
+  return {
+    response: null,
+    finalUrl: currentUrl,
+    chain,
+    redirectError: 'too_many_redirects'
+  };
+}
+
+function looksLikeJsonBody(contentType, bodyText) {
+  const ct = String(contentType || '').toLowerCase();
+  const trimmed = String(bodyText || '').trim();
+  if (ct.includes('application/json') || ct.includes('+json')) return true;
+  if (ct.includes('text/html') || /^<!doctype html|^<html/i.test(trimmed)) return false;
+  return trimmed.startsWith('{') || trimmed.startsWith('[');
 }
 
 export default {
@@ -179,7 +274,7 @@ export default {
       return jsonResponse({ error: validation.error }, 400, corsHeaders);
     }
 
-    let lastResponse = null;
+    let lastAttempt = null;
     let lastKeySlot = 0;
     let lastRetryAfter = null;
     let lastNetworkError = null;
@@ -187,44 +282,69 @@ export default {
     for (let i = 0; i < keys.length; i++) {
       const slot = i + 1;
       try {
-        const upstream = await fetchWithTimeout(
-          validation.url,
-          {
-            method: 'GET',
-            headers: {
-              'Accept': 'application/json',
-              'X-API-KEY': keys[i]
-            }
-          },
-          UPSTREAM_TIMEOUT_MS
-        );
-
-        lastResponse = upstream;
+        const attempt = await fetchDtddWithSafeRedirects(validation.url, keys[i], UPSTREAM_TIMEOUT_MS);
+        lastAttempt = attempt;
         lastKeySlot = slot;
+
+        const upstream = attempt.response;
+        if (!upstream) {
+          if (i < keys.length - 1) continue;
+          break;
+        }
 
         const retryAfter = upstream.headers.get('Retry-After');
         if (retryAfter) lastRetryAfter = retryAfter;
 
         // Fail over on auth failure, rate limit, or upstream 5xx errors
         if (FAILOVER_STATUSES.has(upstream.status) || upstream.status >= 500) {
-          if (i < keys.length - 1) {
-            continue;
-          }
+          if (i < keys.length - 1) continue;
         }
         break;
       } catch (err) {
         lastNetworkError = err;
-        if (i < keys.length - 1) {
-          continue;
-        }
+        if (i < keys.length - 1) continue;
       }
     }
 
-    if (!lastResponse) {
+    if (!lastAttempt || !lastAttempt.response) {
       return jsonResponse(
         {
           error: 'All upstream attempts failed',
-          detail: lastNetworkError && lastNetworkError.name === 'AbortError' ? 'timeout' : 'network_error'
+          detail: lastNetworkError && lastNetworkError.name === 'AbortError' ? 'timeout' : 'network_error',
+          redirectError: lastAttempt ? lastAttempt.redirectError : null,
+          chain: lastAttempt ? lastAttempt.chain : []
+        },
+        502,
+        corsHeaders
+      );
+    }
+
+    const upstream = lastAttempt.response;
+    const body = await upstream.text();
+
+    if (lastAttempt.redirectError) {
+      return jsonResponse(
+        {
+          error: 'non_json_upstream_response',
+          detail: lastAttempt.redirectError,
+          upstreamStatus: upstream.status,
+          finalUrl: lastAttempt.finalUrl,
+          chain: lastAttempt.chain
+        },
+        502,
+        corsHeaders
+      );
+    }
+
+    const upstreamContentType = upstream.headers.get('Content-Type') || '';
+    if (upstream.ok && !looksLikeJsonBody(upstreamContentType, body)) {
+      return jsonResponse(
+        {
+          error: 'non_json_upstream_response',
+          upstreamStatus: upstream.status,
+          contentType: upstreamContentType,
+          finalUrl: lastAttempt.finalUrl,
+          chain: lastAttempt.chain
         },
         502,
         corsHeaders
@@ -232,20 +352,20 @@ export default {
     }
 
     const outHeaders = new Headers(corsHeaders);
-    outHeaders.set('Content-Type', lastResponse.headers.get('Content-Type') || 'application/json; charset=utf-8');
+    outHeaders.set('Content-Type', upstreamContentType || 'application/json; charset=utf-8');
     outHeaders.set('X-DTDD-Key-Slot', String(lastKeySlot));
+    outHeaders.set('X-DTDD-Final-Url', lastAttempt.finalUrl);
 
     for (const h of ['Retry-After', 'X-RateLimit-Remaining', 'X-RateLimit-Reset']) {
-      const val = lastResponse.headers.get(h);
+      const val = upstream.headers.get(h);
       if (val) outHeaders.set(h, val);
     }
     if (lastRetryAfter && !outHeaders.has('Retry-After')) {
       outHeaders.set('Retry-After', lastRetryAfter);
     }
 
-    const body = await lastResponse.text();
     return new Response(body, {
-      status: lastResponse.status,
+      status: upstream.status,
       headers: outHeaders
     });
   }
