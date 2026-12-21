@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#dc2626">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Filmsammlung">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png">
+    <title>Offline – Filmsammlung</title>
+    <link rel="stylesheet" href="/assets/site.css?v=3">
+    <script src="/assets/site.js?v=4" defer></script>
+</head>
+<body data-page="offline">
+    <main class="page-wrap">
+        <section class="card">
+            <div class="hero-eyebrow" data-i18n="eyebrow">Offline-Modus</div>
+            <h1 data-i18n="heading">Keine Internetverbindung</h1>
+            <p class="lead" data-i18n="lead">Diese Seite ist noch nicht für die Offline-Nutzung gespeichert. Bereits geöffnete Seiten und deine lokal gespeicherte Filmsammlung bleiben weiterhin verfügbar.</p>
+            <div class="btn-row">
+                <button type="button" class="btn btn-primary" id="offline-retry-btn" data-i18n="retryBtn">Erneut versuchen</button>
+                <a class="btn btn-secondary" href="/" data-i18n="homeBtn">Zur Startseite</a>
+                <a class="btn btn-secondary" href="/app/" data-i18n="appBtn">Web-App öffnen</a>
+            </div>
+        </section>
+    </main>
+    <script>
+        window.PAGE_I18N = {
+            'de-CH': {
+                pageTitle: 'Offline – Filmsammlung',
+                eyebrow: 'Offline-Modus',
+                heading: 'Keine Internetverbindung',
+                lead: 'Diese Seite ist noch nicht für die Offline-Nutzung gespeichert. Bereits geöffnete Seiten und deine lokal gespeicherte Filmsammlung bleiben weiterhin verfügbar.',
+                retryBtn: 'Erneut versuchen',
+                homeBtn: 'Zur Startseite',
+                appBtn: 'Web-App öffnen'
+            },
+            en: {
+                pageTitle: 'Offline – Filmsammlung',
+                eyebrow: 'Offline mode',
+                heading: 'No internet connection',
+                lead: 'This page has not been saved for offline use yet. Previously opened pages and your locally stored Filmsammlung remain available.',
+                retryBtn: 'Try again',
+                homeBtn: 'Back to home',
+                appBtn: 'Open Web App'
+            }
+        };
+        document.getElementById('offline-retry-btn').addEventListener('click', () => {
+            window.location.reload();
+        });
+    </script>
+</body>
+</html>

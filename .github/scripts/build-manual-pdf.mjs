@@ -3,9 +3,37 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
 
-const siteRoot = path.resolve(process.argv[2] || 'github-pages');
-const outPath = path.resolve(process.argv[3] || 'github-pages/manual/filmsammlung-user-manual-de-en.pdf');
-const manifestPath = process.argv[4] ? path.resolve(process.argv[4]) : `${outPath}.headings.json`;
+// Parse CLI args: <siteRoot> <outPath> [manifestPath] [--lang both|de|en]
+const args = process.argv.slice(2);
+let lang = 'both';
+const positional = [];
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--lang' && args[i + 1]) {
+    lang = args[++i].toLowerCase();
+  } else {
+    positional.push(args[i]);
+  }
+}
+if (!['both', 'de', 'en'].includes(lang)) {
+  throw new Error(`Invalid --lang value: ${lang} (expected both, de, or en)`);
+}
+
+const siteRoot = path.resolve(positional[0] || 'github-pages');
+const outPath = path.resolve(
+  positional[1] ||
+    (lang === 'de'
+      ? 'github-pages/manual/filmsammlung-user-manual-de.pdf'
+      : lang === 'en'
+        ? 'github-pages/manual/filmsammlung-user-manual-en.pdf'
+        : 'github-pages/manual/filmsammlung-user-manual-de-en.pdf')
+);
+const manifestPath = positional[2] ? path.resolve(positional[2]) : `${outPath}.headings.json`;
+
+const FOOTER_LABELS = {
+  both: 'Filmsammlung — Benutzerhandbuch / User Manual (DE-CH &amp; EN)',
+  de: 'Filmsammlung — Benutzerhandbuch (Deutsch · de-CH)',
+  en: 'Filmsammlung — User Manual (English · en)',
+};
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -54,16 +82,35 @@ try {
   const page = await context.newPage();
   await page.goto(url, { waitUntil: 'networkidle' });
 
-  const headings = await page.evaluate(async () => {
+  await page.evaluate(async (targetLang) => {
     if (document.fonts && document.fonts.ready) {
       await document.fonts.ready;
     }
-    if (typeof window.__prepareManualForPrint === 'function') {
-      window.__prepareManualForPrint();
+    if (typeof window.__setManualViewMode === 'function') {
+      window.__setManualViewMode(targetLang);
     } else {
-      document.body.setAttribute('data-view-lang', 'both');
+      document.body.setAttribute('data-view-lang', targetLang);
+    }
+    if (typeof window.__prepareManualForPrint === 'function') {
+      window.__prepareManualForPrint(targetLang);
+    } else {
       document.querySelectorAll('details').forEach((d) => { d.open = true; });
       document.querySelectorAll('[data-diag-panel]').forEach((p) => { p.hidden = false; });
+    }
+  }, lang);
+
+  await page.emulateMedia({ media: 'print', colorScheme: 'light' });
+
+  // Extract visible-language heading text AFTER applying print media & data-view-lang
+  const headings = await page.evaluate((targetLang) => {
+    function visibleText(el) {
+      const clone = el.cloneNode(true);
+      if (targetLang === 'de') {
+        clone.querySelectorAll('.bi-en, .bi-sep, [data-col="en"]').forEach((n) => n.remove());
+      } else if (targetLang === 'en') {
+        clone.querySelectorAll('.bi-de, .bi-sep, [data-col="de"]').forEach((n) => n.remove());
+      }
+      return (clone.textContent || '').replace(/\s+/g, ' ').trim();
     }
 
     const items = [];
@@ -78,24 +125,22 @@ try {
         children.push({
           id: sub.id,
           level: 2,
-          title: (h3.textContent || '').replace(/\s+/g, ' ').trim(),
+          title: visibleText(h3),
         });
       });
       items.push({
         id: secId,
         level: 1,
-        title: (h2.textContent || '').replace(/\s+/g, ' ').trim(),
+        title: visibleText(h2),
         children,
       });
     });
     return items;
-  });
+  }, lang);
 
   if (!headings.length) {
     throw new Error('No manual section headings (details.m-section > h2.m-sec-title) found.');
   }
-
-  await page.emulateMedia({ media: 'print', colorScheme: 'light' });
 
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   await page.pdf({
@@ -109,7 +154,7 @@ try {
     headerTemplate: '<div></div>',
     footerTemplate:
       '<div style="width:100%;font-size:7.5px;color:#64748b;padding:0 11mm;display:flex;justify-content:space-between;font-family:system-ui,-apple-system,sans-serif;">' +
-      '<span>Filmsammlung — Benutzerhandbuch / User Manual (DE-CH &amp; EN)</span>' +
+      `<span>${FOOTER_LABELS[lang]}</span>` +
       '<span><span class="pageNumber"></span> / <span class="totalPages"></span></span>' +
       '</div>',
     margin: {
@@ -121,12 +166,12 @@ try {
   });
 
   fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
-  fs.writeFileSync(manifestPath, JSON.stringify({ sections: headings }, null, 2), 'utf8');
+  fs.writeFileSync(manifestPath, JSON.stringify({ lang, sections: headings }, null, 2), 'utf8');
 
   const stats = fs.statSync(outPath);
   const subCount = headings.reduce((acc, s) => acc + s.children.length, 0);
-  console.log(`Generated ${outPath} (${stats.size} bytes)`);
-  console.log(`Wrote headings manifest ${manifestPath} (${headings.length} sections, ${subCount} subsections)`);
+  console.log(`Generated [${lang}] ${outPath} (${stats.size} bytes)`);
+  console.log(`Wrote headings manifest [${lang}] ${manifestPath} (${headings.length} sections, ${subCount} subsections)`);
 } finally {
   if (browser) await browser.close();
   server.close();

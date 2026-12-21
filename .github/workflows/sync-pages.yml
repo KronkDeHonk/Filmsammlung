@@ -6,6 +6,8 @@ on:
     paths:
       - 'github-pages/**'
       - 'filmsammlung.html'
+      - 'manifest.webmanifest'
+      - 'icons/**'
       - 'css/**'
       - 'js/**'
       - 'sw.js'
@@ -33,7 +35,7 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Setup Python for PDF Bookmarks & Verification
+      - name: Setup Python for PWA/Manual Verification & PDF Bookmarks
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -50,6 +52,8 @@ jobs:
           mkdir -p pages-repo/app
           cp filmsammlung.html pages-repo/app/index.html
           cp filmsammlung.html pages-repo/app/filmsammlung.html
+          cp manifest.webmanifest pages-repo/app/manifest.webmanifest
+          cp -r icons pages-repo/app/icons
           cp -r css pages-repo/app/css
           cp -r js pages-repo/app/js
           if [ -f js/web-barcode-scans.js ]; then
@@ -58,13 +62,25 @@ jobs:
           fi
           cp sw.js pages-repo/app/sw.js
 
-      - name: Build Exact-Match Searchable PDF & Embedded Bookmarks (/Outlines)
+      - name: Verify Dual PWAs & Auto-Sync Manual Version/Date
+        run: |
+          python3 .github/scripts/check_manual_sync.py pages-repo
+          node --check pages-repo/sw.js
+          node --check pages-repo/app/sw.js
+          node --check pages-repo/assets/site.js
+          node --check pages-repo/app/js/pwa.js
+
+      - name: Build Searchable PDFs (DE+EN, DE, EN) & Embedded Bookmarks (/Outlines)
         run: |
           npm install --no-save --no-package-lock playwright
           npx playwright install --with-deps chromium
           pip install --quiet pypdf
-          node .github/scripts/build-manual-pdf.mjs github-pages pages-repo/manual/filmsammlung-user-manual-de-en.pdf /tmp/manual-headings.json
-          python3 .github/scripts/add_pdf_bookmarks.py pages-repo/manual/filmsammlung-user-manual-de-en.pdf /tmp/manual-headings.json pages-repo/manual/filmsammlung-user-manual-de-en.pdf --open-mode first
+          node .github/scripts/build-manual-pdf.mjs pages-repo pages-repo/manual/filmsammlung-user-manual-de-en.pdf /tmp/manual-headings-both.json --lang both
+          python3 .github/scripts/add_pdf_bookmarks.py pages-repo/manual/filmsammlung-user-manual-de-en.pdf /tmp/manual-headings-both.json pages-repo/manual/filmsammlung-user-manual-de-en.pdf --open-mode first
+          node .github/scripts/build-manual-pdf.mjs pages-repo pages-repo/manual/filmsammlung-user-manual-de.pdf /tmp/manual-headings-de.json --lang de
+          python3 .github/scripts/add_pdf_bookmarks.py pages-repo/manual/filmsammlung-user-manual-de.pdf /tmp/manual-headings-de.json pages-repo/manual/filmsammlung-user-manual-de.pdf --open-mode first
+          node .github/scripts/build-manual-pdf.mjs pages-repo pages-repo/manual/filmsammlung-user-manual-en.pdf /tmp/manual-headings-en.json --lang en
+          python3 .github/scripts/add_pdf_bookmarks.py pages-repo/manual/filmsammlung-user-manual-en.pdf /tmp/manual-headings-en.json pages-repo/manual/filmsammlung-user-manual-en.pdf --open-mode first
 
       - name: Commit and Push to Pages Repo
         run: |

@@ -1,15 +1,24 @@
-// Service Worker: Offline-Cache für Filmbilder (Cache "filmsammlung-images-v1") und App-Shell
+// Service Worker for /app/ PWA (scope: /app/)
+// Never caches sw.js itself. Keeps image cache separate from versioned app-shell cache.
 const IMAGE_CACHE = 'filmsammlung-images-v1';
-const APP_CACHE = 'filmsammlung-app-v24';
+const APP_CACHE = 'filmsammlung-app-v25';
 const IMAGE_MAX_ENTRIES = 600;
 const APP_SHELL = [
     './',
+    './index.html',
     './filmsammlung.html',
+    './manifest.webmanifest',
+    './icons/icon-192.png',
+    './icons/icon-512.png',
+    './icons/icon-192-maskable.png',
+    './icons/icon-512-maskable.png',
+    './icons/apple-touch-icon.png',
     './css/style.css',
     './js/vendor/xlsx.full.min.js',
     './js/vendor/qrcode-svg.js',
     './js/config.js',
     './js/i18n.js',
+    './js/pwa.js',
     './js/api.js',
     './js/xlsx-handler.js',
     './js/invite.js',
@@ -18,46 +27,59 @@ const APP_SHELL = [
     './js/app.js'
 ];
 
-self.addEventListener('install', event => {
+self.addEventListener('install', (event) => {
     event.waitUntil(
         caches.open(APP_CACHE)
-            .then(cache => Promise.all(APP_SHELL.map(url =>
-                fetch(new Request(url, { cache: 'no-store' }))
-                    .then(res => (res.ok ? cache.put(url, res) : null))
-                    .catch(() => null)
-            )))
-            .then(() => self.skipWaiting())
+            .then((cache) => Promise.all(
+                APP_SHELL.map((url) =>
+                    fetch(new Request(url, { cache: 'no-store' }))
+                        .then((res) => (res.ok ? cache.put(url, res) : null))
+                        .catch(() => null)
+                )
+            ))
     );
 });
 
-self.addEventListener('activate', event => {
+self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys()
-            .then(keys => Promise.all(
+            .then((keys) => Promise.all(
                 keys
-                    .filter(key => key !== APP_CACHE && key !== IMAGE_CACHE)
-                    .map(key => caches.delete(key))
+                    .filter((key) => key.startsWith('filmsammlung-app-') && key !== APP_CACHE)
+                    .map((key) => caches.delete(key))
             ))
             .then(() => caches.open(APP_CACHE))
-            .then(async cache => {
+            .then(async (cache) => {
                 const expectedPaths = new Set(
-                    APP_SHELL.map(p => new URL(p, self.registration.scope).pathname)
+                    APP_SHELL.map((p) => new URL(p, self.registration.scope).pathname)
                 );
                 const cachedReqs = await cache.keys();
                 await Promise.all(
                     cachedReqs
-                        .filter(req => !expectedPaths.has(new URL(req.url).pathname))
-                        .map(req => cache.delete(req))
+                        .filter((req) => !expectedPaths.has(new URL(req.url).pathname))
+                        .map((req) => cache.delete(req))
                 );
             })
             .then(() => self.clients.claim())
     );
 });
 
-self.addEventListener('fetch', event => {
+self.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'SKIP_WAITING') {
+        self.skipWaiting();
+    }
+});
+
+self.addEventListener('fetch', (event) => {
     const req = event.request;
     if (req.method !== 'GET') return;
+
     const url = new URL(req.url);
+    // Never cache or intercept the Service Worker script itself
+    if (url.origin === self.location.origin && (url.pathname.endsWith('/sw.js') || url.pathname === '/sw.js')) {
+        return;
+    }
+
     if (req.destination === 'image' || url.hostname === 'image.tmdb.org') {
         event.respondWith(cacheFirstImage(req));
     } else if (url.origin === self.location.origin) {
@@ -65,7 +87,7 @@ self.addEventListener('fetch', event => {
     }
 });
 
-// Bilder: zuerst aus dem Cache, sonst aus dem Netz und dann speichern (auch opake Antworten)
+// Images: cache-first with bounded LRU trimming
 async function cacheFirstImage(req) {
     const cache = await caches.open(IMAGE_CACHE);
     const hit = await cache.match(req);
@@ -82,7 +104,7 @@ async function cacheFirstImage(req) {
     }
 }
 
-// App-Dateien: zuerst frisch aus dem Netz (HTTP-Cache umgehen), offline aus dem Cache
+// App shell: network-first (bypassing HTTP cache), offline fallback to cached shell
 async function networkFirst(req) {
     const cache = await caches.open(APP_CACHE);
     try {
@@ -90,15 +112,22 @@ async function networkFirst(req) {
             ? {}
             : { cache: 'no-store' };
         const res = await fetch(req, fetchOpts);
-        if (res.ok) cache.put(req, res.clone());
+        if (res.ok && res.type === 'basic') {
+            cache.put(req, res.clone());
+        }
         return res;
     } catch (err) {
-        const hit = await cache.match(req) || (req.mode === 'navigate' ? await cache.match('./filmsammlung.html') : null);
+        const hit = await cache.match(req)
+            || (req.mode === 'navigate'
+                ? ((await cache.match('./index.html')) || (await cache.match('./filmsammlung.html')))
+                : null);
         return hit || Response.error();
     }
 }
 
 async function trimCache(cache, max) {
     const keys = await cache.keys();
-    for (let i = 0; i < keys.length - max; i++) await cache.delete(keys[i]);
+    for (let i = 0; i < keys.length - max; i++) {
+        await cache.delete(keys[i]);
+    }
 }

@@ -1356,6 +1356,7 @@ function applyTranslations(langOverride) {
 
     try {
         document.documentElement.lang = lang;
+        document.dispatchEvent(new CustomEvent('filmsammlung:langchange', { detail: { lang } }));
     } catch (e) {}
 
     try {

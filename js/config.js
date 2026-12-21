@@ -1625,28 +1625,7 @@ document.addEventListener('keydown', (e) => {
     }
 });
 
-// ===== Offline-Bildcache & Auto-Update (Service Worker) =====
-if ('serviceWorker' in navigator && 'caches' in window && location.protocol.startsWith('http') && !window.AndroidDownloadBridge) {
-    let swRefreshing = false;
-    const hadSwController = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!hadSwController || swRefreshing) return;
-        swRefreshing = true;
-        window.location.reload();
-    });
-    window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
-            .then(reg => {
-                reg.update().catch(() => {});
-                document.addEventListener('visibilitychange', () => {
-                    if (document.visibilityState === 'visible') {
-                        reg.update().catch(() => {});
-                    }
-                });
-            })
-            .catch(err => console.warn('Offline-Cache nicht verfügbar:', err));
-    });
-}
+// ===== Offline-Bildcache & PWA (verwaltet in ./js/pwa.js) =====
 document.addEventListener('error', e => {
     if (e.target instanceof HTMLImageElement) e.target.style.visibility = 'hidden';
 }, true);

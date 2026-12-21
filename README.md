@@ -42,7 +42,7 @@ cd Filmsammlung
 The resulting debug APK will be at `app/build/outputs/apk/debug/app-debug.apk`.
 
 ### 2. Release AAB Workflow (Repository Owner / Maintainers Only)
-Triggering the `build-release-aab` GitHub Actions workflow requires the repository signing secrets (`UPLOAD_KEYSTORE_BASE64`, `UPLOAD_STORE_PASSWORD`, `UPLOAD_KEY_ALIAS`, `UPLOAD_KEY_PASSWORD`) configured in **Settings -> Secrets and variables -> Actions**. Only repository owners and maintainers with access to those secrets can generate signed production AABs for Google Play.
+Triggering the `build-release-aab` GitHub Actions workflow requires the repository signing secrets (`UPLOAD_KEYSTORE_BASE64`, `UPLOAD_STORE_PASSWORD`, `UPLOAD_KEY_ALIAS`, `UPLOAD_KEY_PASSWORD`) configured in **Settings -> Secrets and variables -> Actions**. Only repository owners and maintainers with access to those secrets can generate signed release AAB builds.
 
 ---
 
