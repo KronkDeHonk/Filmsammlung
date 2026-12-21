@@ -72,6 +72,7 @@
                     <option value="missing_poster" data-i18n="filter_status_missing_poster">Ohne Poster</option>
                     <option value="tv" data-i18n="filter_status_tv">TV-Serien</option>
                     <option value="linked" data-i18n="filter_status_linked">Mit TMDB-ID</option>
+                    <option value="fsk_unknown" data-i18n="filter_status_fsk_unknown">FSK unbekannt</option>
                 </select>
                 <select id="group-by" onchange="applyFilters()">
                     <option value="" data-i18n="group_none">Nicht gruppieren</option>
@@ -79,6 +80,7 @@
                     <option value="genre" data-i18n="group_genre">Nach Genre gruppieren</option>
                     <option value="shelf" data-i18n="group_shelf">Nach Sortierung (Regal) gruppieren</option>
                     <option value="trigger" data-i18n="group_trigger">Nach Triggern gruppieren</option>
+                    <option value="status" data-i18n="group_status">Nach Status / Unbekannt gruppieren</option>
                 </select>
             </div>
 
@@ -91,6 +93,7 @@
                     <button class="chip fsk-12" data-fsk="12" onclick="toggleFskFilter(12)">FSK 12</button>
                     <button class="chip fsk-16" data-fsk="16" onclick="toggleFskFilter(16)">FSK 16</button>
                     <button class="chip fsk-18" data-fsk="18" onclick="toggleFskFilter(18)">FSK 18</button>
+                    <button class="chip fsk-unknown" data-fsk="unknown" onclick="toggleFskFilter('unknown')" data-i18n="chip_fsk_unknown">Unbekannt</button>
                 </div>
             </div>
 
@@ -102,6 +105,7 @@
                     <option value="year-desc" data-i18n="sort_year_desc">Jahr (neueste zuerst)</option>
                     <option value="year-asc" data-i18n="sort_year_asc">Jahr (älteste zuerst)</option>
                     <option value="fsk-asc" data-i18n="sort_fsk_asc">FSK (niedrigste zuerst)</option>
+                    <option value="fskunknown-asc" data-i18n="sort_fsk_unknown_first">FSK unbekannt zuerst</option>
                     <option value="shelf-asc" data-i18n="sort_shelf_asc">Sortierung (Regal-Fach)</option>
                     <option value="triggers-asc" data-i18n="sort_triggers_asc">Triggerwarnungen (wenigste zuerst)</option>
                     <option value="triggers-desc" data-i18n="sort_triggers_desc">Triggerwarnungen (meiste zuerst)</option>
@@ -246,6 +250,7 @@
                             <option value="year-desc" data-i18n="sort_year_desc">Jahr (neueste zuerst)</option>
                             <option value="year-asc" data-i18n="sort_year_asc">Jahr (älteste zuerst)</option>
                             <option value="fsk-asc" data-i18n="sort_fsk_asc">FSK (niedrigste zuerst)</option>
+                            <option value="fskunknown-asc" data-i18n="sort_fsk_unknown_first">FSK unbekannt zuerst</option>
                             <option value="manual-asc" data-i18n="sort_manual_first">Manuell / Ohne TMDB-ID zuerst</option>
                             <option value="noposter-asc" data-i18n="sort_noposter_first">Ohne Poster zuerst</option>
                         </select>
@@ -258,6 +263,7 @@
                             <option value="fsk" data-i18n="settings_group_fsk">Nach FSK</option>
                             <option value="genre" data-i18n="settings_group_genre">Nach Genre</option>
                             <option value="shelf" data-i18n="settings_group_shelf">Nach Sortierung (Regal)</option>
+                            <option value="status" data-i18n="settings_group_status">Nach Status / Unbekannt</option>
                         </select>
                     </div>
                     
@@ -319,6 +325,7 @@
                             <option value="title-asc" data-i18n="sort_title_asc">Titel (A-Z)</option>
                             <option value="year-desc" data-i18n="sort_year_desc">Jahr (neueste zuerst)</option>
                             <option value="fsk-asc" data-i18n="sort_fsk_asc">FSK (niedrigste zuerst)</option>
+                            <option value="fskunknown-asc" data-i18n="sort_fsk_unknown_first">FSK unbekannt zuerst</option>
                             <option value="shelf-asc" data-i18n="sort_shelf_short">Regal-Fach</option>
                             <option value="triggers-desc" data-i18n="sort_triggers_desc_short">Trigger (meiste zuerst)</option>
                             <option value="triggers-asc" data-i18n="sort_triggers_asc_short">Trigger (wenigste zuerst)</option>
@@ -679,6 +686,7 @@
                             <option value="title-asc" data-i18n="sort_title_asc">Titel (A–Z)</option>
                             <option value="year-desc" data-i18n="sort_year_desc">Jahr (neueste zuerst)</option>
                             <option value="fsk-asc" data-i18n="sort_fsk_asc">FSK (niedrigste zuerst)</option>
+                            <option value="fskunknown-asc" data-i18n="sort_fsk_unknown_first">FSK unbekannt zuerst</option>
                             <option value="shelf-asc" data-i18n="sort_shelf_short">Regal-Fach</option>
                             <option value="triggers-desc" data-i18n="sort_triggers_desc_short">Trigger (meiste zuerst)</option>
                             <option value="triggers-asc" data-i18n="sort_triggers_asc_short">Trigger (wenigste zuerst)</option>
@@ -698,6 +706,7 @@
                                 <option value="shelf" data-i18n="group_shelf">Nach Regal-Fach gruppieren</option>
                                 <option value="fsk" data-i18n="group_fsk">Nach FSK gruppieren</option>
                                 <option value="genre" data-i18n="group_genre">Nach Genre gruppieren</option>
+                                <option value="status" data-i18n="group_status">Nach Status / Unbekannt gruppieren</option>
                             </select>
                         </div>
                         <label class="checkbox-inline" style="align-self:end;">

@@ -395,19 +395,26 @@ function compareMovies(a, b) {
             return currentSort.dir * (valA - valB);
         case 'fsk': {
             let fskA, fskB;
-            if (a.fsk === 'unknown') {
+            if (a.fsk === 'unknown' || a.fsk == null || a.fsk === '') {
                 fskA = settings.unknownFskPosition === 'start' ? -1 :
                     settings.unknownFskPosition === 'middle' ? 99 : 100;
             } else {
                 fskA = a.fsk;
             }
-            if (b.fsk === 'unknown') {
+            if (b.fsk === 'unknown' || b.fsk == null || b.fsk === '') {
                 fskB = settings.unknownFskPosition === 'start' ? -1 :
                     settings.unknownFskPosition === 'middle' ? 99 : 100;
             } else {
                 fskB = b.fsk;
             }
             return currentSort.dir * (fskA - fskB);
+        }
+        case 'fskunknown': {
+            const isUnknown = m => !m || m.fsk === 'unknown' || m.fsk == null || m.fsk === '';
+            const rankA = isUnknown(a) ? 0 : 1;
+            const rankB = isUnknown(b) ? 0 : 1;
+            if (rankA !== rankB) return currentSort.dir * (rankA - rankB);
+            return (a.title || '').localeCompare(b.title || '', locale);
         }
         case 'triggers': {
             const countA = getConsolidatedTriggers(a).length + (a.customTriggers || []).length;
@@ -657,7 +664,8 @@ function applyFilters() {
     const groupBy = document.getElementById('group-by').value;
 
     filteredMovies = movies.filter(movie => {
-        const movieFskStr = String(movie.fsk);
+        const isFskUnknown = movie.fsk === 'unknown' || movie.fsk == null || movie.fsk === '';
+        const movieFskStr = isFskUnknown ? 'unknown' : String(movie.fsk);
         if (!activeFskFilters.has('') && !activeFskFilters.has(movieFskStr)) {
             return false;
         }
@@ -686,6 +694,8 @@ function applyFilters() {
             if (mType !== 'tv') return false;
         } else if (statusFilter === 'linked') {
             if (movie.id == null || String(movie.id).trim() === '') return false;
+        } else if (statusFilter === 'fsk_unknown') {
+            if (!isFskUnknown) return false;
         }
 
         if (parsedQuery && !matchesMovieSearch(movie, parsedQuery)) {
@@ -755,11 +765,16 @@ function renderGroupedTable(groupBy) {
     const noGenreLabel = typeof t === 'function' ? t('group_no_genre', 'Kein Genre') : 'Kein Genre';
     const noShelfLabel = typeof t === 'function' ? t('filter_shelf_none', 'Nicht zugeordnet') : 'Nicht zugeordnet';
     const noTriggerLabel = typeof t === 'function' ? t('group_no_triggers', 'Keine Triggerwarnungen') : 'Keine Triggerwarnungen';
+    const statusManualLabel = typeof t === 'function' ? t('group_status_manual', 'Manuell / Ohne TMDB-ID') : 'Manuell / Ohne TMDB-ID';
+    const statusFskUnknownLabel = typeof t === 'function' ? t('group_status_fsk_unknown', 'FSK unbekannt') : 'FSK unbekannt';
+    const statusNoPosterLabel = typeof t === 'function' ? t('group_status_no_poster', 'Ohne Poster') : 'Ohne Poster';
+    const statusCompleteLabel = typeof t === 'function' ? t('group_status_complete', 'Vollständig (TMDB)') : 'Vollständig (TMDB)';
     const groups = {};
     for (const movie of filteredMovies) {
         let groupKeys = [];
         if (groupBy === 'fsk') {
-            groupKeys = [movie.fsk === 'unknown' ? unknownFskLabel : `FSK ${movie.fsk}`];
+            const isUnknown = movie.fsk === 'unknown' || movie.fsk == null || movie.fsk === '';
+            groupKeys = [isUnknown ? unknownFskLabel : `FSK ${movie.fsk}`];
         } else if (groupBy === 'genre') {
             groupKeys = movie.genres.length > 0 ? movie.genres : [noGenreLabel];
         } else if (groupBy === 'shelf') {
@@ -771,6 +786,19 @@ function renderGroupedTable(groupBy) {
             } else {
                 groupKeys = [noTriggerLabel];
             }
+        } else if (groupBy === 'status') {
+            const hasId = movie.id != null && String(movie.id).trim() !== '';
+            const isFskUnknown = movie.fsk === 'unknown' || movie.fsk == null || movie.fsk === '';
+            const safePoster = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(movie.posterUrl) : movie.posterUrl;
+            if (!hasId) {
+                groupKeys = [statusManualLabel];
+            } else if (isFskUnknown) {
+                groupKeys = [statusFskUnknownLabel];
+            } else if (!safePoster) {
+                groupKeys = [statusNoPosterLabel];
+            } else {
+                groupKeys = [statusCompleteLabel];
+            }
         }
 
         for (const groupKey of groupKeys) {
@@ -779,8 +807,14 @@ function renderGroupedTable(groupBy) {
         }
     }
 
+    const orderedEntries = groupBy === 'status'
+        ? [statusManualLabel, statusFskUnknownLabel, statusNoPosterLabel, statusCompleteLabel]
+            .filter(k => groups[k])
+            .map(k => [k, groups[k]])
+        : Object.entries(groups);
+
     let html = '';
-    for (const [groupKey, groupMovies] of Object.entries(groups)) {
+    for (const [groupKey, groupMovies] of orderedEntries) {
         html += `<tr class="group-row"><td colspan="11">${escapeHtml(groupKey)} (${groupMovies.length})</td></tr>`;
 
         for (let j = 0; j < groupMovies.length; j++) {

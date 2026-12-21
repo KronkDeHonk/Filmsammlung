@@ -677,6 +677,10 @@ function sortMoviesForExport(list, sortValue) {
                 return (sortValue === 'triggers-desc' ? -1 : 1) * (triggerCount(a) - triggerCount(b));
             case 'year-desc': return (b.year || 0) - (a.year || 0);
             case 'fsk-asc': return fskVal(a) - fskVal(b) || (a.title || '').localeCompare(b.title || '', locale);
+            case 'fskunknown-asc': {
+                const isUnknown = m => !m || m.fsk === 'unknown' || m.fsk == null || m.fsk === '';
+                return (isUnknown(a) ? 0 : 1) - (isUnknown(b) ? 0 : 1) || (a.title || '').localeCompare(b.title || '', locale);
+            }
             case 'shelf-asc': {
                 const ia = categories.indexOf(a.shelfCategory), ib = categories.indexOf(b.shelfCategory);
                 const va = ia === -1 ? 9999 : ia, vb = ib === -1 ? 9999 : ib;
@@ -731,6 +735,15 @@ function getPrintGroupLabel(movie, groupBy) {
     }
     if (groupBy === 'shelf') {
         return movie.shelfCategory ? toSwissGerman(movie.shelfCategory) : 'Nicht zugeordnet';
+    }
+    if (groupBy === 'status') {
+        const hasId = movie.id != null && String(movie.id).trim() !== '';
+        const isFskUnknown = movie.fsk === 'unknown' || movie.fsk == null || movie.fsk === '';
+        const safePoster = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(movie.posterUrl) : movie.posterUrl;
+        if (!hasId) return typeof t === 'function' ? t('group_status_manual', 'Manuell / Ohne TMDB-ID') : 'Manuell / Ohne TMDB-ID';
+        if (isFskUnknown) return typeof t === 'function' ? t('group_status_fsk_unknown', 'FSK unbekannt') : 'FSK unbekannt';
+        if (!safePoster) return typeof t === 'function' ? t('group_status_no_poster', 'Ohne Poster') : 'Ohne Poster';
+        return typeof t === 'function' ? t('group_status_complete', 'Vollständig (TMDB)') : 'Vollständig (TMDB)';
     }
     return '';
 }
