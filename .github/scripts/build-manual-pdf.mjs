@@ -5,6 +5,7 @@ import { chromium } from 'playwright';
 
 const siteRoot = path.resolve(process.argv[2] || 'github-pages');
 const outPath = path.resolve(process.argv[3] || 'github-pages/manual/filmsammlung-user-manual-de-en.pdf');
+const manifestPath = process.argv[4] ? path.resolve(process.argv[4]) : `${outPath}.headings.json`;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -52,7 +53,8 @@ try {
   });
   const page = await context.newPage();
   await page.goto(url, { waitUntil: 'networkidle' });
-  await page.evaluate(async () => {
+
+  const headings = await page.evaluate(async () => {
     if (document.fonts && document.fonts.ready) {
       await document.fonts.ready;
     }
@@ -63,7 +65,36 @@ try {
       document.querySelectorAll('details').forEach((d) => { d.open = true; });
       document.querySelectorAll('[data-diag-panel]').forEach((p) => { p.hidden = false; });
     }
+
+    const items = [];
+    document.querySelectorAll('details.m-section').forEach((sec) => {
+      const secId = sec.id || '';
+      const h2 = sec.querySelector('h2.m-sec-title');
+      if (!secId || !h2) return;
+      const children = [];
+      sec.querySelectorAll('article.m-sub[id]').forEach((sub) => {
+        const h3 = sub.querySelector('.m-sub-head h3');
+        if (!h3) return;
+        children.push({
+          id: sub.id,
+          level: 2,
+          title: (h3.textContent || '').replace(/\s+/g, ' ').trim(),
+        });
+      });
+      items.push({
+        id: secId,
+        level: 1,
+        title: (h2.textContent || '').replace(/\s+/g, ' ').trim(),
+        children,
+      });
+    });
+    return items;
   });
+
+  if (!headings.length) {
+    throw new Error('No manual section headings (details.m-section > h2.m-sec-title) found.');
+  }
+
   await page.emulateMedia({ media: 'print', colorScheme: 'light' });
 
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
@@ -89,8 +120,13 @@ try {
     },
   });
 
+  fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
+  fs.writeFileSync(manifestPath, JSON.stringify({ sections: headings }, null, 2), 'utf8');
+
   const stats = fs.statSync(outPath);
+  const subCount = headings.reduce((acc, s) => acc + s.children.length, 0);
   console.log(`Generated ${outPath} (${stats.size} bytes)`);
+  console.log(`Wrote headings manifest ${manifestPath} (${headings.length} sections, ${subCount} subsections)`);
 } finally {
   if (browser) await browser.close();
   server.close();

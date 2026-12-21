@@ -33,6 +33,11 @@ jobs:
         with:
           node-version: '20'
 
+      - name: Setup Python for PDF Bookmarks & Verification
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Copy & Sync Site and Web App Files
         run: |
           find pages-repo -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
@@ -53,11 +58,13 @@ jobs:
           fi
           cp sw.js pages-repo/app/sw.js
 
-      - name: Build Exact-Match Searchable PDF from Web Manual
+      - name: Build Exact-Match Searchable PDF & Embedded Bookmarks (/Outlines)
         run: |
           npm install --no-save --no-package-lock playwright
           npx playwright install --with-deps chromium
-          node .github/scripts/build-manual-pdf.mjs github-pages pages-repo/manual/filmsammlung-user-manual-de-en.pdf
+          pip install --quiet pypdf
+          node .github/scripts/build-manual-pdf.mjs github-pages pages-repo/manual/filmsammlung-user-manual-de-en.pdf /tmp/manual-headings.json
+          python3 .github/scripts/add_pdf_bookmarks.py pages-repo/manual/filmsammlung-user-manual-de-en.pdf /tmp/manual-headings.json pages-repo/manual/filmsammlung-user-manual-de-en.pdf --open-mode first
 
       - name: Commit and Push to Pages Repo
         run: |
