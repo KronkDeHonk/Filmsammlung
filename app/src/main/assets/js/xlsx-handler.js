@@ -187,8 +187,10 @@ function buildImportedMovieRecord(row, colMap) {
         : buildDtddSearchUrl(originalTitle || title);
 
     const tmdbLink = get('tmdbLink');
-    const tmdbMatch = tmdbLink.match(/themoviedb\.org\/movie\/(\d+)/i);
-    const importedTmdbId = tmdbMatch ? Number(tmdbMatch[1]) : null;
+    const parsedTmdb = typeof parseTmdbUrl === 'function' ? parseTmdbUrl(tmdbLink) : { isTmdb: false, id: null, mediaType: 'movie', cleanUrl: null };
+    const importedTmdbId = parsedTmdb.isTmdb && parsedTmdb.id ? parsedTmdb.id : null;
+    const importedMediaType = parsedTmdb.isTmdb ? parsedTmdb.mediaType : 'movie';
+    const importedExternalUrl = parsedTmdb.cleanUrl || (typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(tmdbLink) : null);
 
     const sourceRaw = get('source');
     const seriesRaw = get('series');
@@ -198,31 +200,36 @@ function buildImportedMovieRecord(row, colMap) {
     const hasAnyInfo = year !== null || fsk !== 'unknown' || genres.length > 0 || !!director || runtime !== null || hasImportedTriggers;
     const completeness = hasMetadata ? 'complete' : (hasAnyInfo ? 'partial' : 'title_only');
 
+    const movieObj = {
+        id: importedTmdbId,
+        mediaType: importedMediaType,
+        title,
+        originalTitle: originalTitle || '',
+        year,
+        fsk,
+        genres,
+        director,
+        runtime,
+        voteAverage,
+        shelfCategory,
+        collectionName,
+        note,
+        posterUrl: null,
+        externalUrl: importedExternalUrl,
+        dtddTriggers,
+        customTriggers: [],
+        triggersChecked,
+        dtddMediaId,
+        dtddUrl,
+        dtddSearchUrl,
+        dtddStatus: hasImportedTriggers ? 'ok' : undefined,
+        dtddFetchedAt: hasImportedTriggers ? new Date().toISOString() : undefined,
+        source: sourceRaw || (importedTmdbId ? 'import' : 'manual')
+    };
+    if (typeof ensureManualEntryDefaults === 'function') ensureManualEntryDefaults(movieObj);
+
     return {
-        movie: {
-            id: importedTmdbId,
-            title,
-            originalTitle: originalTitle || '',
-            year,
-            fsk,
-            genres,
-            director,
-            runtime,
-            voteAverage,
-            shelfCategory,
-            collectionName,
-            note,
-            posterUrl: null,
-            dtddTriggers,
-            customTriggers: [],
-            triggersChecked,
-            dtddMediaId,
-            dtddUrl,
-            dtddSearchUrl,
-            dtddStatus: hasImportedTriggers ? 'ok' : undefined,
-            dtddFetchedAt: hasImportedTriggers ? new Date().toISOString() : undefined,
-            source: sourceRaw || (hasMetadata ? 'import' : 'manual')
-        },
+        movie: movieObj,
         completeness,
         hasImportedTriggers
     };
@@ -296,6 +303,7 @@ async function parseImportFile(file) {
 
 function findExistingDuplicateIndex(candidateMovie) {
     if (!candidateMovie) return -1;
+    const candMedia = typeof normalizeMediaType === 'function' ? normalizeMediaType(candidateMovie.mediaType) : 'movie';
     const normTitle = typeof normalizeTitleKey === 'function'
         ? normalizeTitleKey(candidateMovie.title)
         : String(candidateMovie.title || '').toLowerCase().trim();
@@ -304,9 +312,13 @@ function findExistingDuplicateIndex(candidateMovie) {
         : '';
 
     return movies.findIndex(existing => {
-        if (candidateMovie.id != null && existing.id != null && String(existing.id) === String(candidateMovie.id)) {
+        const exMedia = typeof normalizeMediaType === 'function' ? normalizeMediaType(existing.mediaType) : 'movie';
+        if (candidateMovie.id != null && existing.id != null
+            && String(existing.id) === String(candidateMovie.id)
+            && candMedia === exMedia) {
             return true;
         }
+        if (candMedia !== exMedia) return false;
         const exTitle = typeof normalizeTitleKey === 'function'
             ? normalizeTitleKey(existing.title)
             : String(existing.title || '').toLowerCase().trim();
@@ -607,8 +619,12 @@ function getStrictExportTriggerGroups(movie) {
 function buildSafeTmdbQrUrl(movie) {
     const linkInfo = buildTmdbMovieLink(movie);
     const maxBytes = (typeof QrCodeSvg !== 'undefined' && QrCodeSvg.maxBytes) ? QrCodeSvg.maxBytes : 213;
-    if (linkInfo.isDirect) return linkInfo;
     const encLen = (s) => (typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(s).length : unescape(encodeURIComponent(s)).length);
+    if (linkInfo.isDirect && encLen(linkInfo.url) <= maxBytes) return linkInfo;
+    if (linkInfo.isDirect && linkInfo.tmdbId) {
+        const canonical = `https://www.themoviedb.org/${linkInfo.mediaType === 'tv' ? 'tv' : 'movie'}/${linkInfo.tmdbId}`;
+        return { ...linkInfo, url: canonical };
+    }
     if (encLen(linkInfo.url) <= maxBytes) return linkInfo;
     const prefix = 'https://www.themoviedb.org/search?query=';
     const chars = Array.from(String((movie && (movie.originalTitle || movie.title)) || '').trim());
@@ -621,6 +637,7 @@ function buildSafeTmdbQrUrl(movie) {
     return {
         url: prefix + encodeURIComponent(truncated),
         isDirect: false,
+        isExternal: false,
         tmdbId: null
     };
 }
@@ -714,9 +731,10 @@ function buildPrintSheetHtml(list, columns, groupBy, includePosters, scope, incl
     ].join('');
 
     const renderPrintRow = (movie) => {
+        const safePoster = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(movie.posterUrl) : movie.posterUrl;
         const posterCell = includePosters
-            ? `<td class="print-poster-cell">${movie.posterUrl
-                ? `<img src="${escapeHtml(movie.posterUrl)}" alt="${escapeHtml(movie.title)}">`
+            ? `<td class="print-poster-cell">${safePoster
+                ? `<img src="${escapeHtml(safePoster)}" alt="${escapeHtml(movie.title)}" onerror="this.outerHTML='<div class=&quot;print-poster-empty&quot;>🎬</div>'">`
                 : '<div class="print-poster-empty">🎬</div>'}</td>`
             : '';
 
@@ -736,12 +754,19 @@ function buildPrintSheetHtml(list, columns, groupBy, includePosters, scope, incl
             }
             if (col.key === 'tmdbLink') {
                 const linkInfo = buildTmdbMovieLink(movie);
-                const label = linkInfo.isDirect
-                    ? `TMDB #${linkInfo.tmdbId}`
-                    : tr('print_tmdb_search', 'TMDB-Suche');
-                const titleAttr = linkInfo.isDirect
-                    ? tr('print_tmdb_direct_title', 'TMDB-Filmseite öffnen')
-                    : tr('print_tmdb_search_title', 'Auf TMDB suchen (keine TMDB-ID gespeichert)');
+                let label = tr('print_tmdb_search', 'TMDB-Suche');
+                let titleAttr = tr('print_tmdb_search_title', 'Auf TMDB suchen (keine TMDB-ID gespeichert)');
+                if (linkInfo.isDirect && linkInfo.tmdbId) {
+                    label = linkInfo.mediaType === 'tv' ? `TMDB TV #${linkInfo.tmdbId}` : `TMDB #${linkInfo.tmdbId}`;
+                    titleAttr = tr('print_tmdb_direct_title', 'TMDB-Eintrag öffnen');
+                } else if (linkInfo.isExternal) {
+                    try {
+                        label = new URL(linkInfo.url).hostname.replace(/^www\./i, '');
+                    } catch (e) {
+                        label = 'Link';
+                    }
+                    titleAttr = linkInfo.url;
+                }
                 return `<td><a class="print-tmdb-link" href="${escapeHtml(linkInfo.url)}" target="_blank" rel="noopener" title="${escapeHtml(titleAttr)}">${escapeHtml(label)}</a></td>`;
             }
             const val = getExportCellValue(movie, col.key, seriesStatus);

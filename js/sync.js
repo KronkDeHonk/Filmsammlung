@@ -157,9 +157,13 @@ function guardWriteAction() {
 
 function computeMovieSyncKey(movie) {
     if (!movie) return '';
-    return movie.id != null
-        ? `tmdb:${movie.id}`
-        : `manual:${String(movie.title || '').trim().toLowerCase()}:${movie.year || ''}`;
+    if (movie.id != null && String(movie.id).trim() !== '') {
+        return movie.mediaType === 'tv' ? `tmdb:tv:${movie.id}` : `tmdb:${movie.id}`;
+    }
+    if (movie.localId) {
+        return `manual:uid:${String(movie.localId).trim()}`;
+    }
+    return `manual:${String(movie.title || '').trim().toLowerCase()}:${movie.year || ''}`;
 }
 
 function translateSyncError(status, rawMessage) {

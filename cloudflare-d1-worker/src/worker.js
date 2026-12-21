@@ -269,7 +269,7 @@ if(t===u.id){if(cr==='head')H('Group Head muss die Gruppe löschen.');}
 else{if(!ADMIN.has(cr))H('Keine Admin-Berechtigung.',403);const tr=await getR(d,g,t,k);if(!tr)H('Mitglied nicht gefunden.',404);if(tr==='head'||(cr==='co_head'&&tr==='co_head'))H('Mitglied nicht entfernbar.',403);}
 await run(d,'DELETE FROM group_members WHERE group_id=? AND user_id=?',g,t);return res({ok:true},200,c);
 }
-function mKey(mv){return mv.id!=null?`tmdb:${mv.id}`:`manual:${String(mv.title).trim().toLowerCase()}:${mv.year||''}`;}
+function mKey(mv){if(mv.id!=null&&String(mv.id).trim()!=='')return mv.mediaType==='tv'?`tmdb:tv:${mv.id}`:`tmdb:${mv.id}`;if(mv.localId)return`manual:uid:${String(mv.localId).trim()}`;return`manual:${String(mv.title||'').trim().toLowerCase()}:${mv.year||''}`;}
 function mPay(mv,rk){if(!mv||typeof mv!=='object'||!String(mv.title||'').trim())H('Ungültiges Filmobjekt.');const o={...mv};delete o._updatedAt;delete o._localUpdatedAt;o._syncKey=rk;return JSON.stringify(o);}
 async function decMv(r,k){const o=JSON.parse(await dec(r.payloadJson,k)),sk=o._syncKey||r.movieKey;return{...o,_syncKey:sk,_updatedAt:r.updatedAt};}
 async function putMeM(req,d,u,k,c){
@@ -628,6 +628,7 @@ async function handleGetPublicShare(db, rawToken, decryptFn, corsHeaders = {}) {
             const m = typeof plain === 'string' ? JSON.parse(plain) : plain;
             movies.push({
                 title: m.title || '',
+                mediaType: m.mediaType === 'tv' || m.mediaType === 'other' ? m.mediaType : 'movie',
                 year: m.year || null,
                 fsk: m.fsk ?? 'unknown',
                 genres: Array.isArray(m.genres) ? m.genres : [],
@@ -636,6 +637,7 @@ async function handleGetPublicShare(db, rawToken, decryptFn, corsHeaders = {}) {
                 voteAverage: m.voteAverage || 0,
                 shelfCategory: m.shelfCategory || null,
                 posterUrl: typeof m.posterUrl === 'string' && m.posterUrl.startsWith('https://') ? m.posterUrl : null,
+                externalUrl: typeof m.externalUrl === 'string' && m.externalUrl.startsWith('https://') ? m.externalUrl : null,
                 updatedAt: Number(row.updated_at)
             });
         } catch {

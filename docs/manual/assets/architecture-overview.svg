@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 620" width="1120" height="620" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">Filmsammlung Systemarchitektur / System Architecture</title>
+  <desc id="arch-desc">Overview of the Android APK, Web App, local browser storage, Cloudflare Workers, external metadata services, and GitHub Pages companion pages.</desc>
+  <defs>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrowSlate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+    </marker>
+    <style>
+      .bg { fill: #f8fafc; }
+      .panel { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; rx: 14; }
+      .panel-blue { fill: #eff6ff; stroke: #3b82f6; stroke-width: 1.8; rx: 14; }
+      .panel-green { fill: #ecfdf5; stroke: #10b981; stroke-width: 1.8; rx: 14; }
+      .panel-amber { fill: #fffbeb; stroke: #f59e0b; stroke-width: 1.8; rx: 14; }
+      .panel-slate { fill: #f1f5f9; stroke: #94a3b8; stroke-width: 1.5; rx: 14; }
+      .box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.2; rx: 8; }
+      .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13px; fill: #475569; }
+      .sec-h { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13.5px; font-weight: 700; fill: #0f172a; }
+      .item-b { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 700; fill: #1e293b; }
+      .item { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11px; fill: #475569; }
+      .badge { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 10px; font-weight: 700; fill: #1d4ed8; }
+      .edge-label { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #334155; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1120" height="620" rx="16"/>
+  <text class="title" x="34" y="42">Filmsammlung — Systemarchitektur / System Architecture</text>
+  <text class="subtitle" x="34" y="64">Lokal-zuerst (Local-first) · Optionale Cloud-Sync mit AES-GCM · Keine Werbung oder Tracking / No ads or tracking</text>
+
+  <!-- Column 1: Clients -->
+  <rect class="panel-blue" x="34" y="92" width="290" height="318"/>
+  <text class="sec-h" x="52" y="118">1. Endgeräte / Client Apps</text>
+
+  <rect class="box" x="50" y="132" width="258" height="128"/>
+  <text class="item-b" x="64" y="154">Android APK (com.filmsammlung.chvklm)</text>
+  <text class="item" x="64" y="172">Android 7.0+ (minSdk 24) · targetSdk 36</text>
+  <text class="item" x="64" y="191">• Kamera-Scanner (Barcode &amp; QR, ML Kit)</text>
+  <text class="item" x="64" y="208">• Hintergrunddienst: Trigger-Check</text>
+  <text class="item" x="64" y="225">• Startbildschirm-Widget: Zufallsfilm</text>
+  <text class="item" x="64" y="242">• System-Druck / Download-Bridge</text>
+
+  <rect class="box" x="50" y="274" width="258" height="118"/>
+  <text class="item-b" x="64" y="296">Web-App (GitHub Pages)</text>
+  <text class="item" x="64" y="314">filmsammlung.github.io/app/</text>
+  <text class="item" x="64" y="333">• Service Worker Offline-Cache (v17)</text>
+  <text class="item" x="64" y="350">• Bild-Cache (max. 600 Poster)</text>
+  <text class="item" x="64" y="367">• Manuelle Barcode-/QR-Eingabe</text>
+  <text class="item" x="64" y="384">• Browser-Druck / PDF-Export</text>
+
+  <!-- Column 1 Bottom: Local Storage -->
+  <rect class="panel-slate" x="34" y="432" width="290" height="156"/>
+  <text class="sec-h" x="52" y="458">2. Lokaler Speicher / Local Storage</text>
+  <rect class="box" x="50" y="472" width="258" height="100"/>
+  <text class="item" x="64" y="492">• Filmliste &amp; Regal-Fächer (localStorage)</text>
+  <text class="item" x="64" y="510">• Einstellungen &amp; Sprache (de-CH / en)</text>
+  <text class="item" x="64" y="528">• Übersetzungs- &amp; Filmreihen-Cache</text>
+  <text class="item" x="64" y="546">• EAN-/Barcode-Zuordnungen</text>
+  <text class="item" x="64" y="564">• Offline-Export: SheetJS (.xlsx), SVG-QR</text>
+
+  <!-- Column 2: Cloudflare Workers -->
+  <rect class="panel-green" x="396" y="92" width="320" height="318"/>
+  <text class="sec-h" x="414" y="118">3. Gesicherte Cloudflare Workers (HTTPS)</text>
+  <text class="item" x="414" y="136">API-Keys liegen nur serverseitig / Keys server-side only</text>
+
+  <rect class="box" x="414" y="150" width="284" height="52"/>
+  <text class="item-b" x="428" y="171">TMDB Proxy Worker</text>
+  <text class="item" x="428" y="188">tmdb.luca-mathias.workers.dev</text>
+
+  <rect class="box" x="414" y="212" width="284" height="52"/>
+  <text class="item-b" x="428" y="233">DoesTheDogDie (DTDD) Proxy Worker</text>
+  <text class="item" x="428" y="250">ddd-proxy.luca-mathias.workers.dev</text>
+
+  <rect class="box" x="414" y="274" width="284" height="52"/>
+  <text class="item-b" x="428" y="295">Übersetzungs-Worker / Translate</text>
+  <text class="item" x="428" y="312">translate.luca-mathias.workers.dev</text>
+
+  <rect class="box" x="414" y="336" width="284" height="60"/>
+  <text class="item-b" x="428" y="357">Cloud-Sync Worker + D1-Datenbank</text>
+  <text class="item" x="428" y="374">filmsammlung-db.luca-mathias.workers.dev</text>
+  <text class="item" x="428" y="389">AES-GCM · HMAC-SHA256 · PBKDF2</text>
+
+  <!-- Column 2 Bottom: Companion Pages -->
+  <rect class="panel-amber" x="396" y="432" width="320" height="156"/>
+  <text class="sec-h" x="414" y="458">4. Begleitseiten / Companion Pages</text>
+  <rect class="box" x="414" y="472" width="136" height="46"/>
+  <text class="item-b" x="426" y="492">/invite/</text>
+  <text class="item" x="426" y="508">Gruppen-Einladung</text>
+
+  <rect class="box" x="562" y="472" width="136" height="46"/>
+  <text class="item-b" x="574" y="492">/share/</text>
+  <text class="item" x="574" y="508">Öffentl. Lese-Link</text>
+
+  <rect class="box" x="414" y="528" width="136" height="46"/>
+  <text class="item-b" x="426" y="548">/privacy/</text>
+  <text class="item" x="426" y="564">Datenschutz (de/en)</text>
+
+  <rect class="box" x="562" y="528" width="136" height="46"/>
+  <text class="item-b" x="574" y="548">/delete-account/</text>
+  <text class="item" x="574" y="564">Konto löschen</text>
+
+  <!-- Column 3: External Services -->
+  <rect class="panel" x="788" y="92" width="298" height="318"/>
+  <text class="sec-h" x="806" y="118">5. Externe Quellen / External Services</text>
+
+  <rect class="box" x="806" y="138" width="262" height="58"/>
+  <text class="item-b" x="820" y="159">TMDB (themoviedb.org)</text>
+  <text class="item" x="820" y="176">Titel, FSK, Poster, Filmreihen, Trailer</text>
+  <text class="item" x="820" y="190">image.tmdb.org · Bewertung (XX/100)</text>
+
+  <rect class="box" x="806" y="208" width="262" height="52"/>
+  <text class="item-b" x="820" y="229">DoesTheDogDie (doesthedogdie.com)</text>
+  <text class="item" x="820" y="246">Community-Trigger → 6 Hauptkategorien</text>
+
+  <rect class="box" x="806" y="272" width="262" height="52"/>
+  <text class="item-b" x="820" y="293">Wikidata / Wikipedia</text>
+  <text class="item" x="820" y="310">Fallback für Metadaten &amp; Beschreibungen</text>
+
+  <rect class="box" x="806" y="336" width="262" height="58"/>
+  <text class="item-b" x="820" y="357">Weitere Abrufe / Optional Lookups</text>
+  <text class="item" x="820" y="374">Open Products/Food Facts (EAN-Suche)</text>
+  <text class="item" x="820" y="388">YouTube (Trailer) · Google Fonts (Inter)</text>
+
+  <!-- Column 3 Bottom: Backup & Export Note -->
+  <rect class="panel" x="788" y="432" width="298" height="156"/>
+  <text class="sec-h" x="806" y="458">6. Dateien &amp; Sicherung / Files</text>
+  <rect class="box" x="806" y="472" width="262" height="102"/>
+  <text class="item" x="820" y="492">• Excel (.xlsx) &amp; CSV (.csv, Semikolon)</text>
+  <text class="item" x="820" y="510">• Druck / PDF (Poster + TMDB-QR optional)</text>
+  <text class="item" x="820" y="528">• Sammlung-Backup (.json, Version 2)</text>
+  <text class="item" x="820" y="546">• Übersetzungs-Cache (.json)</text>
+  <text class="item" x="820" y="564">• Android allowBackup=&quot;false&quot;</text>
+
+  <!-- Arrows -->
+  <line x1="179" y1="410" x2="179" y2="430" stroke="#475569" stroke-width="2" marker-end="url(#arrowSlate)"/>
+  <text class="edge-label" x="188" y="424">Offline / Lokal</text>
+
+  <line x1="324" y1="220" x2="394" y2="220" stroke="#2563eb" stroke-width="2.2" marker-end="url(#arrowBlue)"/>
+  <text class="edge-label" x="331" y="212">HTTPS / TLS</text>
+
+  <line x1="324" y1="366" x2="394" y2="366" stroke="#059669" stroke-width="2.2" marker-end="url(#arrowGreen)" marker-start="url(#arrowGreen)"/>
+  <text class="edge-label" x="332" y="357">Sync API</text>
+
+  <line x1="716" y1="175" x2="786" y2="175" stroke="#2563eb" stroke-width="2" marker-end="url(#arrowBlue)"/>
+  <line x1="716" y1="238" x2="786" y2="238" stroke="#2563eb" stroke-width="2" marker-end="url(#arrowBlue)"/>
+  <line x1="716" y1="300" x2="786" y2="300" stroke="#2563eb" stroke-width="2" marker-end="url(#arrowBlue)"/>
+
+  <line x1="556" y1="410" x2="556" y2="430" stroke="#d97706" stroke-width="2" marker-end="url(#arrowAmber)"/>
+  <text class="edge-label" x="564" y="424">App Links / Deep Links</text>
+
+  <line x1="324" y1="510" x2="394" y2="510" stroke="#d97706" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arrowAmber)"/>
+  <line x1="716" y1="510" x2="786" y2="510" stroke="#475569" stroke-width="1.8" stroke-dasharray="5 3"/>
+</svg>

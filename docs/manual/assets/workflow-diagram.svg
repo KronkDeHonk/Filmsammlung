@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 340" width="1120" height="340" role="img" aria-labelledby="wf-title wf-desc">
+  <title id="wf-title">Filmsammlung Arbeitsablauf / Core Workflow</title>
+  <desc id="wf-desc">Four-step workflow from adding movies to automatic lookup, organizing and filtering, and exporting or syncing.</desc>
+  <defs>
+    <marker id="wfArr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <style>
+      .bg { fill: #f8fafc; }
+      .step { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; rx: 14; }
+      .step-top-1 { fill: #2563eb; rx: 14; }
+      .step-top-2 { fill: #0d9488; rx: 14; }
+      .step-top-3 { fill: #7c3aed; rx: 14; }
+      .step-top-4 { fill: #d97706; rx: 14; }
+      .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 20px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12.5px; fill: #475569; }
+      .hdr { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #ffffff; }
+      .item-b { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11.5px; font-weight: 700; fill: #0f172a; }
+      .item { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11px; fill: #475569; }
+      .num { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 700; fill: #dbeafe; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1120" height="340" rx="16"/>
+  <text class="title" x="30" y="38">Kernablauf / Core Workflow (4 Schritte / 4 Steps)</text>
+  <text class="subtitle" x="30" y="59">Von der Eingabe bis zum PDF-Ausdruck mit TMDB-QR-Code oder Cloud-Sync</text>
+
+  <!-- Step 1 -->
+  <rect class="step" x="30" y="80" width="236" height="230"/>
+  <rect class="step-top-1" x="30" y="80" width="236" height="44"/>
+  <rect x="30" y="108" width="236" height="16" fill="#2563eb"/>
+  <text class="hdr" x="46" y="106">1. Hinzufügen / Add</text>
+  <text class="item-b" x="46" y="148">4 Eingabewege:</text>
+  <text class="item" x="46" y="170">• Filmtitel (+ Jahr in Klammern)</text>
+  <text class="item" x="46" y="191">• Direkter TMDB-Link</text>
+  <text class="item" x="46" y="212">• Barcode &amp; QR (APK: Kamera,</text>
+  <text class="item" x="56" y="227">Stapel-Scan · Web: manuell)</text>
+  <text class="item" x="46" y="248">• Liste importieren</text>
+  <text class="item" x="56" y="263">(.xlsx / .xls / .csv / .txt)</text>
+  <text class="item" x="46" y="287">Smart-Import-Vorschau schützt</text>
+  <text class="item" x="46" y="301">vor unnötigen API-Abrufen.</text>
+
+  <line x1="268" y1="195" x2="300" y2="195" stroke="#2563eb" stroke-width="2.5" marker-end="url(#wfArr)"/>
+
+  <!-- Step 2 -->
+  <rect class="step" x="304" y="80" width="236" height="230"/>
+  <rect class="step-top-2" x="304" y="80" width="236" height="44"/>
+  <rect x="304" y="108" width="236" height="16" fill="#0d9488"/>
+  <text class="hdr" x="320" y="106">2. Auto-Abruf / Lookup</text>
+  <text class="item-b" x="320" y="148">Automatische Infos:</text>
+  <text class="item" x="320" y="170">• TMDB (Fallback: Wikidata)</text>
+  <text class="item" x="320" y="191">• Jahr, FSK (0/6/12/16/18),</text>
+  <text class="item" x="330" y="206">Genres, Regie, Laufzeit, Poster</text>
+  <text class="item" x="320" y="227">• TMDB-Bewertung (XX/100)</text>
+  <text class="item" x="320" y="248">• DoesTheDogDie-Trigger:</text>
+  <text class="item" x="330" y="263">6 Hauptkategorien (de-CH / en)</text>
+  <text class="item" x="320" y="287">• Android: Trigger-Check läuft</text>
+  <text class="item" x="320" y="301">auch im Hintergrund weiter.</text>
+
+  <line x1="542" y1="195" x2="574" y2="195" stroke="#2563eb" stroke-width="2.5" marker-end="url(#wfArr)"/>
+
+  <!-- Step 3 -->
+  <rect class="step" x="578" y="80" width="236" height="230"/>
+  <rect class="step-top-3" x="578" y="80" width="236" height="44"/>
+  <rect x="578" y="108" width="236" height="16" fill="#7c3aed"/>
+  <text class="hdr" x="594" y="106">3. Verwalten / Organize</text>
+  <text class="item-b" x="594" y="148">Filtern &amp; Bearbeiten:</text>
+  <text class="item" x="594" y="170">• Suche, Genre, Regal-Fach, FSK</text>
+  <text class="item" x="594" y="191">• Trigger ausschliessen (6 Gruppen)</text>
+  <text class="item" x="594" y="212">• Filmbeschreibung &amp; Trailer</text>
+  <text class="item" x="594" y="233">• Zufallsfilm (App + Widget)</text>
+  <text class="item" x="594" y="254">• Fehlende Filmreihen-Teile</text>
+  <text class="item" x="594" y="275">• Stapelbearbeitung (Fach, FSK,</text>
+  <text class="item" x="604" y="290">Notiz) &amp; Duplikate entfernen</text>
+
+  <line x1="816" y1="195" x2="848" y2="195" stroke="#2563eb" stroke-width="2.5" marker-end="url(#wfArr)"/>
+
+  <!-- Step 4 -->
+  <rect class="step" x="852" y="80" width="236" height="230"/>
+  <rect class="step-top-4" x="852" y="80" width="236" height="44"/>
+  <rect x="852" y="108" width="236" height="16" fill="#d97706"/>
+  <text class="hdr" x="868" y="106">4. Export &amp; Sync</text>
+  <text class="item-b" x="868" y="148">Sichern &amp; Teilen:</text>
+  <text class="item" x="868" y="170">• Excel (.xlsx) &amp; CSV (.csv)</text>
+  <text class="item" x="868" y="191">• Drucken / PDF mit optionalem</text>
+  <text class="item" x="878" y="206">TMDB-Link &amp; TMDB-QR-Code</text>
+  <text class="item" x="868" y="227">• Sammlung sichern (.json V2)</text>
+  <text class="item" x="868" y="248">• Persönliche Cloud-Sync</text>
+  <text class="item" x="868" y="269">• Gruppen (Einladungs-Link)</text>
+  <text class="item" x="868" y="290">• Öffentlicher Lese-Link (/share/)</text>
+</svg>

@@ -39,6 +39,7 @@
                 </div>
                 <div class="action-buttons">
                     <button id="btn-add-movies" onclick="addMovies()" class="btn btn-primary btn-large" data-i18n="btn_add_movies">🔍 Suchen &amp; hinzufügen</button>
+                    <button id="btn-add-manual" type="button" onclick="openManualEntryDialog()" class="btn btn-outline btn-large" data-i18n="btn_add_manual">✏️ Manuell hinzufügen</button>
                     <button id="btn-scan-barcode" type="button" onclick="startBarcodeScan()" class="btn btn-secondary btn-large" data-i18n="btn_scan_barcode" data-i18n-title="btn_scan_barcode_title" title="DVD-, Blu-ray- oder QR-Code scannen">📷 Barcode &amp; QR scannen</button>
                     <label id="label-import-xlsx" for="file-input" class="btn btn-secondary btn-large" data-i18n="btn_import_xlsx">📁 Liste importieren (.xlsx)</label>
                     <input type="file" id="file-input" accept=".xlsx,.xls,.csv,.txt" style="display:none;" onchange="importFile(event)">
@@ -64,6 +65,13 @@
                 </select>
                 <select id="shelf-filter" onchange="applyFilters()">
                     <option value="" data-i18n="filter_all_shelves">Alle Regal-Fächer</option>
+                </select>
+                <select id="entry-status-filter" onchange="applyFilters()">
+                    <option value="" data-i18n="filter_status_all">Alle Einträge</option>
+                    <option value="manual" data-i18n="filter_status_manual">Manuell / Ohne TMDB-ID</option>
+                    <option value="missing_poster" data-i18n="filter_status_missing_poster">Ohne Poster</option>
+                    <option value="tv" data-i18n="filter_status_tv">TV-Serien</option>
+                    <option value="linked" data-i18n="filter_status_linked">Mit TMDB-ID</option>
                 </select>
                 <select id="group-by" onchange="applyFilters()">
                     <option value="" data-i18n="group_none">Nicht gruppieren</option>
@@ -395,13 +403,13 @@
         <!-- TMDB Direct Link -->
         <section class="card tmdb-link-section">
             <h2 data-i18n="tmdb_link_title">🔗 Direkter TMDB-Link</h2>
-            <p data-i18n="tmdb_link_desc">Falls die normale Suche keinen Film findet, kannst du hier einen direkten TMDB-Film-Link eingeben:</p>
+            <p data-i18n="tmdb_link_desc">Falls die normale Suche keinen Eintrag findet, kannst du hier einen direkten TMDB-Film- oder Serien-Link eingeben:</p>
             <div class="form-row">
-                <input type="url" id="tmdb-link-input" placeholder="https://www.themoviedb.org/movie/157336-dune" 
+                <input type="url" id="tmdb-link-input" data-i18n-placeholder="tmdb_link_placeholder" placeholder="https://www.themoviedb.org/movie/157336-dune oder /tv/100769-astrid"
                        style="flex:1;">
-                <button id="btn-add-tmdb-link" onclick="addFromTmdbLink()" class="btn btn-primary" data-i18n="btn_add_single_movie">Film hinzufügen</button>
+                <button id="btn-add-tmdb-link" onclick="addFromTmdbLink()" class="btn btn-primary" data-i18n="btn_add_single_movie">Eintrag hinzufügen</button>
             </div>
-            <p class="hint" data-i18n="tmdb_link_hint">Kopiere den Link von themoviedb.org und füge ihn hier ein.</p>
+            <p class="hint" data-i18n="tmdb_link_hint">Unterstützt Film- (/movie/...) und Serien-Links (/tv/...) von themoviedb.org.</p>
         </section>
 
         <!-- Cloud Sync & Group Bar (bottom, collapsible) -->
@@ -438,9 +446,18 @@
                 <h2 data-i18n="edit_title_heading">Film bearbeiten</h2>
                 <p class="hint history-meta" id="edit-history-meta" style="display:none; margin-top:-4px;"></p>
                 
-                <div class="dialog-field full">
-                    <label for="edit-title" data-i18n="edit_label_title">Titel</label>
+                <div class="dialog-field">
+                    <label for="edit-title" data-i18n="edit_label_title">Titel *</label>
                     <input type="text" id="edit-title" required>
+                </div>
+
+                <div class="dialog-field">
+                    <label for="edit-media-type" data-i18n="edit_label_media_type">Medientyp</label>
+                    <select id="edit-media-type">
+                        <option value="movie" data-i18n="media_type_movie">Film</option>
+                        <option value="tv" data-i18n="media_type_tv">Serie / TV</option>
+                        <option value="other" data-i18n="media_type_other">Sonstiges</option>
+                    </select>
                 </div>
                 
                 <div class="dialog-field">
@@ -466,7 +483,7 @@
                 </div>
                 
                 <div class="dialog-field full">
-                    <label for="edit-director" data-i18n="edit_label_director">Regie</label>
+                    <label for="edit-director" data-i18n="edit_label_director">Regie / Creator</label>
                     <input type="text" id="edit-director">
                 </div>
                 
@@ -482,6 +499,29 @@
                     <label for="edit-note" data-i18n="edit_label_note">Notiz / eigene Kategorie</label>
                     <input type="text" id="edit-note">
                 </div>
+
+                <div class="dialog-field full">
+                    <label for="edit-external-url" data-i18n="edit_label_external_url">Externer Link / Referenz-URL (optional, https://)</label>
+                    <input type="url" id="edit-external-url" data-i18n-placeholder="edit_external_url_placeholder" placeholder="https://www.themoviedb.org/tv/...">
+                </div>
+
+                <div class="dialog-field full">
+                    <label for="edit-poster-url" data-i18n="edit_label_poster_url">Poster-URL (optional, https://)</label>
+                    <input type="url" id="edit-poster-url" data-i18n-placeholder="edit_poster_url_placeholder" placeholder="https://image.tmdb.org/t/p/w500/...">
+                </div>
+
+                <fieldset class="dialog-field full relink-box" id="edit-relink-fieldset">
+                    <legend data-i18n="edit_relink_legend">TMDB verknüpfen / Suche wiederholen</legend>
+                    <div class="relink-row">
+                        <input type="text" id="edit-relink-query" data-i18n-placeholder="edit_relink_placeholder" placeholder="Titel, TMDB-ID oder TMDB-Link (/movie/... oder /tv/...)">
+                        <button type="button" id="edit-relink-btn" onclick="relinkCurrentEditEntry()" class="btn btn-small btn-outline" data-i18n="edit_relink_btn">🔗 Mit TMDB verknüpfen</button>
+                    </div>
+                    <label class="checkbox-inline" style="margin-top:6px;">
+                        <input type="checkbox" id="edit-relink-preserve" checked>
+                        <span data-i18n="edit_relink_preserve">Nur fehlende Felder ergänzen (Regal, Notiz &amp; Trigger behalten)</span>
+                    </label>
+                    <p class="hint" id="edit-relink-status" style="margin:4px 0 0;"></p>
+                </fieldset>
                 
                 <fieldset class="dialog-field full trigger-edit">
                     <legend data-i18n="edit_triggers_legend">Triggerwarnungen (DoesTheDogDie)</legend>
@@ -504,6 +544,89 @@
                 <div class="dialog-actions">
                     <button type="button" onclick="document.getElementById('edit-dialog').close()" class="btn btn-secondary" data-i18n="btn_cancel">Abbrechen</button>
                     <button type="submit" value="save" class="btn btn-primary" data-i18n="btn_save">Speichern</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Manual Entry Dialog (no TMDB ID or poster required) -->
+    <div id="manual-entry-dialog" class="modal-overlay" role="dialog" aria-modal="true" aria-hidden="true" tabindex="-1">
+        <div class="modal-card">
+            <form id="manual-entry-form">
+                <h2 data-i18n="manual_dialog_title">✏️ Eintrag manuell hinzufügen</h2>
+                <p class="hint" style="margin-top:-4px;" data-i18n="manual_dialog_hint">Ohne TMDB-ID oder Poster speichern – ideal für Serien, Sondereditionen oder fehlgeschlagene Suchen.</p>
+
+                <div class="dialog-field">
+                    <label for="manual-title" data-i18n="edit_label_title">Titel *</label>
+                    <input type="text" id="manual-title" required>
+                </div>
+
+                <div class="dialog-field">
+                    <label for="manual-media-type" data-i18n="edit_label_media_type">Medientyp</label>
+                    <select id="manual-media-type">
+                        <option value="movie" data-i18n="media_type_movie">Film</option>
+                        <option value="tv" data-i18n="media_type_tv">Serie / TV</option>
+                        <option value="other" data-i18n="media_type_other">Sonstiges</option>
+                    </select>
+                </div>
+
+                <div class="dialog-field">
+                    <label for="manual-year" data-i18n="edit_label_year">Jahr</label>
+                    <input type="number" id="manual-year" inputmode="numeric" placeholder="2024">
+                </div>
+
+                <div class="dialog-field">
+                    <label for="manual-fsk" data-i18n="edit_label_fsk">FSK</label>
+                    <select id="manual-fsk">
+                        <option value="" data-i18n="edit_fsk_unknown">unbekannt</option>
+                        <option value="0">FSK 0</option>
+                        <option value="6">FSK 6</option>
+                        <option value="12">FSK 12</option>
+                        <option value="16">FSK 16</option>
+                        <option value="18">FSK 18</option>
+                    </select>
+                </div>
+
+                <div class="dialog-field full">
+                    <label for="manual-genres" data-i18n="edit_label_genres">Genres (kommagetrennt)</label>
+                    <input type="text" id="manual-genres" placeholder="Krimi, Drama">
+                </div>
+
+                <div class="dialog-field full">
+                    <label for="manual-director" data-i18n="edit_label_director">Regie / Creator</label>
+                    <input type="text" id="manual-director">
+                </div>
+
+                <div class="dialog-field full">
+                    <label for="manual-shelf" data-i18n="edit_label_shelf">Sortierung (Regal-Fach)</label>
+                    <select id="manual-shelf">
+                        <option value="" data-i18n="edit_shelf_none">Nicht zugeordnet</option>
+                    </select>
+                </div>
+
+                <div class="dialog-field full">
+                    <label for="manual-note" data-i18n="edit_label_note">Notiz / eigene Kategorie</label>
+                    <input type="text" id="manual-note">
+                </div>
+
+                <div class="dialog-field full">
+                    <label for="manual-external-url" data-i18n="edit_label_external_url">Externer Link / Referenz-URL (optional, https://)</label>
+                    <input type="url" id="manual-external-url" data-i18n-placeholder="edit_external_url_placeholder" placeholder="https://www.themoviedb.org/tv/...">
+                </div>
+
+                <div class="dialog-field full">
+                    <label for="manual-poster-url" data-i18n="edit_label_poster_url">Poster-URL (optional, https://)</label>
+                    <input type="url" id="manual-poster-url" data-i18n-placeholder="edit_poster_url_placeholder" placeholder="https://image.tmdb.org/t/p/w500/...">
+                </div>
+
+                <div class="dialog-field full">
+                    <label for="manual-custom-triggers" data-i18n="edit_custom_triggers_label">Eigene Trigger-Hinweise (kommagetrennt)</label>
+                    <input type="text" id="manual-custom-triggers" data-i18n-placeholder="edit_custom_triggers_placeholder" placeholder="z. B. Schulkonflikt, Trennung der Eltern">
+                </div>
+
+                <div class="dialog-actions">
+                    <button type="button" onclick="document.getElementById('manual-entry-dialog').close()" class="btn btn-secondary" data-i18n="btn_cancel">Abbrechen</button>
+                    <button type="submit" value="save" class="btn btn-primary" id="manual-save-btn" data-i18n="manual_save_btn">Ohne TMDB-ID speichern</button>
                 </div>
             </form>
         </div>

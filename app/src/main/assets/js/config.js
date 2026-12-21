@@ -108,20 +108,160 @@ const EXPORT_COLUMNS = [
 ];
 const DEFAULT_EXPORT_COLUMNS = ['title', 'originalTitle', 'year', 'fsk', 'genres', 'director', 'runtime', 'shelf', 'series', 'triggers', 'triggersChecked'];
 
-// Kanonischer TMDB-Link (direkt per ID, sonst Fallback auf TMDB-Suche)
+// Zulässige externe URL strikt auf https:// beschränken (verhindert javascript:, data:, file:, eingebettete Zugangsdaten)
+function sanitizeExternalUrl(rawUrl) {
+    if (rawUrl == null) return null;
+    let str = String(rawUrl).trim();
+    if (!str || /[\x00-\x1f\s]/.test(str)) return null;
+    try {
+        const parsed = new URL(str);
+        if (parsed.protocol !== 'https:' || !parsed.hostname) return null;
+        if (parsed.username || parsed.password) return null;
+        return parsed.href;
+    } catch (e) {
+        return null;
+    }
+}
+
+function normalizeMediaType(rawType) {
+    const val = String(rawType || '').trim().toLowerCase();
+    if (val === 'tv' || val === 'series' || val === 'serie' || val === 'tv_series') return 'tv';
+    if (val === 'other' || val === 'sonstiges') return 'other';
+    return 'movie';
+}
+
+function generateManualLocalId() {
+    try {
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+            return `m_${crypto.randomUUID()}`;
+        }
+    } catch (e) {}
+    const rand = Math.random().toString(36).slice(2, 10);
+    return `m_${Date.now().toString(36)}_${rand}`;
+}
+
+// Erkennt themoviedb.org/movie/<id> oder themoviedb.org/tv/<id> (auch ohne Protokoll oder mit ?language=de)
+function parseTmdbUrl(rawUrl) {
+    let candidate = String(rawUrl || '').trim();
+    if (!candidate) {
+        return { isTmdb: false, mediaType: 'other', id: null, slugTitle: '', cleanUrl: null };
+    }
+    if (/^(?:www\.)?themoviedb\.org\//i.test(candidate)) {
+        candidate = `https://${candidate}`;
+    }
+    const cleanUrl = sanitizeExternalUrl(candidate);
+    if (!cleanUrl) {
+        return { isTmdb: false, mediaType: 'other', id: null, slugTitle: '', cleanUrl: null };
+    }
+    try {
+        const parsed = new URL(cleanUrl);
+        const host = parsed.hostname.toLowerCase();
+        if (host === 'themoviedb.org' || host === 'www.themoviedb.org') {
+            const match = parsed.pathname.match(/^\/(movie|tv)\/(\d+)(?:-([^/?#]+))?/i);
+            if (match) {
+                const mediaType = match[1].toLowerCase() === 'tv' ? 'tv' : 'movie';
+                const id = Number(match[2]);
+                let slugTitle = '';
+                if (match[3]) {
+                    try {
+                        slugTitle = decodeURIComponent(match[3]).replace(/[-_+]+/g, ' ').trim();
+                    } catch (e) {
+                        slugTitle = String(match[3]).replace(/[-_+]+/g, ' ').trim();
+                    }
+                    if (slugTitle) {
+                        slugTitle = slugTitle.replace(/\b\p{L}/gu, ch => ch.toUpperCase());
+                    }
+                }
+                const canonical = `https://www.themoviedb.org/${mediaType}/${id}${match[3] ? '-' + match[3] : ''}`;
+                return {
+                    isTmdb: true,
+                    mediaType,
+                    id,
+                    slugTitle,
+                    cleanUrl: canonical
+                };
+            }
+        }
+    } catch (e) {}
+    return {
+        isTmdb: false,
+        mediaType: 'other',
+        id: null,
+        slugTitle: '',
+        cleanUrl
+    };
+}
+
+function ensureManualEntryDefaults(movie) {
+    if (!movie || typeof movie !== 'object') return movie;
+    movie.mediaType = normalizeMediaType(movie.mediaType);
+    const hasNumericId = movie.id != null && String(movie.id).trim() !== '';
+    if (!hasNumericId) {
+        movie.id = null;
+        if (!movie.localId) {
+            movie.localId = generateManualLocalId();
+        }
+        if (!movie.source || movie.source === 'error') {
+            movie.source = 'manual';
+        }
+    }
+    movie.posterUrl = sanitizeExternalUrl(movie.posterUrl);
+    movie.externalUrl = sanitizeExternalUrl(movie.externalUrl);
+    return movie;
+}
+
+function getEntryIdentity(movie) {
+    if (!movie) return '';
+    const rawId = movie.id != null ? String(movie.id).trim() : '';
+    if (rawId !== '') {
+        return `${normalizeMediaType(movie.mediaType)}:${rawId}`;
+    }
+    if (movie.localId) {
+        return `manual:uid:${String(movie.localId).trim()}`;
+    }
+    return `manual:${String(movie.title || '').trim().toLowerCase()}:${movie.year || ''}`;
+}
+
+// Kanonischer TMDB-Link (direkt per ID für Film/Serie, sonst gültiger externer Link oder TMDB-Suche)
 function buildTmdbMovieLink(movie) {
+    const mediaType = normalizeMediaType(movie && movie.mediaType);
     const rawId = movie && movie.id != null ? String(movie.id).trim() : '';
     if (/^\d+$/.test(rawId) && Number(rawId) > 0) {
+        const pathType = mediaType === 'tv' ? 'tv' : 'movie';
         return {
-            url: `https://www.themoviedb.org/movie/${rawId}`,
+            url: `https://www.themoviedb.org/${pathType}/${rawId}`,
             isDirect: true,
+            isExternal: false,
+            mediaType: pathType,
             tmdbId: Number(rawId)
+        };
+    }
+    const safeExt = sanitizeExternalUrl(movie && movie.externalUrl);
+    if (safeExt) {
+        const parsedExt = parseTmdbUrl(safeExt);
+        if (parsedExt.isTmdb && parsedExt.id) {
+            return {
+                url: parsedExt.cleanUrl,
+                isDirect: true,
+                isExternal: true,
+                mediaType: parsedExt.mediaType,
+                tmdbId: parsedExt.id
+            };
+        }
+        return {
+            url: safeExt,
+            isDirect: false,
+            isExternal: true,
+            mediaType,
+            tmdbId: null
         };
     }
     const query = String((movie && (movie.originalTitle || movie.title)) || '').trim();
     return {
         url: `https://www.themoviedb.org/search?query=${encodeURIComponent(query)}`,
         isDirect: false,
+        isExternal: false,
+        mediaType,
         tmdbId: null
     };
 }
@@ -1263,7 +1403,11 @@ function loadMovies() {
         if (stored) {
             const movies = JSON.parse(stored);
             movies.forEach(m => {
+                if (!m || typeof m !== 'object') return;
                 if (m.status === 'loading') m.status = 'pending';
+                m.mediaType = normalizeMediaType(m.mediaType);
+                if (m.posterUrl) m.posterUrl = sanitizeExternalUrl(m.posterUrl);
+                if (m.externalUrl) m.externalUrl = sanitizeExternalUrl(m.externalUrl);
             });
             return movies;
         }

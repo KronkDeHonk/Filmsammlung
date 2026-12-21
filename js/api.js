@@ -56,22 +56,101 @@ function toTmdbV3Path(rawPath) {
     return path;
 }
 
+// Extrahiert optionales Jahr in Klammern, z. B. "Astrid (2014)" -> { cleanTitle: "Astrid", year: 2014 }
+function parseSearchQueryAndYear(rawQuery) {
+    const raw = String(rawQuery || '').trim();
+    if (!raw) return { cleanTitle: '', year: null };
+    const match = raw.match(/^(.*?)\s*\((\d{4})\)\s*$/);
+    if (match) {
+        const y = parseInt(match[2], 10);
+        const cleanTitle = match[1].trim();
+        if (cleanTitle && Number.isFinite(y) && y >= 1880 && y <= 2100) {
+            return { cleanTitle, year: y };
+        }
+    }
+    return { cleanTitle: raw, year: null };
+}
+
+function normalizeSearchTitleKey(text) {
+    return String(text || '')
+        .toLowerCase()
+        .replace(/ß/g, 'ss')
+        .replace(/[^\p{L}\p{N}]+/gu, ' ')
+        .trim();
+}
+
+function pickBestTmdbMatch(results, cleanTitle, targetYear, mediaType) {
+    if (!Array.isArray(results) || results.length === 0) return null;
+    if (results.length === 1) return results[0];
+
+    const targetKey = normalizeSearchTitleKey(cleanTitle);
+    const isTv = mediaType === 'tv';
+
+    let best = results[0];
+    let bestScore = -Infinity;
+
+    for (const item of results) {
+        if (!item) continue;
+        const primaryKey = normalizeSearchTitleKey(isTv ? item.name : item.title);
+        const origKey = normalizeSearchTitleKey(isTv ? item.original_name : item.original_title);
+        let score = 0;
+
+        if (targetKey && (primaryKey === targetKey || origKey === targetKey)) {
+            score += 200;
+        } else if (targetKey && (primaryKey.startsWith(targetKey) || origKey.startsWith(targetKey))) {
+            score += 60;
+        } else if (targetKey && (primaryKey.includes(targetKey) || origKey.includes(targetKey))) {
+            score += 25;
+        }
+
+        if (targetYear) {
+            const dt = isTv ? item.first_air_date : item.release_date;
+            const itemYear = dt ? parseInt(String(dt).substring(0, 4), 10) : null;
+            if (itemYear === targetYear) {
+                score += 120;
+            } else if (itemYear && Math.abs(itemYear - targetYear) <= 1) {
+                score += 30;
+            } else if (itemYear) {
+                score -= 40;
+            }
+        }
+
+        const pop = Number(item.popularity) || 0;
+        score += Math.min(40, pop * 0.5);
+        if ((Number(item.vote_count) || 0) > 0) score += 5;
+
+        if (score > bestScore) {
+            bestScore = score;
+            best = item;
+        }
+    }
+
+    return best;
+}
+
+async function searchTmdbMovieRaw(cleanTitle, year = null) {
+    if (!cleanTitle) return null;
+    try {
+        const yearParam = year ? `&year=${encodeURIComponent(year)}` : '';
+        const response = await workerFetch(
+            tmdbUrl(toTmdbV3Path(`/search/movie?language=de-DE&query=${encodeURIComponent(cleanTitle)}${yearParam}&include_adult=false`))
+        );
+        if (!response.ok) throw new Error(`TMDB API Fehler: ${response.status}`);
+        const data = await response.json();
+        return pickBestTmdbMatch(data.results, cleanTitle, year, 'movie');
+    } catch (e) {}
+    return null;
+}
+
 // TMDB Suche (ueber Cloudflare Worker)
 async function searchTmdb(title) {
-    try {
-        const response = await workerFetch(
-            tmdbUrl(toTmdbV3Path(`/search/movie?language=de-DE&query=${encodeURIComponent(title)}&include_adult=false`))
-        );
-
-        if (!response.ok) throw new Error(`TMDB API Fehler: ${response.status}`);
-
-        const data = await response.json();
-        if (data.results && data.results.length > 0) {
-            return data.results[0];
-        }
-    } catch (e) {}
-
-    return null;
+    const { cleanTitle, year } = parseSearchQueryAndYear(title);
+    if (!cleanTitle) return null;
+    if (year) {
+        const exact = await searchTmdbMovieRaw(cleanTitle, year);
+        if (exact) return exact;
+    }
+    return await searchTmdbMovieRaw(cleanTitle, null);
 }
 
 // TMDB Film-Details mit FSK, IMDb-ID, Regie und Filmreihe (ein Request ueber Cloudflare Worker)
@@ -108,6 +187,7 @@ async function getMovieDetailsFromTmdb(movieId) {
 
         return {
             id: details.id,
+            mediaType: 'movie',
             title: details.title,
             originalTitle: details.original_title,
             year: details.release_date ? parseInt(details.release_date.substring(0, 4), 10) : null,
@@ -125,6 +205,142 @@ async function getMovieDetailsFromTmdb(movieId) {
         };
     } catch (e) {}
 
+    return null;
+}
+
+async function searchTmdbTvRaw(cleanTitle, year = null) {
+    if (!cleanTitle) return null;
+    try {
+        const yearParam = year ? `&first_air_date_year=${encodeURIComponent(year)}` : '';
+        const response = await workerFetch(
+            tmdbUrl(toTmdbV3Path(`/search/tv?language=de-DE&query=${encodeURIComponent(cleanTitle)}${yearParam}&include_adult=false`))
+        );
+        if (!response.ok) throw new Error(`TMDB API Fehler: ${response.status}`);
+        const data = await response.json();
+        return pickBestTmdbMatch(data.results, cleanTitle, year, 'tv');
+    } catch (e) {}
+    return null;
+}
+
+// TMDB Serien-Suche (ueber Cloudflare Worker)
+async function searchTmdbTv(title) {
+    const { cleanTitle, year } = parseSearchQueryAndYear(title);
+    if (!cleanTitle) return null;
+    if (year) {
+        const exact = await searchTmdbTvRaw(cleanTitle, year);
+        if (exact) return exact;
+    }
+    return await searchTmdbTvRaw(cleanTitle, null);
+}
+
+// TMDB TV-Serien-Details mit DE-Altersfreigabe (content_ratings), IMDb-ID und Creator/Regie
+async function getTvDetailsFromTmdb(tvId) {
+    const cleanId = parseInt(tvId, 10);
+    if (!Number.isFinite(cleanId) || cleanId <= 0) return null;
+
+    try {
+        const response = await workerFetch(
+            tmdbUrl(toTmdbV3Path(`/tv/${cleanId}?language=de-DE&append_to_response=content_ratings,external_ids,credits`))
+        );
+        if (!response.ok) throw new Error(`TMDB API Fehler: ${response.status}`);
+        const details = await response.json();
+
+        let fsk = 'unknown';
+        const ratings = details.content_ratings && Array.isArray(details.content_ratings.results)
+            ? details.content_ratings.results
+            : [];
+        const deRating = ratings.find(r => r && r.iso_3166_1 === 'DE' && r.rating);
+        if (deRating && deRating.rating) {
+            const parsed = parseFsk(deRating.rating);
+            fsk = parsed !== null ? parsed : 'unknown';
+        }
+
+        const creators = (Array.isArray(details.created_by) ? details.created_by : [])
+            .map(c => c && c.name)
+            .filter(Boolean);
+        const crewDirectors = ((details.credits && details.credits.crew) || [])
+            .filter(c => c && (c.job === 'Director' || c.job === 'Series Director'))
+            .map(c => c.name)
+            .filter(Boolean);
+        const directorList = creators.length > 0 ? creators : crewDirectors;
+
+        const runtimes = Array.isArray(details.episode_run_time)
+            ? details.episode_run_time.map(n => parseInt(n, 10)).filter(n => Number.isFinite(n) && n > 0)
+            : [];
+        const lastEpRuntime = details.last_episode_to_air && parseInt(details.last_episode_to_air.runtime, 10);
+        const runtime = runtimes.length > 0
+            ? runtimes[0]
+            : (Number.isFinite(lastEpRuntime) && lastEpRuntime > 0 ? lastEpRuntime : null);
+
+        return {
+            id: details.id,
+            mediaType: 'tv',
+            title: details.name || details.original_name || '',
+            originalTitle: details.original_name || '',
+            year: details.first_air_date ? parseInt(details.first_air_date.substring(0, 4), 10) : null,
+            genres: (details.genres || []).map(g => toSwissGerman(g.name)),
+            director: [...new Set(directorList)].join(', '),
+            runtime,
+            voteAverage: details.vote_average || 0,
+            imdbId: (details.external_ids && details.external_ids.imdb_id) || null,
+            collectionId: null,
+            collectionName: null,
+            posterUrl: details.poster_path ? `${TMDB_IMAGE_BASE}${details.poster_path}` : null,
+            externalUrl: `https://www.themoviedb.org/tv/${details.id}`,
+            overviewDe: details.overview ? toSwissGerman(String(details.overview).trim()) : '',
+            fsk,
+            source: 'tmdb'
+        };
+    } catch (e) {}
+
+    return null;
+}
+
+// Einheitlicher Lookup per TMDB-URL, numerischer ID oder Titel (unterstützt Film & Serie)
+async function lookupTmdbEntry(queryOrUrl, preferredMediaType) {
+    const raw = String(queryOrUrl || '').trim();
+    if (!raw) return null;
+
+    const parsed = typeof parseTmdbUrl === 'function' ? parseTmdbUrl(raw) : { isTmdb: false };
+    if (parsed.isTmdb && parsed.id) {
+        return parsed.mediaType === 'tv'
+            ? await getTvDetailsFromTmdb(parsed.id)
+            : await getMovieDetailsFromTmdb(parsed.id);
+    }
+
+    const pref = typeof normalizeMediaType === 'function' ? normalizeMediaType(preferredMediaType) : 'movie';
+    if (/^\d+$/.test(raw)) {
+        return pref === 'tv'
+            ? await getTvDetailsFromTmdb(raw)
+            : await getMovieDetailsFromTmdb(raw);
+    }
+
+    const { cleanTitle, year } = parseSearchQueryAndYear(raw);
+
+    if (pref === 'tv') {
+        const tvHit = await searchTmdbTv(raw);
+        return tvHit && tvHit.id ? await getTvDetailsFromTmdb(tvHit.id) : null;
+    }
+
+    if (year) {
+        const movieWithYear = await searchTmdbMovieRaw(cleanTitle, year);
+        if (movieWithYear && movieWithYear.id) {
+            return await getMovieDetailsFromTmdb(movieWithYear.id);
+        }
+        const tvWithYear = await searchTmdbTvRaw(cleanTitle, year);
+        if (tvWithYear && tvWithYear.id) {
+            return await getTvDetailsFromTmdb(tvWithYear.id);
+        }
+    }
+
+    const movieHit = await searchTmdbMovieRaw(cleanTitle, null);
+    if (movieHit && movieHit.id) {
+        return await getMovieDetailsFromTmdb(movieHit.id);
+    }
+    const tvHit = await searchTmdbTvRaw(cleanTitle, null);
+    if (tvHit && tvHit.id) {
+        return await getTvDetailsFromTmdb(tvHit.id);
+    }
     return null;
 }
 
@@ -746,11 +962,32 @@ async function fetchMovie(title, options = {}) {
     const shouldFetchDtdd = options.fetchDtdd !== false;
     let movie = null;
     const metadataSource = settings.metadataSource;
+    const { cleanTitle, year } = parseSearchQueryAndYear(title);
 
     if ((metadataSource === 'auto' || metadataSource === 'tmdb')) {
-        const tmdbResult = await searchTmdb(title);
-        if (tmdbResult) {
-            movie = await getMovieDetailsFromTmdb(tmdbResult.id);
+        if (year) {
+            const movieYearHit = await searchTmdbMovieRaw(cleanTitle, year);
+            if (movieYearHit && movieYearHit.id) {
+                movie = await getMovieDetailsFromTmdb(movieYearHit.id);
+            }
+            if (!movie) {
+                const tvYearHit = await searchTmdbTvRaw(cleanTitle, year);
+                if (tvYearHit && tvYearHit.id) {
+                    movie = await getTvDetailsFromTmdb(tvYearHit.id);
+                }
+            }
+        }
+        if (!movie) {
+            const tmdbResult = await searchTmdbMovieRaw(cleanTitle, null);
+            if (tmdbResult && tmdbResult.id) {
+                movie = await getMovieDetailsFromTmdb(tmdbResult.id);
+            }
+        }
+        if (!movie) {
+            const tvResult = await searchTmdbTvRaw(cleanTitle, null);
+            if (tvResult && tvResult.id) {
+                movie = await getTvDetailsFromTmdb(tvResult.id);
+            }
         }
     }
 
@@ -763,7 +1000,7 @@ async function fetchMovie(title, options = {}) {
     }
 
     if (movie && movie.fsk === 'unknown') {
-        const wikiFsk = await getFskFromGermanWikipedia(title);
+        const wikiFsk = await getFskFromGermanWikipedia(cleanTitle || title);
         if (wikiFsk !== null) {
             movie.fsk = wikiFsk;
             movie.source = `${movie.source}+wikipedia`;
@@ -775,8 +1012,9 @@ async function fetchMovie(title, options = {}) {
     }
 
     if (!movie) {
-        return {
+        const manualFallback = {
             id: null,
+            mediaType: 'movie',
             title: title,
             year: null,
             fsk: 'unknown',
@@ -784,13 +1022,16 @@ async function fetchMovie(title, options = {}) {
             director: '',
             runtime: null,
             posterUrl: null,
+            externalUrl: null,
             dtddTriggers: [],
             dtddSearchUrl: buildDtddSearchUrl(title),
+            tmdbLookupFailed: true,
             source: 'manual'
         };
+        return typeof ensureManualEntryDefaults === 'function' ? ensureManualEntryDefaults(manualFallback) : manualFallback;
     }
 
-    return movie;
+    return typeof ensureManualEntryDefaults === 'function' ? ensureManualEntryDefaults(movie) : movie;
 }
 
 // Mehrere Filme suchen
@@ -807,8 +1048,9 @@ async function fetchMovies(titles, onProgress, options = {}) {
             results.push(movie);
         } catch (error) {
             console.error(`Fehler bei "${titles[i]}":`, error);
-            results.push({
+            const errFallback = {
                 id: null,
+                mediaType: 'movie',
                 title: titles[i],
                 year: null,
                 fsk: 'unknown',
@@ -816,9 +1058,12 @@ async function fetchMovies(titles, onProgress, options = {}) {
                 director: '',
                 runtime: null,
                 posterUrl: null,
-                source: 'error',
+                externalUrl: null,
+                tmdbLookupFailed: true,
+                source: 'manual',
                 error: error.message
-            });
+            };
+            results.push(typeof ensureManualEntryDefaults === 'function' ? ensureManualEntryDefaults(errFallback) : errFallback);
         }
 
         if (i < titles.length - 1) {
@@ -875,16 +1120,22 @@ async function searchTmdbMovieForDescription(movie, tmdbLang) {
         attempts.push({ query: rawOriginal, year: null });
     }
 
+    const isTv = movie.mediaType === 'tv';
+    const searchEndpoint = isTv ? '/search/tv' : '/search/movie';
+
     for (const attempt of attempts) {
         try {
-            const yearParam = attempt.year ? `&year=${attempt.year}` : '';
-            const path = `/search/movie?language=${encodeURIComponent(tmdbLang)}&query=${encodeURIComponent(attempt.query)}${yearParam}&include_adult=false`;
+            const yearParam = attempt.year ? `&${isTv ? 'first_air_date_year' : 'year'}=${attempt.year}` : '';
+            const path = `${searchEndpoint}?language=${encodeURIComponent(tmdbLang)}&query=${encodeURIComponent(attempt.query)}${yearParam}&include_adult=false`;
             const response = await workerFetch(tmdbUrl(toTmdbV3Path(path)));
             if (!response.ok) continue;
             const data = await response.json();
             if (data && Array.isArray(data.results) && data.results.length > 0) {
                 if (hasYear) {
-                    const exactYear = data.results.find(r => r.release_date && parseInt(r.release_date.substring(0, 4), 10) === year);
+                    const exactYear = data.results.find(r => {
+                        const dt = isTv ? r.first_air_date : r.release_date;
+                        return dt && parseInt(dt.substring(0, 4), 10) === year;
+                    });
                     if (exactYear) return exactYear;
                 }
                 return data.results[0];
@@ -895,12 +1146,13 @@ async function searchTmdbMovieForDescription(movie, tmdbLang) {
     return null;
 }
 
-async function fetchTmdbOverviewById(tmdbId, tmdbLang) {
+async function fetchTmdbOverviewById(tmdbId, tmdbLang, mediaType = 'movie') {
     const cleanId = parseInt(tmdbId, 10);
     if (!Number.isFinite(cleanId) || cleanId <= 0) return '';
+    const endpoint = mediaType === 'tv' ? 'tv' : 'movie';
     try {
         const response = await workerFetch(
-            tmdbUrl(toTmdbV3Path(`/movie/${cleanId}?language=${encodeURIComponent(tmdbLang)}`))
+            tmdbUrl(toTmdbV3Path(`/${endpoint}/${cleanId}?language=${encodeURIComponent(tmdbLang)}`))
         );
         if (!response.ok) return '';
         const details = await response.json();
@@ -978,7 +1230,10 @@ async function fetchMovieDescription(movie, appLang, options = {}) {
         };
     }
 
-    if (!tmdbId) {
+    const mediaType = typeof normalizeMediaType === 'function' ? normalizeMediaType(movie.mediaType) : 'movie';
+    const isExplicitManual = !tmdbId && (movie.source === 'manual' || mediaType === 'other' || !!movie.localId);
+
+    if (!tmdbId && !isExplicitManual) {
         const found = await searchTmdbMovieForDescription(movie, tmdbLang);
         if (found && Number.isFinite(parseInt(found.id, 10))) {
             tmdbId = parseInt(found.id, 10);
@@ -986,13 +1241,13 @@ async function fetchMovieDescription(movie, appLang, options = {}) {
     }
 
     if (tmdbId) {
-        const primaryOverview = await fetchTmdbOverviewById(tmdbId, tmdbLang);
+        const primaryOverview = await fetchTmdbOverviewById(tmdbId, tmdbLang, mediaType);
         if (primaryOverview) {
             const formatted = targetLang === 'de-CH' ? toSwissGerman(primaryOverview) : primaryOverview;
             return { text: formatted, langUsed: targetLang, fallbackFromLang: null, tmdbId, source: 'tmdb' };
         }
 
-        const altOverview = await fetchTmdbOverviewById(tmdbId, altTmdbLang);
+        const altOverview = await fetchTmdbOverviewById(tmdbId, altTmdbLang, mediaType);
         if (altOverview) {
             const formattedAlt = altTargetLang === 'de-CH' ? toSwissGerman(altOverview) : altOverview;
             return { text: formattedAlt, langUsed: altTargetLang, fallbackFromLang: targetLang, tmdbId, source: 'tmdb' };
@@ -1036,13 +1291,14 @@ function pickBestTmdbTrailer(results) {
     };
 }
 
-async function fetchTmdbTrailerById(tmdbId, tmdbLang) {
+async function fetchTmdbTrailerById(tmdbId, tmdbLang, mediaType = 'movie') {
     const cleanId = parseInt(tmdbId, 10);
     if (!Number.isFinite(cleanId) || cleanId <= 0) return null;
+    const endpoint = mediaType === 'tv' ? 'tv' : 'movie';
     try {
         const langQuery = tmdbLang ? `?language=${encodeURIComponent(tmdbLang)}` : '';
         const response = await workerFetch(
-            tmdbUrl(toTmdbV3Path(`/movie/${cleanId}/videos${langQuery}`))
+            tmdbUrl(toTmdbV3Path(`/${endpoint}/${cleanId}/videos${langQuery}`))
         );
         if (!response.ok) return null;
         const data = await response.json();
@@ -1066,6 +1322,8 @@ async function fetchMovieTrailer(movie, appLang, options = {}) {
 
     const parsedId = parseInt(movie.id, 10);
     let tmdbId = (Number.isFinite(parsedId) && parsedId > 0) ? parsedId : null;
+    const mediaType = typeof normalizeMediaType === 'function' ? normalizeMediaType(movie.mediaType) : 'movie';
+    const isExplicitManual = !tmdbId && (movie.source === 'manual' || mediaType === 'other' || !!movie.localId);
 
     if (!forceRefresh && movie[cacheProp] && typeof movie[cacheProp] === 'object' && movie[cacheProp].key) {
         return {
@@ -1077,7 +1335,7 @@ async function fetchMovieTrailer(movie, appLang, options = {}) {
         };
     }
 
-    if (!tmdbId) {
+    if (!tmdbId && !isExplicitManual) {
         const found = await searchTmdbMovieForDescription(movie, tmdbLang);
         if (found && Number.isFinite(parseInt(found.id, 10))) {
             tmdbId = parseInt(found.id, 10);
@@ -1085,12 +1343,12 @@ async function fetchMovieTrailer(movie, appLang, options = {}) {
     }
 
     if (tmdbId) {
-        const primary = await fetchTmdbTrailerById(tmdbId, tmdbLang);
+        const primary = await fetchTmdbTrailerById(tmdbId, tmdbLang, mediaType);
         if (primary && primary.key) {
             return { key: primary.key, name: primary.name, langUsed: targetLang, fallbackFromLang: null, tmdbId };
         }
 
-        const alt = await fetchTmdbTrailerById(tmdbId, altTmdbLang);
+        const alt = await fetchTmdbTrailerById(tmdbId, altTmdbLang, mediaType);
         if (alt && alt.key) {
             return { key: alt.key, name: alt.name, langUsed: altTargetLang, fallbackFromLang: targetLang, tmdbId };
         }
