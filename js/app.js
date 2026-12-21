@@ -2319,38 +2319,42 @@ function openTriggerDialog(index) {
         const noSum = sortedEntries.reduce((s, e) => s + Number(e.t.noVotes || 0), 0);
 
         items.push(`
-            <li class="trigger-group-header">
+            <div class="trigger-detail-item trigger-group-header" role="listitem">
                 <div class="td-row">
                     <div class="td-name">⚠ ${escapeHtml(parent)} <span class="td-en">${escapeHtml(tr('trigger_dialog_active_count', '({active} von {total} aktiv)', { active: activeCount, total: sortedEntries.length }))}</span></div>
                     <span class="td-votes" title="${escapeHtml(tr('trigger_dialog_total_votes_title', 'Gesamtstimmen dieser Kategorie'))}">👍 ${yesSum} · 👎 ${noSum}</span>
                 </div>
-            </li>`);
+            </div>`);
 
         for (const { t: trItem } of sortedEntries) {
             const enSubtitle = (langLocale !== 'en' && trItem.enName)
                 ? `<div class="td-en">DoesTheDogDie: „${escapeHtml(trItem.enName)}“</div>`
                 : '';
             items.push(`
-                <li class="trigger-sub-item${trItem.enabled === false ? ' disabled' : ''}">
+                <div class="trigger-detail-item trigger-sub-item${trItem.enabled === false ? ' disabled' : ''}" role="listitem">
                     <div class="td-row">
                         <div class="td-name">${triggerLabelHtml(trItem)}${trItem.enabled === false ? ` <span class="hint">${escapeHtml(tr('trigger_dialog_hidden_tag', '(ausgeblendet)'))}</span>` : ''}</div>
                         <span class="td-votes" title="${escapeHtml(tr('trigger_dialog_community_votes_title', 'Community-Stimmen'))}">👍 ${Number(trItem.yesVotes || 0)} · 👎 ${Number(trItem.noVotes || 0)}</span>
                     </div>
                     ${enSubtitle}
                     ${trItem.comment ? `<div class="td-comment">„${escapeHtml(trItem.comment)}“</div>` : ''}
-                </li>`);
+                </div>`);
         }
     }
 
     const customList = Array.isArray(movie.customTriggers) ? movie.customTriggers : [];
     for (const c of customList) {
         if (!c) continue;
-        items.push(`<li><div class="td-name">✎ ${escapeHtml(toSwissGerman(c))}</div><div class="td-en">${escapeHtml(tr('trigger_dialog_team_note', 'Eigener Hinweis des Teams'))}</div></li>`);
+        items.push(`<div class="trigger-detail-item" role="listitem"><div class="td-name">✎ ${escapeHtml(toSwissGerman(c))}</div><div class="td-en">${escapeHtml(tr('trigger_dialog_team_note', 'Eigener Hinweis des Teams'))}</div></div>`);
     }
 
-    document.getElementById('trigger-dialog-list').innerHTML = items.length
-        ? items.join('')
-        : `<li>${escapeHtml(tr('trigger_dialog_empty', 'Keine bestätigten Triggerwarnungen vorhanden. Bitte ggf. direkt auf DoesTheDogDie prüfen.'))}</li>`;
+    const listEl = document.getElementById('trigger-dialog-list');
+    if (listEl) {
+        listEl.innerHTML = items.length
+            ? items.join('')
+            : `<div class="trigger-detail-item" role="listitem">${escapeHtml(tr('trigger_dialog_empty', 'Keine bestätigten Triggerwarnungen vorhanden. Bitte ggf. direkt auf DoesTheDogDie prüfen.'))}</div>`;
+        listEl.style.display = 'block';
+    }
 
     const linkEl = document.getElementById('trigger-dialog-link');
     linkEl.href = getDtddLink(movie);
@@ -2359,6 +2363,9 @@ function openTriggerDialog(index) {
         : tr('trigger_search_on_dtdd', 'Auf DoesTheDogDie suchen ↗');
 
     openModalOverlay(document.getElementById('trigger-dialog'));
+    if (listEl) {
+        void listEl.offsetHeight;
+    }
 }
 
 function toggleTriggerFilter() {

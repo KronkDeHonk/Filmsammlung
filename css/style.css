@@ -693,36 +693,58 @@ tr:hover {
 .trigger-chip .chip-count { opacity: 0.6; margin-left: 4px; font-size: 0.75rem; }
 
 /* Detail-Dialog */
-.trigger-detail-list {
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+#trigger-dialog .modal-card,
+#trigger-dialog .dialog-body {
+    display: block;
     width: 100%;
-    flex: 0 0 auto;
-    margin: 0;
-    padding: 0;
-    max-height: 50vh;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
 }
 
-.trigger-detail-list li {
+#trigger-dialog .dialog-body > h2,
+#trigger-dialog .dialog-body > .hint,
+#trigger-dialog .dialog-body > .trigger-detail-list {
+    margin-bottom: 12px;
+}
+
+#trigger-dialog .dialog-actions {
+    margin-top: 12px;
+}
+
+.trigger-detail-list {
     display: block;
-    flex: 0 0 auto;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow: visible;
+    max-height: none;
+}
+
+.trigger-detail-list > .trigger-detail-item,
+.trigger-detail-list > li {
+    display: block;
+    box-sizing: border-box;
+    margin: 0 0 8px 0;
     padding: 10px 12px;
     border: 1px solid var(--border);
     border-radius: 8px;
     background: var(--bg);
     overflow-wrap: anywhere;
+    word-break: break-word;
+    color: var(--text);
 }
 
-.trigger-detail-list li.trigger-group-header {
+.trigger-detail-list > .trigger-detail-item:last-child,
+.trigger-detail-list > li:last-child {
+    margin-bottom: 0;
+}
+
+.trigger-detail-list > .trigger-group-header {
     background: rgba(217, 119, 6, 0.08);
     border-color: rgba(217, 119, 6, 0.28);
 }
 
-.trigger-detail-list li.trigger-sub-item {
+.trigger-detail-list > .trigger-sub-item {
     margin-left: 14px;
 }
 
@@ -737,7 +759,7 @@ tr:hover {
 .trigger-detail-list .td-en { font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; }
 .trigger-detail-list .td-votes { font-size: 0.78rem; color: var(--text-muted); flex-shrink: 0; white-space: nowrap; }
 .trigger-detail-list .td-comment { font-size: 0.82rem; margin-top: 4px; font-style: italic; color: var(--text-muted); }
-.trigger-detail-list li.disabled { opacity: 0.5; }
+.trigger-detail-list .disabled { opacity: 0.5; }
 
 /* Edit-Dialog Trigger */
 fieldset {
