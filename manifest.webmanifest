@@ -1,6 +1,6 @@
 {
   "id": "/app/",
-  "name": "Filmsammlung Web-App",
+  "name": "Filmsammlung",
   "short_name": "Filmsammlung",
   "description": "Filme und TV-Serien verwalten, FSK-Freigaben und Triggerwarnungen prüfen, filtern, drucken und lokal sichern.",
   "lang": "de-CH",

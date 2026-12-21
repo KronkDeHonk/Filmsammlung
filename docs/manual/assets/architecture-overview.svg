@@ -52,7 +52,7 @@
   <rect class="box" x="50" y="274" width="258" height="118"/>
   <text class="item-b" x="64" y="296">Web-App (GitHub Pages)</text>
   <text class="item" x="64" y="314">filmsammlung.github.io/app/</text>
-  <text class="item" x="64" y="333">• Service Worker Offline-Cache (v24)</text>
+  <text class="item" x="64" y="333">• Service Worker Offline-Cache (v25)</text>
   <text class="item" x="64" y="350">• Bild-Cache (max. 600 Poster)</text>
   <text class="item" x="64" y="367">• Manuelle Barcode-/QR-Eingabe</text>
   <text class="item" x="64" y="384">• Browser-Druck / PDF-Export</text>
@@ -128,7 +128,7 @@
   <rect class="box" x="806" y="336" width="262" height="58"/>
   <text class="item-b" x="820" y="357">Weitere Abrufe / Optional Lookups</text>
   <text class="item" x="820" y="374">Open Products/Food Facts (EAN-Suche)</text>
-  <text class="item" x="820" y="388">YouTube (Trailer) · Google Fonts (Inter)</text>
+  <text class="item" x="820" y="388">YouTube (Trailer · erst bei Klick / on click)</text>
 
   <!-- Column 3 Bottom: Backup & Export Note -->
   <rect class="panel" x="788" y="432" width="298" height="156"/>

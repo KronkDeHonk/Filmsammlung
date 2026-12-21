@@ -19,11 +19,20 @@ def png_info(path: pathlib.Path) -> tuple[int, int, int]:
     return w, h, color_type
 
 
-def check_manifest(manifest_path: pathlib.Path, expected_scope: str, icon_fs_prefix: pathlib.Path, icon_url_prefix: str) -> None:
+def check_manifest(
+    manifest_path: pathlib.Path,
+    expected_scope: str,
+    icon_fs_prefix: pathlib.Path,
+    icon_url_prefix: str,
+    expected_name: str,
+) -> None:
     data = json.loads(manifest_path.read_text(encoding="utf-8"))
     for field in ("id", "start_url", "scope"):
         if data.get(field) != expected_scope:
             raise AssertionError(f"{manifest_path}: {field}={data.get(field)!r} != {expected_scope!r}")
+    for field in ("name", "short_name"):
+        if data.get(field) != expected_name:
+            raise AssertionError(f"{manifest_path}: {field}={data.get(field)!r} != {expected_name!r}")
     if data.get("display") != "standalone":
         raise AssertionError(f"{manifest_path}: display must be 'standalone', got {data.get('display')!r}")
     if data.get("prefer_related_applications") is not False:
@@ -51,43 +60,128 @@ def check_manifest(manifest_path: pathlib.Path, expected_scope: str, icon_fs_pre
     print(f"Manifest OK: {manifest_path} (scope={expected_scope}, {len(icons)} opaque square icons)")
 
 
+def check_manual_hygiene(
+    text: str,
+    label: str,
+    expected_ver_num: int,
+    *,
+    is_full_manual: bool = True,
+    is_html: bool = True,
+) -> None:
+    """Assert zero VERIFY/TODO markers, stale cache versions, Eszett, or formatting artifacts."""
+    forbidden_patterns: list[tuple[str, str]] = [
+        ("VERIFY tag", r"VERIFY|m-verify|verify-pill"),
+        ("TODO/FIXME marker", r"\b(?:TODO|FIXME)\b"),
+        ("Google Fonts reference", r"Google Fonts"),
+        ("Play signing reference", r"Play signing|Store-Signatur"),
+        ("Eszett character", r"[ßẞ]"),
+        ("Guillemet quote", r"[«»]"),
+        ("Stray angle-bracket pair", r"<<|>>"),
+        ("Leaked LaTeX/math escape", r"\\theta|\$XX/"),
+    ]
+    if is_html:
+        forbidden_patterns.append(("Stray Zauberer asterisk", r"Zauberer\*"))
+    for desc, pat in forbidden_patterns:
+        m = re.search(pat, text)
+        if m:
+            raise AssertionError(f"{label}: found forbidden {desc}: {m.group(0)!r}")
+
+    for label_pat, rx in (
+        ("sw.js version", r"sw\.js v(\d+)"),
+        ("filmsammlung-app cache version", r"filmsammlung-app-v(\d+)"),
+        ("Offline-Cache version", r"Offline-Cache \(v(\d+)\)"),
+    ):
+        for m in re.finditer(rx, text):
+            found = int(m.group(1))
+            if found != expected_ver_num:
+                raise AssertionError(
+                    f"{label}: stale {label_pat} v{found} (expected v{expected_ver_num})"
+                )
+
+    if is_full_manual:
+        for req in ("3.3", "Filmbeschreibung", "Movie Description", "youtube-nocookie.com"):
+            if req not in text:
+                raise AssertionError(f"{label}: missing required content {req!r}")
+        if is_html and "m-table-sc" not in text:
+            raise AssertionError(f"{label}: missing 'm-table-sc' class for Appendix 6.2 table")
+
+
+def _apply_version_sync(text: str, ver: str, today: str, sync_date: bool = True) -> str:
+    updated = re.sub(r"sw\.js v\d+", f"sw.js {ver}", text)
+    updated = re.sub(r"filmsammlung-app-v\d+", f"filmsammlung-app-{ver}", updated)
+    updated = re.sub(r"Offline-Cache \(v\d+\)", f"Offline-Cache ({ver})", updated)
+    if sync_date:
+        updated = re.sub(r"Stand:\s*\d{4}-\d{2}-\d{2}", f"Stand: {today}", updated)
+        updated = re.sub(r"Last updated:\s*\d{4}-\d{2}-\d{2}", f"Last updated: {today}", updated)
+    return updated
+
+
 def sync_manual_metadata(sw_path: pathlib.Path, manual_path: pathlib.Path) -> None:
     sw_text = sw_path.read_text(encoding="utf-8")
     m = re.search(r"filmsammlung-app-v(\d+)", sw_text)
     if not m:
         print("Warning: could not find APP_CACHE version in sw.js")
         return
-    ver = f"v{m.group(1)}"
+    ver_num = int(m.group(1))
+    ver = f"v{ver_num}"
     today = datetime.date.today().isoformat()
+
     html = manual_path.read_text(encoding="utf-8")
-    updated = re.sub(r"sw\.js v\d+", f"sw.js {ver}", html)
-    updated = re.sub(r"Stand:\s*\d{4}-\d{2}-\d{2}", f"Stand: {today}", updated)
-    updated = re.sub(r"Last updated:\s*\d{4}-\d{2}-\d{2}", f"Last updated: {today}", updated)
+    updated = _apply_version_sync(html, ver, today, sync_date=True)
     if updated != html:
         manual_path.write_text(updated, encoding="utf-8")
         print(f"Synced manual version stamp to sw.js {ver} ({today})")
     else:
         print(f"Manual already synced to sw.js {ver} ({today})")
 
-    # Verify key feature doc exists (Section 3.3 click-title details)
-    assert "3.3" in updated and "Filmbeschreibung" in updated and "Movie Description" in updated, (
-        "Manual missing Section 3.3 Movie Description details!"
-    )
-    assert "ß" not in updated and "ẞ" not in updated, "Found Eszett in manual/index.html!"
-    print("Manual Section 3.3 & de-CH checks OK")
+    check_manual_hygiene(updated, str(manual_path), ver_num, is_full_manual=True, is_html=True)
+
+    arch_svg = manual_path.parent / "assets" / "architecture-overview.svg"
+    if arch_svg.exists():
+        svg_raw = arch_svg.read_text(encoding="utf-8")
+        svg_new = _apply_version_sync(svg_raw, ver, today, sync_date=False)
+        if svg_new != svg_raw:
+            arch_svg.write_text(svg_new, encoding="utf-8")
+            print(f"Synced {arch_svg} to {ver}")
+        check_manual_hygiene(svg_new, str(arch_svg), ver_num, is_full_manual=False, is_html=False)
+
+    print("Manual Section 3.3, de-CH & hygiene checks OK")
 
 
 def main() -> int:
     pages_dir = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "pages-repo")
     if not pages_dir.exists():
         # Local workspace mode fallback
-        check_manifest(pathlib.Path("github-pages/manifest.webmanifest"), "/", pathlib.Path("github-pages/assets/icons"), "/assets/icons/")
-        check_manifest(pathlib.Path("manifest.webmanifest"), "/app/", pathlib.Path("icons"), "/app/icons/")
+        check_manifest(pathlib.Path("github-pages/manifest.webmanifest"), "/", pathlib.Path("github-pages/assets/icons"), "/assets/icons/", "Filmsammlung Portal")
+        check_manifest(pathlib.Path("manifest.webmanifest"), "/app/", pathlib.Path("icons"), "/app/icons/", "Filmsammlung")
+        assert pathlib.Path("github-pages/assets/icons/icon-512.png").read_bytes() != pathlib.Path("icons/icon-512.png").read_bytes(), (
+            "Portal and WebApp icons should be distinct"
+        )
         sync_manual_metadata(pathlib.Path("sw.js"), pathlib.Path("github-pages/manual/index.html"))
+        sw_match = re.search(r"filmsammlung-app-v(\d+)", pathlib.Path("sw.js").read_text(encoding="utf-8"))
+        if sw_match:
+            ver_num = int(sw_match.group(1))
+            for doc_path, is_html in (
+                (pathlib.Path("docs/manual/filmsammlung-user-manual-de-en.html"), True),
+                (pathlib.Path("docs/manual/filmsammlung-user-manual-de-en.md"), False),
+                (pathlib.Path("docs/manual/assets/architecture-overview.svg"), False),
+            ):
+                if doc_path.exists():
+                    check_manual_hygiene(
+                        doc_path.read_text(encoding="utf-8"),
+                        str(doc_path),
+                        ver_num,
+                        is_full_manual=doc_path.suffix in (".html", ".md"),
+                        is_html=is_html,
+                    )
+            print("Docs manual hygiene checks OK")
         return 0
 
-    check_manifest(pages_dir / "manifest.webmanifest", "/", pages_dir / "assets/icons", "/assets/icons/")
-    check_manifest(pages_dir / "app/manifest.webmanifest", "/app/", pages_dir / "app/icons", "/app/icons/")
+    check_manifest(pages_dir / "manifest.webmanifest", "/", pages_dir / "assets/icons", "/assets/icons/", "Filmsammlung Portal")
+    check_manifest(pages_dir / "app/manifest.webmanifest", "/app/", pages_dir / "app/icons", "/app/icons/", "Filmsammlung")
+    assert (pages_dir / "assets/icons/icon-512.png").read_bytes() != (pages_dir / "app/icons/icon-512.png").read_bytes(), (
+        "Portal and WebApp icons should be distinct"
+    )
     sync_manual_metadata(pages_dir / "app/sw.js", pages_dir / "manual/index.html")
 
     for sw in (pages_dir / "sw.js", pages_dir / "app/sw.js"):

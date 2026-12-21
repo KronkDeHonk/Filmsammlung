@@ -36,13 +36,13 @@
             footerPackage: 'Paket',
             tmdbAttribution: 'Diese App nutzt die TMDB-API, wird jedoch weder von TMDB unterstützt noch zertifiziert.',
             pwaInstallLabel: 'App installieren',
-            pwaInstallBanner: 'Installiere diese Website als App für schnelleren Zugriff und Offline-Nutzung.',
+            pwaInstallBanner: 'Installiere Filmsammlung Portal als App für schnelleren Zugriff und Offline-Nutzung.',
             pwaSafariGuideBtn: 'Anleitung (Safari)',
             pwaDismiss: 'Schliessen',
             pwaSafariTitle: 'Auf Safari installieren',
             pwaSafariNote: 'Alle Seiten sind werbefrei und ohne Pflichtkonto nutzbar.',
             pwaOfflineBanner: 'Du bist offline – gespeicherte Seiten bleiben weiterhin verfügbar.',
-            pwaUpdateBanner: 'Eine neue Version dieser Website ist verfügbar.',
+            pwaUpdateBanner: 'Eine neue Version von Filmsammlung Portal ist verfügbar.',
             pwaUpdateBtn: 'Jetzt aktualisieren'
         },
         en: {
@@ -63,13 +63,13 @@
             footerPackage: 'Package',
             tmdbAttribution: 'This app uses the TMDB API but is not endorsed or certified by TMDB.',
             pwaInstallLabel: 'Install app',
-            pwaInstallBanner: 'Install this website as an app for faster access and offline reading.',
+            pwaInstallBanner: 'Install Filmsammlung Portal as an app for faster access and offline reading.',
             pwaSafariGuideBtn: 'Safari guide',
             pwaDismiss: 'Dismiss',
             pwaSafariTitle: 'Install with Safari',
             pwaSafariNote: 'All pages are ad-free and require no mandatory account.',
             pwaOfflineBanner: 'You are offline — saved pages remain available.',
-            pwaUpdateBanner: 'A new version of this website is available.',
+            pwaUpdateBanner: 'A new version of Filmsammlung Portal is available.',
             pwaUpdateBtn: 'Update now'
         }
     };
@@ -354,7 +354,7 @@
             '</button>' +
             '<a class="topbar-brand" href="/">' +
                 '<span class="brand-mark">' + ICONS.film + '</span>' +
-                '<span>Filmsammlung</span>' +
+                '<span>Filmsammlung Portal</span>' +
             '</a>' +
             '<span class="topbar-pill">' + PACKAGE_NAME + '</span>' +
             buildLangToggleMarkup(true);
@@ -385,7 +385,7 @@
             '<div class="drawer-header">' +
                 '<div class="drawer-title">' +
                     '<span class="brand-mark">' + ICONS.film + '</span>' +
-                    '<span>Filmsammlung</span>' +
+                    '<span>Filmsammlung Portal</span>' +
                 '</div>' +
                 '<button type="button" id="site-drawer-close" class="drawer-close" aria-label="' + shellText('menuClose') + '">' +
                     ICONS.close +

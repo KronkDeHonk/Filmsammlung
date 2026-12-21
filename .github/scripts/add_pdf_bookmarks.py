@@ -417,8 +417,41 @@ def build_outlines(
     root[NameObject("/PageMode")] = NameObject("/UseOutlines")
 
 
+def verify_pdf_text_hygiene(reader: PdfReader, pdf_path: Path) -> None:
+    """Scan extracted text of all pages for draft tags, stale versions, Eszett, or glitches."""
+    forbidden_patterns: list[tuple[str, str]] = [
+        ("VERIFY marker", r"\[VERIFY|\bVERIFY\b|m-verify"),
+        ("TODO/FIXME marker", r"\b(?:TODO|FIXME)\b"),
+        ("stale v24 reference", r"filmsammlung-app-v24|\(v24\)|sw\.js v24|\bv24\b"),
+        ("Google Fonts reference", r"Google Fonts"),
+        ("Play signing reference", r"Play signing|Store-Signatur"),
+        ("Eszett character", r"[ßẞ]"),
+        ("Guillemet quote", r"[«»]"),
+        ("Stray angle-bracket pair", r"<<|>>"),
+        ("Leaked LaTeX/math escape", r"\\theta|\$XX/"),
+        ("Stray Zauberer asterisk", r"Zauberer\*"),
+    ]
+    all_text_parts: list[str] = []
+    for idx, page in enumerate(reader.pages):
+        txt = page.extract_text() or ""
+        all_text_parts.append(txt)
+        for desc, pat in forbidden_patterns:
+            m = re.search(pat, txt)
+            if m:
+                start = max(0, m.start() - 30)
+                end = min(len(txt), m.end() + 30)
+                snippet = txt[start:end].replace("\n", " ")
+                raise AssertionError(
+                    f"{pdf_path} page {idx + 1}: forbidden {desc} ({m.group(0)!r}) in {snippet!r}"
+                )
+    joined = "\n".join(all_text_parts)
+    if "youtube-nocookie.com" not in joined:
+        raise AssertionError(f"{pdf_path}: missing opt-in youtube-nocookie.com notice in extracted text")
+    print(f"PDF Text Hygiene Check PASSED ({len(reader.pages)} pages scanned, 0 artifacts)")
+
+
 def verify_pdf_outlines(pdf_path: Path, expected_sections: Optional[list[dict[str, Any]]] = None) -> None:
-    """Re-open saved PDF from disk and strictly verify raw /Outlines structure."""
+    """Re-open saved PDF from disk and strictly verify raw /Outlines structure and page text."""
     reader = PdfReader(str(pdf_path))
     num_pages = len(reader.pages)
     page_map = _get_page_index_map(reader)
@@ -543,6 +576,7 @@ def verify_pdf_outlines(pdf_path: Path, expected_sections: Optional[list[dict[st
             f"(p. {item['page_idx'] + 1} / idx {item['page_idx']}, "
             f"children={item['child_count']}, /Count={item['declared_count']:+d} {item['state']})"
         )
+    verify_pdf_text_hygiene(reader, pdf_path)
 
 
 def main() -> int:

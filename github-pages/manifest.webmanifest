@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Filmsammlung — Übersicht & Handbuch",
-  "short_name": "Filmsammlung",
+  "name": "Filmsammlung Portal",
+  "short_name": "Filmsammlung Portal",
   "description": "Website, Benutzerhandbuch, Gruppen-Einladungen, Cloud-Status und Datenschutz für Filmsammlung.",
   "lang": "de-CH",
   "start_url": "/",

@@ -1,6 +1,6 @@
 // Service Worker for https://filmsammlung.github.io/ (scope: /)
 // Never caches sw.js itself and never intercepts /app/* (owned by /app/sw.js).
-const SITE_CACHE = 'filmsammlung-site-v1';
+const SITE_CACHE = 'filmsammlung-site-v3';
 const SITE_SHELL = [
     '/',
     '/index.html',
