@@ -398,7 +398,9 @@ function renderImportPreviewTable() {
             statusClass = 'fetch';
         }
 
-        const fskText = m.fsk === 'unknown' ? '–' : `FSK ${m.fsk}`;
+        const fskText = m.fsk === 'none'
+            ? (typeof t === 'function' ? t('fsk_none_badge', 'Keine FSK') : 'Keine FSK')
+            : (m.fsk === 'unknown' || m.fsk == null || m.fsk === '' ? '–' : `FSK ${m.fsk}`);
         const triggerText = (m.dtddTriggers || []).length
             ? `${m.dtddTriggers.length} Trigger`
             : '–';
@@ -647,7 +649,7 @@ function getExportCellValue(movie, key, seriesStatus) {
         case 'title': return movie.title || '';
         case 'originalTitle': return movie.originalTitle || '';
         case 'year': return movie.year || '';
-        case 'fsk': return movie.fsk === 'unknown' || movie.fsk == null ? 'Unbekannt / Prüfung' : `FSK ${movie.fsk}`;
+        case 'fsk': return typeof formatFskLabel === 'function' ? formatFskLabel(movie.fsk, movie.fsk === 'none') : (movie.fsk === 'none' ? 'Keine offizielle FSK' : (movie.fsk === 'unknown' || movie.fsk == null ? 'Unbekannt / Prüfung' : `FSK ${movie.fsk}`));
         case 'genres': return (movie.genres || []).map(g => toSwissGerman(g)).join(', ');
         case 'director': return movie.director || '';
         case 'runtime': return movie.runtime || '';
@@ -667,7 +669,7 @@ function getExportCellValue(movie, key, seriesStatus) {
 function sortMoviesForExport(list, sortValue) {
     const locale = settings.sortLocale === 'en' ? 'en-US' : 'de-CH';
     const categories = getShelfCategories();
-    const fskVal = m => (m.fsk === 'unknown' || m.fsk == null ? 99 : m.fsk);
+    const fskVal = m => (m.fsk === 'unknown' || m.fsk == null || m.fsk === '' ? 99 : (m.fsk === 'none' ? 98 : m.fsk));
     const triggerCount = m => getStrictExportTriggerGroups(m).length;
 
     return list.slice().sort((a, b) => {
@@ -728,7 +730,7 @@ function getExportSourceMovies(scope) {
 
 function getPrintGroupLabel(movie, groupBy) {
     if (groupBy === 'fsk') {
-        return movie.fsk === 'unknown' || movie.fsk == null ? 'Unbekannt / Prüfung' : `FSK ${movie.fsk}`;
+        return typeof formatFskLabel === 'function' ? formatFskLabel(movie.fsk, movie.fsk === 'none') : (movie.fsk === 'none' ? 'Keine offizielle FSK' : (movie.fsk === 'unknown' || movie.fsk == null ? 'Unbekannt / Prüfung' : `FSK ${movie.fsk}`));
     }
     if (groupBy === 'genre') {
         return (movie.genres && movie.genres.length > 0) ? toSwissGerman(movie.genres[0]) : 'Kein Genre';
@@ -776,8 +778,8 @@ function buildPrintSheetHtml(list, columns, groupBy, includePosters, scope, incl
 
         const cells = columns.map(col => {
             if (col.key === 'fsk') {
-                const fskCls = movie.fsk === 'unknown' || movie.fsk == null ? '' : `fsk-${movie.fsk}`;
-                const fskTxt = movie.fsk === 'unknown' || movie.fsk == null ? 'Unbekannt / Prüfung' : `FSK ${movie.fsk}`;
+                const fskCls = typeof getFskBadgeClass === 'function' ? getFskBadgeClass(movie.fsk) : (movie.fsk === 'unknown' || movie.fsk == null ? '' : `fsk-${movie.fsk}`);
+                const fskTxt = typeof formatFskLabel === 'function' ? formatFskLabel(movie.fsk, false) : (movie.fsk === 'none' ? 'Keine FSK' : (movie.fsk === 'unknown' || movie.fsk == null ? 'Unbekannt / Prüfung' : `FSK ${movie.fsk}`));
                 return `<td><span class="fsk-badge ${fskCls}">${escapeHtml(fskTxt)}</span></td>`;
             }
             if (col.key === 'shelf') {

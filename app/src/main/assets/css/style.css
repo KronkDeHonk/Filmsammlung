@@ -309,6 +309,7 @@ input:focus, textarea:focus, select:focus {
 .fsk-16 { background: var(--fsk-16-bg); color: var(--fsk-16-text); }
 .fsk-18 { background: var(--fsk-18-bg); color: var(--fsk-18-text); }
 .fsk-unknown { background: rgba(148, 163, 184, 0.22); color: var(--text); }
+.fsk-none { background: rgba(100, 116, 139, 0.16); color: var(--text-muted); border: 1px dashed rgba(100, 116, 139, 0.45); }
 
 /* Stats */
 .stats {

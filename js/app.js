@@ -394,20 +394,17 @@ function compareMovies(a, b) {
             valB = b.year || 0;
             return currentSort.dir * (valA - valB);
         case 'fsk': {
-            let fskA, fskB;
-            if (a.fsk === 'unknown' || a.fsk == null || a.fsk === '') {
-                fskA = settings.unknownFskPosition === 'start' ? -1 :
-                    settings.unknownFskPosition === 'middle' ? 99 : 100;
-            } else {
-                fskA = a.fsk;
-            }
-            if (b.fsk === 'unknown' || b.fsk == null || b.fsk === '') {
-                fskB = settings.unknownFskPosition === 'start' ? -1 :
-                    settings.unknownFskPosition === 'middle' ? 99 : 100;
-            } else {
-                fskB = b.fsk;
-            }
-            return currentSort.dir * (fskA - fskB);
+            const rank = m => {
+                if (typeof isFskUnknownValue === 'function' ? isFskUnknownValue(m.fsk) : (m.fsk === 'unknown' || m.fsk == null || m.fsk === '')) {
+                    return settings.unknownFskPosition === 'start' ? -1 :
+                        settings.unknownFskPosition === 'middle' ? 99 : 100;
+                }
+                if (typeof isFskNoneValue === 'function' ? isFskNoneValue(m.fsk) : m.fsk === 'none') {
+                    return 98;
+                }
+                return Number(m.fsk);
+            };
+            return currentSort.dir * (rank(a) - rank(b));
         }
         case 'fskunknown': {
             const isUnknown = m => !m || m.fsk === 'unknown' || m.fsk == null || m.fsk === '';
@@ -773,8 +770,9 @@ function renderGroupedTable(groupBy) {
     for (const movie of filteredMovies) {
         let groupKeys = [];
         if (groupBy === 'fsk') {
-            const isUnknown = movie.fsk === 'unknown' || movie.fsk == null || movie.fsk === '';
-            groupKeys = [isUnknown ? unknownFskLabel : `FSK ${movie.fsk}`];
+            groupKeys = [typeof formatFskLabel === 'function'
+                ? formatFskLabel(movie.fsk, movie.fsk === 'none')
+                : (movie.fsk === 'none' ? 'Keine offizielle FSK' : (movie.fsk === 'unknown' || movie.fsk == null || movie.fsk === '' ? unknownFskLabel : `FSK ${movie.fsk}`))];
         } else if (groupBy === 'genre') {
             groupKeys = movie.genres.length > 0 ? movie.genres : [noGenreLabel];
         } else if (groupBy === 'shelf') {
@@ -833,14 +831,10 @@ function renderMovieRow(movie, index) {
     const isSelected = selectedMovies.has(movie);
     const posterHtml = renderSafePosterHtml(movie, '', 'no-poster');
 
-    let fskClass, fskText;
-    if (movie.fsk === 'unknown') {
-        fskClass = '';
-        fskText = typeof t === 'function' ? t('fsk_unknown_review', 'Unbekannt / Prüfung') : 'Unbekannt / Prüfung';
-    } else {
-        fskClass = `fsk-${movie.fsk}`;
-        fskText = `FSK ${movie.fsk}`;
-    }
+    const fskClass = typeof getFskBadgeClass === 'function' ? getFskBadgeClass(movie.fsk) : (movie.fsk === 'unknown' ? '' : `fsk-${movie.fsk}`);
+    const fskText = typeof formatFskLabel === 'function'
+        ? formatFskLabel(movie.fsk, false)
+        : (movie.fsk === 'unknown' ? (typeof t === 'function' ? t('fsk_unknown_review', 'Unbekannt / Prüfung') : 'Unbekannt / Prüfung') : `FSK ${movie.fsk}`);
 
     const genresHtml = (movie.genres || []).map(g =>
         `<span class="genre-tag">${escapeHtml(toSwissGerman(g))}</span>`
@@ -928,7 +922,7 @@ function editMovie(index) {
         mediaTypeSelect.value = typeof normalizeMediaType === 'function' ? normalizeMediaType(movie.mediaType) : 'movie';
     }
     document.getElementById('edit-year').value = movie.year || '';
-    document.getElementById('edit-fsk').value = (movie.fsk == null || movie.fsk === 'unknown') ? '' : String(movie.fsk);
+    document.getElementById('edit-fsk').value = (movie.fsk == null || movie.fsk === 'unknown' || movie.fsk === '') ? '' : String(movie.fsk);
     document.getElementById('edit-genres').value = (movie.genres || []).join(', ');
     document.getElementById('edit-director').value = movie.director || '';
     document.getElementById('edit-note').value = movie.note || '';
@@ -1068,7 +1062,9 @@ async function handleEditSubmit(event) {
     movie.year = isNaN(year) ? null : year;
 
     const fskValue = document.getElementById('edit-fsk').value;
-    movie.fsk = fskValue === '' ? 'unknown' : parseInt(fskValue, 10);
+    movie.fsk = typeof parseFskSelectValue === 'function'
+        ? parseFskSelectValue(fskValue)
+        : (fskValue === '' ? 'unknown' : (fskValue === 'none' ? 'none' : parseInt(fskValue, 10)));
 
     const genresText = document.getElementById('edit-genres').value.trim();
     movie.genres = genresText
@@ -1245,7 +1241,7 @@ async function relinkCurrentEditEntry() {
         const mtEl = document.getElementById('edit-media-type');
         if (mtEl) mtEl.value = movie.mediaType || 'movie';
         document.getElementById('edit-year').value = movie.year || '';
-        document.getElementById('edit-fsk').value = (movie.fsk == null || movie.fsk === 'unknown') ? '' : String(movie.fsk);
+        document.getElementById('edit-fsk').value = (movie.fsk == null || movie.fsk === 'unknown' || movie.fsk === '') ? '' : String(movie.fsk);
         document.getElementById('edit-genres').value = (movie.genres || []).join(', ');
         document.getElementById('edit-director').value = movie.director || '';
         const extEl = document.getElementById('edit-external-url');
@@ -1349,7 +1345,9 @@ function handleManualEntrySubmit(event) {
         title,
         originalTitle: '',
         year: isNaN(parsedYear) ? null : parsedYear,
-        fsk: fskVal === '' ? 'unknown' : parseInt(fskVal, 10),
+        fsk: typeof parseFskSelectValue === 'function'
+            ? parseFskSelectValue(fskVal)
+            : (fskVal === '' ? 'unknown' : (fskVal === 'none' ? 'none' : parseInt(fskVal, 10))),
         genres,
         director: (document.getElementById('manual-director')?.value || '').trim(),
         runtime: null,
@@ -1592,12 +1590,8 @@ function renderRandomMovieDialog(movie) {
 
     const posterHtml = renderSafePosterHtml(movie, 'random-movie-poster', 'random-movie-poster random-movie-poster-empty');
 
-    let fskClass = '';
-    let fskText = 'FSK unbekannt';
-    if (movie.fsk !== 'unknown' && movie.fsk != null && movie.fsk !== '') {
-        fskClass = `fsk-${movie.fsk}`;
-        fskText = `FSK ${movie.fsk}`;
-    }
+    const fskClass = typeof getFskBadgeClass === 'function' ? getFskBadgeClass(movie.fsk) : '';
+    const fskText = typeof formatFskLabel === 'function' ? formatFskLabel(movie.fsk, true) : 'FSK unbekannt';
 
     const shelfHtml = movie.shelfCategory
         ? `<span class="shelf-badge">📁 ${escapeHtml(toSwissGerman(movie.shelfCategory))}</span>`
@@ -1748,12 +1742,8 @@ function renderMovieDescriptionDialog(movie, state = {}) {
     const lang = typeof getAppLanguage === 'function' ? getAppLanguage() : 'de-CH';
     const posterHtml = renderSafePosterHtml(movie, 'random-movie-poster', 'random-movie-poster random-movie-poster-empty');
 
-    let fskClass = '';
-    let fskText = typeof t === 'function' ? t('movie_desc_fsk_unknown', 'FSK unbekannt') : 'FSK unbekannt';
-    if (movie.fsk !== 'unknown' && movie.fsk != null && movie.fsk !== '') {
-        fskClass = `fsk-${movie.fsk}`;
-        fskText = `FSK ${movie.fsk}`;
-    }
+    const fskClass = typeof getFskBadgeClass === 'function' ? getFskBadgeClass(movie.fsk) : '';
+    const fskText = typeof formatFskLabel === 'function' ? formatFskLabel(movie.fsk, true) : 'FSK unbekannt';
 
     const shelfNoneLabel = typeof t === 'function' ? t('movie_desc_shelf_none', 'Kein Regal-Fach') : 'Kein Regal-Fach';
     const shelfHtml = movie.shelfCategory
@@ -2284,7 +2274,9 @@ function applyBulkEdits() {
     }
 
     const changeFsk = fskVal !== '__unchanged__';
-    const resolvedFsk = fskVal === 'unknown' ? 'unknown' : parseInt(fskVal, 10);
+    const resolvedFsk = typeof parseFskSelectValue === 'function'
+        ? parseFskSelectValue(fskVal)
+        : (fskVal === 'unknown' ? 'unknown' : (fskVal === 'none' ? 'none' : parseInt(fskVal, 10)));
 
     const changeNote = noteMode !== '__unchanged__';
     if (noteMode === 'append' && !noteRaw) {
@@ -2457,7 +2449,9 @@ function updateStats() {
     const triggersMissingLabel = typeof t === 'function' ? t('stats_triggers_missing', 'Trigger fehlen') : 'Trigger fehlen';
     const fskCounts = {};
     for (const movie of movies) {
-        const key = movie.fsk === 'unknown' ? unknownLabel : `FSK ${movie.fsk}`;
+        const key = movie.fsk === 'none'
+            ? (typeof t === 'function' ? t('fsk_none_badge', 'Keine FSK') : 'Keine FSK')
+            : ((movie.fsk === 'unknown' || movie.fsk == null || movie.fsk === '') ? unknownLabel : `FSK ${movie.fsk}`);
         fskCounts[key] = (fskCounts[key] || 0) + 1;
     }
 

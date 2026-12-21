@@ -93,6 +93,7 @@
                     <button class="chip fsk-12" data-fsk="12" onclick="toggleFskFilter(12)">FSK 12</button>
                     <button class="chip fsk-16" data-fsk="16" onclick="toggleFskFilter(16)">FSK 16</button>
                     <button class="chip fsk-18" data-fsk="18" onclick="toggleFskFilter(18)">FSK 18</button>
+                    <button class="chip fsk-none" data-fsk="none" onclick="toggleFskFilter('none')" data-i18n="chip_fsk_none">Keine FSK</button>
                     <button class="chip fsk-unknown" data-fsk="unknown" onclick="toggleFskFilter('unknown')" data-i18n="chip_fsk_unknown">Unbekannt</button>
                 </div>
             </div>
@@ -483,6 +484,7 @@
                     <label for="edit-fsk" data-i18n="edit_label_fsk">FSK</label>
                     <select id="edit-fsk">
                         <option value="" data-i18n="edit_fsk_unknown">unbekannt</option>
+                        <option value="none" data-i18n="edit_fsk_none">Keine offizielle FSK</option>
                         <option value="0">FSK 0</option>
                         <option value="6">FSK 6</option>
                         <option value="12">FSK 12</option>
@@ -593,6 +595,7 @@
                     <label for="manual-fsk" data-i18n="edit_label_fsk">FSK</label>
                     <select id="manual-fsk">
                         <option value="" data-i18n="edit_fsk_unknown">unbekannt</option>
+                        <option value="none" data-i18n="edit_fsk_none">Keine offizielle FSK</option>
                         <option value="0">FSK 0</option>
                         <option value="6">FSK 6</option>
                         <option value="12">FSK 12</option>
@@ -920,6 +923,7 @@
                     <option value="12">FSK 12</option>
                     <option value="16">FSK 16</option>
                     <option value="18">FSK 18</option>
+                    <option value="none" data-i18n="edit_fsk_none">Keine offizielle FSK</option>
                     <option value="unknown" data-i18n="edit_fsk_unknown">Unbekannt</option>
                 </select>
             </div>

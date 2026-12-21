@@ -42,6 +42,10 @@ function parseFsk(text) {
         return parseInt(match[1], 10);
     }
 
+    if (/^(?:keine(?:\s+offizielle)?\s+fsk|no\s+(?:official\s+)?fsk|ohne\s+fsk|nicht\s+geprüft|unrated|not\s+rated|none)$/i.test(String(text).trim())) {
+        return 'none';
+    }
+
     return null;
 }
 

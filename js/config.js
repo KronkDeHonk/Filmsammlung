@@ -222,6 +222,43 @@ function getEntryIdentity(movie) {
     return `manual:${String(movie.title || '').trim().toLowerCase()}:${movie.year || ''}`;
 }
 
+function isFskUnknownValue(val) {
+    return val === 'unknown' || val == null || val === '';
+}
+
+function isFskNoneValue(val) {
+    return String(val || '').trim().toLowerCase() === 'none';
+}
+
+function parseFskSelectValue(raw) {
+    const str = String(raw ?? '').trim().toLowerCase();
+    if (!str || str === 'unknown') return 'unknown';
+    if (str === 'none') return 'none';
+    const num = parseInt(str, 10);
+    return Number.isFinite(num) ? num : 'unknown';
+}
+
+function getFskBadgeClass(fsk) {
+    if (isFskNoneValue(fsk)) return 'fsk-none';
+    if (isFskUnknownValue(fsk)) return '';
+    return `fsk-${fsk}`;
+}
+
+function formatFskLabel(fsk, verbose = false) {
+    const tr = (k, fb) => (typeof t === 'function' ? t(k, fb) : fb);
+    if (isFskNoneValue(fsk)) {
+        return verbose
+            ? tr('edit_fsk_none', 'Keine offizielle FSK')
+            : tr('fsk_none_badge', 'Keine FSK');
+    }
+    if (isFskUnknownValue(fsk)) {
+        return verbose
+            ? tr('movie_desc_fsk_unknown', 'FSK unbekannt')
+            : tr('fsk_unknown_review', 'Unbekannt / Prüfung');
+    }
+    return `FSK ${fsk}`;
+}
+
 // Kanonischer TMDB-Link (direkt per ID für Film/Serie, sonst gültiger externer Link oder TMDB-Suche)
 function buildTmdbMovieLink(movie) {
     const mediaType = normalizeMediaType(movie && movie.mediaType);
