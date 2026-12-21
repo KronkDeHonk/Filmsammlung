@@ -676,7 +676,19 @@ function sortMoviesForExport(list, sortValue) {
         switch (sortValue) {
             case 'triggers-desc':
             case 'triggers-asc':
-                return (sortValue === 'triggers-desc' ? -1 : 1) * (triggerCount(a) - triggerCount(b));
+                return (sortValue === 'triggers-desc' ? -1 : 1) * (triggerCount(a) - triggerCount(b)) || (a.title || '').localeCompare(b.title || '', locale);
+            case 'notriggers-asc': {
+                const hasAny = m => (typeof getActiveTriggers === 'function' ? getActiveTriggers(m).length : 0) > 0
+                    || (Array.isArray(m && m.customTriggers) && m.customTriggers.length > 0)
+                    || !!String((m && m.customTriggerNote) || '').trim();
+                const rankOf = m => {
+                    if (hasAny(m)) return 3;
+                    if (m && m.dtddStatus === 'not_found') return 1;
+                    if (m && !m.dtddFetchedAt) return 2;
+                    return 0;
+                };
+                return rankOf(a) - rankOf(b) || (a.title || '').localeCompare(b.title || '', locale);
+            }
             case 'year-desc': return (b.year || 0) - (a.year || 0);
             case 'fsk-asc': return fskVal(a) - fskVal(b) || (a.title || '').localeCompare(b.title || '', locale);
             case 'fskunknown-asc': {

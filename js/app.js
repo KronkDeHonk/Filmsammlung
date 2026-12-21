@@ -416,7 +416,22 @@ function compareMovies(a, b) {
         case 'triggers': {
             const countA = getConsolidatedTriggers(a).length + (a.customTriggers || []).length;
             const countB = getConsolidatedTriggers(b).length + (b.customTriggers || []).length;
-            return currentSort.dir * (countA - countB);
+            if (countA !== countB) return currentSort.dir * (countA - countB);
+            return (a.title || '').localeCompare(b.title || '', locale);
+        }
+        case 'notriggers': {
+            const hasAny = m => (typeof getActiveTriggers === 'function' ? getActiveTriggers(m).length : 0) > 0
+                || (Array.isArray(m && m.customTriggers) && m.customTriggers.length > 0)
+                || !!String((m && m.customTriggerNote) || '').trim();
+            const rankOf = m => {
+                if (hasAny(m)) return 3;
+                if (m && m.dtddStatus === 'not_found') return 1;
+                if (m && !m.dtddFetchedAt) return 2;
+                return 0;
+            };
+            const diff = rankOf(a) - rankOf(b);
+            if (diff !== 0) return currentSort.dir * diff;
+            return (a.title || '').localeCompare(b.title || '', locale);
         }
         case 'shelf': {
             valA = a.shelfCategory || '';
@@ -693,6 +708,16 @@ function applyFilters() {
             if (movie.id == null || String(movie.id).trim() === '') return false;
         } else if (statusFilter === 'fsk_unknown') {
             if (!isFskUnknown) return false;
+        } else if (statusFilter === 'no_triggers') {
+            const hasAny = (typeof getActiveTriggers === 'function' ? getActiveTriggers(movie).length : 0) > 0
+                || (Array.isArray(movie.customTriggers) && movie.customTriggers.length > 0)
+                || !!String(movie.customTriggerNote || '').trim();
+            if (hasAny) return false;
+        } else if (statusFilter === 'triggers_missing') {
+            const hasAny = (typeof getActiveTriggers === 'function' ? getActiveTriggers(movie).length : 0) > 0
+                || (Array.isArray(movie.customTriggers) && movie.customTriggers.length > 0)
+                || !!String(movie.customTriggerNote || '').trim();
+            if (hasAny || movie.dtddFetchedAt) return false;
         }
 
         if (parsedQuery && !matchesMovieSearch(movie, parsedQuery)) {
@@ -2390,6 +2415,7 @@ function getTriggerQuickStats(list = movies) {
     for (const m of src) {
         if (!m) continue;
         const hasActive = (typeof getActiveTriggers === 'function' ? getActiveTriggers(m).length : 0) > 0
+            || (Array.isArray(m.customTriggers) && m.customTriggers.length > 0)
             || !!String(m.customTriggerNote || '').trim();
         if (hasActive) {
             withTriggers++;
@@ -2402,7 +2428,7 @@ function getTriggerQuickStats(list = movies) {
         }
     }
 
-    return { total: src.length, withTriggers, missing, checkedClean, notFound };
+    return { total: src.length, withTriggers, withoutTriggers: Math.max(0, src.length - withTriggers), missing, checkedClean, notFound };
 }
 
 function quickCheckTriggers() {
@@ -2446,6 +2472,7 @@ function updateStats() {
     const unknownLabel = typeof t === 'function' ? t('stats_unknown', 'Unbekannt') : 'Unbekannt';
     const totalLabel = typeof t === 'function' ? t('stats_total_movies', 'Filme gesamt') : 'Filme gesamt';
     const withTriggersLabel = typeof t === 'function' ? t('stats_with_triggers', 'mit Triggerwarnungen') : 'mit Triggerwarnungen';
+    const noTriggersLabel = typeof t === 'function' ? t('stats_no_triggers', 'ohne Triggerwarnungen') : 'ohne Triggerwarnungen';
     const triggersMissingLabel = typeof t === 'function' ? t('stats_triggers_missing', 'Trigger fehlen') : 'Trigger fehlen';
     const fskCounts = {};
     for (const movie of movies) {
@@ -2466,6 +2493,7 @@ function updateStats() {
         html += `<span><b>${count}</b> ${escapeHtml(key)}</span>`;
     }
     html += `<span><b>${triggerStats.withTriggers}</b> ${escapeHtml(withTriggersLabel)}</span>`;
+    if (triggerStats.withoutTriggers > 0) html += `<span><b>${triggerStats.withoutTriggers}</b> ${escapeHtml(noTriggersLabel)}</span>`;
     html += `<span><b>${triggerStats.missing}</b> ${escapeHtml(triggersMissingLabel)}</span>`;
     if (manualCount > 0) html += `<span><b>${manualCount}</b> ${escapeHtml(manualLabel)}</span>`;
     if (missingPosterCount > 0) html += `<span><b>${missingPosterCount}</b> ${escapeHtml(noPosterLabel)}</span>`;

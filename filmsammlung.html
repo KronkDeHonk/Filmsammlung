@@ -73,6 +73,8 @@
                     <option value="tv" data-i18n="filter_status_tv">TV-Serien</option>
                     <option value="linked" data-i18n="filter_status_linked">Mit TMDB-ID</option>
                     <option value="fsk_unknown" data-i18n="filter_status_fsk_unknown">FSK unbekannt</option>
+                    <option value="no_triggers" data-i18n="filter_status_no_triggers">Ohne Triggerwarnungen</option>
+                    <option value="triggers_missing" data-i18n="filter_status_triggers_missing">Trigger noch nicht geprüft</option>
                 </select>
                 <select id="group-by" onchange="applyFilters()">
                     <option value="" data-i18n="group_none">Nicht gruppieren</option>
@@ -110,6 +112,7 @@
                     <option value="shelf-asc" data-i18n="sort_shelf_asc">Sortierung (Regal-Fach)</option>
                     <option value="triggers-asc" data-i18n="sort_triggers_asc">Triggerwarnungen (wenigste zuerst)</option>
                     <option value="triggers-desc" data-i18n="sort_triggers_desc">Triggerwarnungen (meiste zuerst)</option>
+                    <option value="notriggers-asc" data-i18n="sort_no_triggers_first">Ohne Triggerwarnungen zuerst</option>
                     <option value="manual-asc" data-i18n="sort_manual_first">Manuell / Ohne TMDB-ID zuerst</option>
                     <option value="noposter-asc" data-i18n="sort_noposter_first">Ohne Poster zuerst</option>
                 </select>
@@ -252,6 +255,7 @@
                             <option value="year-asc" data-i18n="sort_year_asc">Jahr (älteste zuerst)</option>
                             <option value="fsk-asc" data-i18n="sort_fsk_asc">FSK (niedrigste zuerst)</option>
                             <option value="fskunknown-asc" data-i18n="sort_fsk_unknown_first">FSK unbekannt zuerst</option>
+                            <option value="notriggers-asc" data-i18n="sort_no_triggers_first">Ohne Triggerwarnungen zuerst</option>
                             <option value="manual-asc" data-i18n="sort_manual_first">Manuell / Ohne TMDB-ID zuerst</option>
                             <option value="noposter-asc" data-i18n="sort_noposter_first">Ohne Poster zuerst</option>
                         </select>
@@ -330,6 +334,7 @@
                             <option value="shelf-asc" data-i18n="sort_shelf_short">Regal-Fach</option>
                             <option value="triggers-desc" data-i18n="sort_triggers_desc_short">Trigger (meiste zuerst)</option>
                             <option value="triggers-asc" data-i18n="sort_triggers_asc_short">Trigger (wenigste zuerst)</option>
+                            <option value="notriggers-asc" data-i18n="sort_no_triggers_first">Ohne Triggerwarnungen zuerst</option>
                             <option value="manual-asc" data-i18n="sort_manual_first">Manuell / Ohne TMDB-ID zuerst</option>
                             <option value="noposter-asc" data-i18n="sort_noposter_first">Ohne Poster zuerst</option>
                         </select>
@@ -693,6 +698,7 @@
                             <option value="shelf-asc" data-i18n="sort_shelf_short">Regal-Fach</option>
                             <option value="triggers-desc" data-i18n="sort_triggers_desc_short">Trigger (meiste zuerst)</option>
                             <option value="triggers-asc" data-i18n="sort_triggers_asc_short">Trigger (wenigste zuerst)</option>
+                            <option value="notriggers-asc" data-i18n="sort_no_triggers_first">Ohne Triggerwarnungen zuerst</option>
                             <option value="manual-asc" data-i18n="sort_manual_first">Manuell / Ohne TMDB-ID zuerst</option>
                             <option value="noposter-asc" data-i18n="sort_noposter_first">Ohne Poster zuerst</option>
                         </select>
