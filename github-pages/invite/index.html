@@ -28,10 +28,11 @@
             </div>
 
             <div class="btn-row">
-                <a id="open-app-btn" class="btn btn-primary" href="filmsammlung://join" data-i18n="openAppBtn">In der App öffnen</a>
+                <a id="open-app-btn" class="btn btn-primary" href="https://filmsammlung.github.io/app/" data-i18n="openAppBtn">In der App öffnen</a>
                 <a id="open-web-btn" class="btn btn-secondary" href="https://filmsammlung.github.io/app/" data-i18n="openWebBtn">In der Web-App öffnen</a>
                 <button type="button" id="copy-code-btn" class="btn btn-secondary" data-i18n="copyCodeBtn">Code kopieren</button>
             </div>
+            <p class="invite-hint" style="font-size:0.88rem;color:var(--muted);margin-top:14px;line-height:1.5;" data-i18n-html="inviteHint">Tipp: <strong>In der App öffnen</strong> startet die installierte App oder PWA. Ist keine App installiert, öffnet sich die Filmsammlung direkt und ohne Installation im Browser.</p>
             <div id="invite-status" class="status" role="status" aria-live="polite"></div>
 
             <div class="form-card" style="margin-top:24px;">
@@ -63,6 +64,7 @@
                 openAppBtn: 'In der App öffnen',
                 openWebBtn: 'In der Web-App öffnen',
                 copyCodeBtn: 'Code kopieren',
+                inviteHint: 'Tipp: <strong>In der App öffnen</strong> startet die installierte App oder PWA. Ist keine App installiert, öffnet sich die Filmsammlung direkt und ohne Installation im Browser.',
                 manualLabel: 'Anderen Einladungscode oder Link eingeben',
                 manualPlaceholder: 'z.B. AB12CD34 oder vollständiger Link',
                 applyBtn: 'Übernehmen',
@@ -84,6 +86,7 @@
                 openAppBtn: 'Open in app',
                 openWebBtn: 'Open in web app',
                 copyCodeBtn: 'Copy code',
+                inviteHint: 'Tip: <strong>Open in app</strong> launches the installed app or PWA. If no app is installed, Filmsammlung opens directly in your browser without any installation needed.',
                 manualLabel: 'Enter a different invite code or link',
                 manualPlaceholder: 'e.g. AB12CD34 or full invite link',
                 applyBtn: 'Apply',
@@ -100,8 +103,6 @@
 
         let currentCode = '';
 
-        const WEB_APP_URL = 'https://filmsammlung.github.io/app/';
-
         function renderCodeBox() {
             const box = document.getElementById('code-box');
             const openBtn = document.getElementById('open-app-btn');
@@ -109,17 +110,21 @@
             const copyBtn = document.getElementById('copy-code-btn');
             if (!box || !openBtn || !copyBtn) return;
 
+            const isAndroid = /android/i.test(navigator.userAgent || '');
+            const targetWebUrl = window.FSite.buildWebAppUrl(currentCode);
+            const intentUrl = window.FSite.buildAndroidIntentUrl(currentCode);
+
             if (currentCode) {
                 box.textContent = currentCode;
-                openBtn.href = 'filmsammlung://join?code=' + encodeURIComponent(currentCode);
+                openBtn.href = isAndroid ? intentUrl : targetWebUrl;
                 openBtn.removeAttribute('aria-disabled');
-                if (openWebBtn) openWebBtn.href = WEB_APP_URL + '?code=' + encodeURIComponent(currentCode);
+                if (openWebBtn) openWebBtn.href = targetWebUrl;
                 copyBtn.disabled = false;
                 copyBtn.dataset.code = currentCode;
             } else {
                 box.textContent = window.FSite.t('noCode', 'Kein Code erkannt');
-                openBtn.href = 'filmsammlung://join';
-                if (openWebBtn) openWebBtn.href = WEB_APP_URL;
+                openBtn.href = isAndroid ? window.FSite.buildAndroidIntentUrl('') : window.FSite.WEB_APP_ORIGIN;
+                if (openWebBtn) openWebBtn.href = window.FSite.WEB_APP_ORIGIN;
                 copyBtn.disabled = true;
                 copyBtn.dataset.code = '';
             }
@@ -144,6 +149,15 @@
                 const status = document.getElementById('invite-status');
                 if (status) status.textContent = '';
             });
+
+            const openBtn = document.getElementById('open-app-btn');
+            if (openBtn) {
+                openBtn.addEventListener('click', (event) => {
+                    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    window.FSite.openAppWithFallback(currentCode);
+                });
+            }
 
             const copyBtn = document.getElementById('copy-code-btn');
             if (copyBtn) {
