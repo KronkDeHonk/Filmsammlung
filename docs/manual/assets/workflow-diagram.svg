@@ -31,15 +31,15 @@
   <rect class="step-top-1" x="30" y="80" width="236" height="44"/>
   <rect x="30" y="108" width="236" height="16" fill="#2563eb"/>
   <text class="hdr" x="46" y="106">1. Hinzufügen / Add</text>
-  <text class="item-b" x="46" y="148">4 Eingabewege:</text>
-  <text class="item" x="46" y="170">• Filmtitel (+ Jahr in Klammern)</text>
-  <text class="item" x="46" y="191">• Direkter TMDB-Link</text>
-  <text class="item" x="46" y="212">• Barcode &amp; QR (APK: Kamera,</text>
-  <text class="item" x="56" y="227">Stapel-Scan · Web: manuell)</text>
-  <text class="item" x="46" y="248">• Liste importieren</text>
-  <text class="item" x="56" y="263">(.xlsx / .xls / .csv / .txt)</text>
-  <text class="item" x="46" y="287">Smart-Import-Vorschau schützt</text>
-  <text class="item" x="46" y="301">vor unnötigen API-Abrufen.</text>
+  <text class="item-b" x="46" y="148">5 Eingabewege:</text>
+  <text class="item" x="46" y="170">• Titel (+ Jahr, Filme &amp; TV-Serien)</text>
+  <text class="item" x="46" y="191">• TMDB-Link (/movie/ oder /tv/)</text>
+  <text class="item" x="46" y="212">• Manuell ohne TMDB-ID / Poster</text>
+  <text class="item" x="46" y="233">• Barcode &amp; QR (APK: Kamera,</text>
+  <text class="item" x="56" y="248">Stapel-Scan · Web: manuell)</text>
+  <text class="item" x="46" y="269">• Liste importieren</text>
+  <text class="item" x="56" y="284">(.xlsx / .xls / .csv / .txt)</text>
+  <text class="item" x="46" y="301">Smart-Import spart API-Abrufe.</text>
 
   <line x1="268" y1="195" x2="300" y2="195" stroke="#2563eb" stroke-width="2.5" marker-end="url(#wfArr)"/>
 
@@ -50,8 +50,8 @@
   <text class="hdr" x="320" y="106">2. Auto-Abruf / Lookup</text>
   <text class="item-b" x="320" y="148">Automatische Infos:</text>
   <text class="item" x="320" y="170">• TMDB (Fallback: Wikidata)</text>
-  <text class="item" x="320" y="191">• Jahr, FSK (0/6/12/16/18),</text>
-  <text class="item" x="330" y="206">Genres, Regie, Laufzeit, Poster</text>
+  <text class="item" x="320" y="191">• FSK (0–18, Keine FSK, Unbek.),</text>
+  <text class="item" x="330" y="206">Jahr, Genres, Regie, Poster</text>
   <text class="item" x="320" y="227">• TMDB-Bewertung (XX/100)</text>
   <text class="item" x="320" y="248">• DoesTheDogDie-Trigger:</text>
   <text class="item" x="330" y="263">6 Hauptkategorien (de-CH / en)</text>
@@ -66,13 +66,13 @@
   <rect x="578" y="108" width="236" height="16" fill="#7c3aed"/>
   <text class="hdr" x="594" y="106">3. Verwalten / Organize</text>
   <text class="item-b" x="594" y="148">Filtern &amp; Bearbeiten:</text>
-  <text class="item" x="594" y="170">• Suche, Genre, Regal-Fach, FSK</text>
-  <text class="item" x="594" y="191">• Trigger ausschliessen (6 Gruppen)</text>
-  <text class="item" x="594" y="212">• Filmbeschreibung &amp; Trailer</text>
-  <text class="item" x="594" y="233">• Zufallsfilm (App + Widget)</text>
-  <text class="item" x="594" y="254">• Fehlende Filmreihen-Teile</text>
-  <text class="item" x="594" y="275">• Stapelbearbeitung (Fach, FSK,</text>
-  <text class="item" x="604" y="290">Notiz) &amp; Duplikate entfernen</text>
+  <text class="item" x="594" y="170">• Suche, Status, Regal, FSK-Chips</text>
+  <text class="item" x="594" y="191">• Ohne Triggerwarnungen / Manuell</text>
+  <text class="item" x="594" y="212">• Trigger ausschliessen (6 Gruppen)</text>
+  <text class="item" x="594" y="233">• Eigener Anzeigename (verknüpft)</text>
+  <text class="item" x="594" y="254">• Zufallsfilm (App + Widget)</text>
+  <text class="item" x="594" y="275">• Stapelbearbeitung &amp; Duplikate</text>
+  <text class="item" x="594" y="294">• Fehlende Filmreihen-Teile</text>
 
   <line x1="816" y1="195" x2="848" y2="195" stroke="#2563eb" stroke-width="2.5" marker-end="url(#wfArr)"/>
 

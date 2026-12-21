@@ -10,6 +10,7 @@ This repository powers **Filmsammlung** on GitHub Pages (`https://filmsammlung.g
 ## What's Included
 
 - **`/app/`** — The fully functional web version of Filmsammlung (`https://filmsammlung.github.io/app/`), featuring Cloud Sync, TMDB integration, Excel imports/exports, and offline support via Service Workers.
+- **`/manual/`** — Interactive, searchable bilingual (`de-CH` / `en`) user manual with vector diagrams, FAQ filters, and direct PDF download.
 - **`/invite/`** — Group invite landing pages that handle incoming invite links (`https://filmsammlung.github.io/invite/...`), letting users join groups instantly in the web app or via Android app deep links (`filmsammlung://join`).
 - **`/privacy/`** — Bilingual (`de-CH` / `en`) GDPR-compliant privacy policy detailing AES-GCM encryption and data handling.
 - **`/delete-account/`** — Self-service portal to permanently remove cloud accounts and stored data.

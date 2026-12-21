@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 690" width="1120" height="690" role="img" aria-labelledby="nav-title nav-desc">
+  <title id="nav-title">Filmsammlung Navigationskarte / Navigation Map</title>
+  <desc id="nav-desc">Map of main app sections and modal dialogs using exact UI labels from Filmsammlung.</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .bg { fill: #f8fafc; }
+      .header-bar { fill: #1e3a8a; rx: 12; }
+      .sec-card { fill: #ffffff; stroke: #3b82f6; stroke-width: 1.6; rx: 10; }
+      .sec-card-alt { fill: #f0f9ff; stroke: #0284c7; stroke-width: 1.5; rx: 10; }
+      .dlg-card { fill: #ffffff; stroke: #64748b; stroke-width: 1.4; stroke-dasharray: 5 3; rx: 10; }
+      .bulk-card { fill: #fffbeb; stroke: #d97706; stroke-width: 1.6; rx: 10; }
+      .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13px; fill: #475569; }
+      .hdr-t { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 16px; font-weight: 700; fill: #ffffff; }
+      .hdr-s { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11.5px; fill: #dbeafe; }
+      .col-h { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13.5px; font-weight: 700; fill: #334155; }
+      .card-t { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12.5px; font-weight: 700; fill: #0f172a; }
+      .card-s { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 10.8px; fill: #475569; }
+      .tag { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 10px; font-weight: 700; fill: #1d4ed8; }
+      .tag-amber { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 10px; font-weight: 700; fill: #b45309; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1120" height="690" rx="16"/>
+  <text class="title" x="34" y="42">Navigationskarte / Navigation Map (One-Page-Struktur + Dialoge)</text>
+  <text class="subtitle" x="34" y="64">Alle Bereiche und Dialoge verwenden die echten Beschriftungen aus der App (DE / EN).</text>
+
+  <!-- Header -->
+  <rect class="header-bar" x="34" y="84" width="1052" height="58"/>
+  <text class="hdr-t" x="56" y="110">Kopfzeile / Header: Filmsammlung</text>
+  <text class="hdr-s" x="56" y="129">FSK-Legende: FSK 0 · FSK 6 · FSK 12 · FSK 16 · FSK 18   |   Erststart: Sprache wählen · Choose language (de-CH / en)</text>
+
+  <!-- Left Column: Main Scrollable Sections -->
+  <text class="col-h" x="34" y="172">Hauptbereiche (von oben nach unten) / Main Sections (top to bottom)</text>
+
+  <rect class="sec-card" x="34" y="186" width="470" height="60"/>
+  <text class="card-t" x="50" y="208">1. Filme hinzufügen / Add Movies</text>
+  <text class="card-s" x="50" y="226">Suchen &amp; hinzufügen · Manuell hinzufügen · Barcode &amp; QR · Import (.xlsx)</text>
+  <text class="card-s" x="50" y="240">Als Excel/CSV exportieren · Sammlung speichern / laden (.json)</text>
+
+  <rect class="sec-card" x="34" y="258" width="470" height="72"/>
+  <text class="card-t" x="50" y="280">2. Filtern &amp; Sortieren / Filter &amp; Sort</text>
+  <text class="card-s" x="50" y="298">Suche · Genres · Regal · Status (Ohne Trigger, Manuell, TV) · FSK-Chips</text>
+  <text class="card-s" x="50" y="313">Trigger ausschliessen · Statistik · Zufallsfilm · Drucken / PDF</text>
+  <text class="card-s" x="50" y="326">Fehlende Infos · Trigger-Check · Duplikate entfernen · Liste leeren</text>
+
+  <rect class="sec-card-alt" x="34" y="342" width="470" height="68"/>
+  <text class="card-t" x="50" y="364">3. Filmliste / Movie List (einklappbar / collapsible)</text>
+  <text class="card-s" x="50" y="382">Checkboxen · Poster · Titel (klickbar) · Jahr · FSK · Genres · Regie</text>
+  <text class="card-s" x="50" y="397">Bewertung (XX/100) · Sortierung · Triggerwarnungen + Details · Aktionen</text>
+
+  <rect class="sec-card" x="34" y="422" width="470" height="48"/>
+  <text class="card-t" x="50" y="444">4. Fehlende Teile von Filmreihen / Missing Series Parts</text>
+  <text class="card-s" x="50" y="460">Filmreihen prüfen / aktualisieren · Hinzufügen-Taste pro fehlendem Teil</text>
+
+  <rect class="sec-card" x="34" y="482" width="470" height="58"/>
+  <text class="card-t" x="50" y="504">5. Einstellungen / Settings (einklappbar / collapsible)</text>
+  <text class="card-s" x="50" y="522">Sprache · Design · Regal-Fächer · Import/Export · API &amp; Leistung · Trailer</text>
+  <text class="card-s" x="50" y="535">Request/Response-Terminal · DoesTheDogDie-Limits · Übersetzungscache</text>
+
+  <rect class="sec-card" x="34" y="552" width="470" height="44"/>
+  <text class="card-t" x="50" y="573">6. Direkter TMDB-Link / Direct TMDB Link</text>
+  <text class="card-s" x="50" y="588">themoviedb.org/movie/... oder /tv/... einfügen → Hinzufügen</text>
+
+  <rect class="sec-card" x="34" y="608" width="470" height="48"/>
+  <text class="card-t" x="50" y="630">7. Konto &amp; Cloud-Sync / Account &amp; Cloud Sync (einklappbar)</text>
+  <text class="card-s" x="50" y="646">Mit Cloud synchronisieren · Konto erstellen · Anmelden · Gruppen &amp; Rechte</text>
+
+  <!-- Center Arrow / Connectors -->
+  <line x1="504" y1="216" x2="574" y2="216" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="504" y1="292" x2="574" y2="292" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="504" y1="376" x2="574" y2="376" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="504" y1="632" x2="574" y2="574" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <!-- Right Column: Modal Dialogs & Contextual Bars -->
+  <text class="col-h" x="578" y="172">Modale Dialoge &amp; Leisten / Modal Dialogs &amp; Bars (11 + 1)</text>
+
+  <rect class="dlg-card" x="578" y="186" width="248" height="62"/>
+  <text class="card-t" x="592" y="207">Barcode / QR-Code</text>
+  <text class="card-s" x="592" y="223">Code kopieren · Google / Amazon</text>
+  <text class="card-s" x="592" y="238">Stapel-Scan · Speichern &amp; Weiter</text>
+
+  <rect class="dlg-card" x="838" y="186" width="248" height="62"/>
+  <text class="card-t" x="852" y="207">Import-Vorschau (Smart-Import)</text>
+  <text class="card-s" x="852" y="223">API-Sparoptionen · Duplikate</text>
+  <text class="card-s" x="852" y="238">Zeilenauswahl · Import starten</text>
+
+  <rect class="dlg-card" x="578" y="260" width="248" height="64"/>
+  <text class="card-t" x="592" y="281">Export- &amp; Druck-Konfigurator</text>
+  <text class="card-s" x="592" y="297">Excel (.xlsx) · CSV · Drucken / PDF</text>
+  <text class="card-s" x="592" y="312">Spalten · Poster · TMDB-QR-Code</text>
+
+  <rect class="dlg-card" x="838" y="260" width="248" height="64"/>
+  <text class="card-t" x="852" y="281">Zufallsfilm / Random Movie</text>
+  <text class="card-s" x="852" y="297">Zufall aus aktuellen Filtern</text>
+  <text class="card-s" x="852" y="312">Neu würfeln · Bearbeiten / Details</text>
+
+  <rect class="dlg-card" x="578" y="336" width="248" height="66"/>
+  <text class="card-t" x="592" y="357">Filmbeschreibung / Description</text>
+  <text class="card-s" x="592" y="373">Klick auf Filmtitel · Handlung</text>
+  <text class="card-s" x="592" y="388">Trailer (YouTube) · Neu laden</text>
+
+  <rect class="dlg-card" x="838" y="336" width="248" height="66"/>
+  <text class="card-t" x="852" y="357">Triggerwarnungen (Details)</text>
+  <text class="card-s" x="852" y="373">6 Kategorien + Einzel-Einträge</text>
+  <text class="card-s" x="852" y="388">Stimmen · Auf DoesTheDogDie öffnen</text>
+
+  <rect class="dlg-card" x="578" y="414" width="248" height="66"/>
+  <text class="card-t" x="592" y="435">Eintrag bearbeiten / Manuell</text>
+  <text class="card-s" x="592" y="451">Anzeigename · Medientyp · Keine FSK</text>
+  <text class="card-s" x="592" y="466">TMDB verknüpfen · Trigger · Links</text>
+
+  <rect class="dlg-card" x="838" y="414" width="248" height="66"/>
+  <text class="card-t" x="852" y="435">Sprache wählen (Erststart)</text>
+  <text class="card-s" x="852" y="451">Deutsch (Schweiz) / English</text>
+  <text class="card-s" x="852" y="466">Überspringen · Weiter</text>
+
+  <rect class="dlg-card" x="578" y="492" width="248" height="72"/>
+  <text class="card-t" x="592" y="513">Konto &amp; Anmeldung / Account</text>
+  <text class="card-s" x="592" y="529">Neues Konto · Anmelden · Passwort</text>
+  <text class="card-s" x="592" y="544">Recovery-Code · Abmelden</text>
+  <text class="card-s" x="592" y="558">Konto dauerhaft löschen</text>
+
+  <rect class="dlg-card" x="838" y="492" width="248" height="72"/>
+  <text class="card-t" x="852" y="513">Gruppen, Einladungen &amp; Rechte</text>
+  <text class="card-s" x="852" y="529">Group Head · Co-Head · Editor · Viewer</text>
+  <text class="card-s" x="852" y="544">8-stelliger Code / Einladungs-Link</text>
+  <text class="card-s" x="852" y="558">Öffentlicher Lese-Link (/share/)</text>
+
+  <!-- Contextual Bulk Action Bar -->
+  <rect class="bulk-card" x="578" y="582" width="508" height="74"/>
+  <text class="tag-amber" x="594" y="601">KONTEXTLEISTE (bei Mehrfachauswahl) / CONTEXTUAL BAR (when movies selected)</text>
+  <text class="card-t" x="594" y="621">Stapelbearbeitung / Bulk Action Bar</text>
+  <text class="card-s" x="594" y="638">Regal-Fach · FSK · Notiz (Anhängen / Ersetzen) · Auswahl drucken / PDF</text>
+  <text class="card-s" x="594" y="651">Änderungen anwenden · Trigger neu laden · Auswahl aufheben</text>
+
+  <!-- Footer Note -->
+  <text class="card-s" x="34" y="676">Fusszeile / Footer: TMDB-Hinweis · Datenschutzerklärung (/privacy/) · Konto löschen (/delete-account/)   |   Android-Widget: Zufallsfilm (Startbildschirm)</text>
+</svg>

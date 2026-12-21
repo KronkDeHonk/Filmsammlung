@@ -12,6 +12,7 @@
         status: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>',
         trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>',
         shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+        book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
         mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/></svg>'
     };
 
@@ -26,6 +27,7 @@
             legalSection: 'Konto & Rechtliches',
             navHome: 'Start / Übersicht',
             navInvite: 'Einladung öffnen',
+            navManual: 'Benutzerhandbuch',
             navStatus: 'Cloud-Status prüfen',
             navDelete: 'Konto & Daten löschen',
             navPrivacy: 'Datenschutzerklärung',
@@ -43,6 +45,7 @@
             legalSection: 'Account & Legal',
             navHome: 'Home / Overview',
             navInvite: 'Open Invite',
+            navManual: 'User Manual',
             navStatus: 'Check Cloud Status',
             navDelete: 'Delete Account & Data',
             navPrivacy: 'Privacy Policy',
@@ -56,6 +59,7 @@
         { sectionKey: 'navSection' },
         { id: 'home', labelKey: 'navHome', href: '/', icon: ICONS.home },
         { id: 'invite', labelKey: 'navInvite', href: '/invite/', icon: ICONS.invite },
+        { id: 'manual', labelKey: 'navManual', href: '/manual/', icon: ICONS.book },
         { id: 'status', labelKey: 'navStatus', href: '/#status', icon: ICONS.status },
         { sectionKey: 'legalSection' },
         { id: 'delete', labelKey: 'navDelete', href: '/delete-account/', icon: ICONS.trash },

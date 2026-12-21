@@ -39,14 +39,14 @@
 
   <rect class="sec-card" x="34" y="186" width="470" height="60"/>
   <text class="card-t" x="50" y="208">1. Filme hinzufügen / Add Movies</text>
-  <text class="card-s" x="50" y="226">Suchen &amp; hinzufügen · Barcode &amp; QR scannen · Liste importieren (.xlsx)</text>
+  <text class="card-s" x="50" y="226">Suchen &amp; hinzufügen · Manuell hinzufügen · Barcode &amp; QR · Import (.xlsx)</text>
   <text class="card-s" x="50" y="240">Als Excel/CSV exportieren · Sammlung speichern / laden (.json)</text>
 
   <rect class="sec-card" x="34" y="258" width="470" height="72"/>
   <text class="card-t" x="50" y="280">2. Filtern &amp; Sortieren / Filter &amp; Sort</text>
-  <text class="card-s" x="50" y="298">Suche · Genres · Regal-Fächer · Gruppierung · FSK-Chips · Sortieren</text>
-  <text class="card-s" x="50" y="313">Trigger ausschliessen (6 Kategorien) · Zufallsfilm · Drucken / PDF</text>
-  <text class="card-s" x="50" y="326">Fehlende Infos neu suchen · Trigger-Check · Duplikate entfernen · Liste leeren</text>
+  <text class="card-s" x="50" y="298">Suche · Genres · Regal · Status (Ohne Trigger, Manuell, TV) · FSK-Chips</text>
+  <text class="card-s" x="50" y="313">Trigger ausschliessen · Statistik · Zufallsfilm · Drucken / PDF</text>
+  <text class="card-s" x="50" y="326">Fehlende Infos · Trigger-Check · Duplikate entfernen · Liste leeren</text>
 
   <rect class="sec-card-alt" x="34" y="342" width="470" height="68"/>
   <text class="card-t" x="50" y="364">3. Filmliste / Movie List (einklappbar / collapsible)</text>
@@ -64,7 +64,7 @@
 
   <rect class="sec-card" x="34" y="552" width="470" height="44"/>
   <text class="card-t" x="50" y="573">6. Direkter TMDB-Link / Direct TMDB Link</text>
-  <text class="card-s" x="50" y="588">themoviedb.org/movie/... einfügen → Film hinzufügen</text>
+  <text class="card-s" x="50" y="588">themoviedb.org/movie/... oder /tv/... einfügen → Hinzufügen</text>
 
   <rect class="sec-card" x="34" y="608" width="470" height="48"/>
   <text class="card-t" x="50" y="630">7. Konto &amp; Cloud-Sync / Account &amp; Cloud Sync (einklappbar)</text>
@@ -77,7 +77,7 @@
   <line x1="504" y1="632" x2="574" y2="574" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr)"/>
 
   <!-- Right Column: Modal Dialogs & Contextual Bars -->
-  <text class="col-h" x="578" y="172">Modale Dialoge &amp; Leisten / Modal Dialogs &amp; Bars (10 + 1)</text>
+  <text class="col-h" x="578" y="172">Modale Dialoge &amp; Leisten / Modal Dialogs &amp; Bars (11 + 1)</text>
 
   <rect class="dlg-card" x="578" y="186" width="248" height="62"/>
   <text class="card-t" x="592" y="207">Barcode / QR-Code</text>
@@ -110,9 +110,9 @@
   <text class="card-s" x="852" y="388">Stimmen · Auf DoesTheDogDie öffnen</text>
 
   <rect class="dlg-card" x="578" y="414" width="248" height="66"/>
-  <text class="card-t" x="592" y="435">Film bearbeiten / Edit Movie</text>
-  <text class="card-s" x="592" y="451">Titel, Jahr, FSK, Genres, Regie, Fach</text>
-  <text class="card-s" x="592" y="466">Notiz · Trigger · DTDD-Link · Geprüft</text>
+  <text class="card-t" x="592" y="435">Eintrag bearbeiten / Manuell</text>
+  <text class="card-s" x="592" y="451">Anzeigename · Medientyp · Keine FSK</text>
+  <text class="card-s" x="592" y="466">TMDB verknüpfen · Trigger · Links</text>
 
   <rect class="dlg-card" x="838" y="414" width="248" height="66"/>
   <text class="card-t" x="852" y="435">Sprache wählen (Erststart)</text>

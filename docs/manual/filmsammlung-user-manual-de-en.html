@@ -5,349 +5,58 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Filmsammlung — Benutzerhandbuch / User Manual (DE · EN)</title>
 <style>
-  :root {
-    --bg: #f8fafc;
-    --surface: #ffffff;
-    --subtle: #f1f5f9;
-    --border: #cbd5e1;
-    --text: #0f172a;
-    --muted: #475569;
-    --primary: #1d4ed8;
-    --primary-soft: #eff6ff;
-    --de-accent: #dc2626;
-    --en-accent: #2563eb;
-    --shot-bg: #f0f9ff;
-    --shot-border: #0284c7;
-    --verify-bg: #fef3c7;
-    --verify-text: #92400e;
-    --verify-border: #f59e0b;
-    --radius: 12px;
-  }
+  :root { --navy:#0f172a; --red:#e53935; --blue:#2563eb; --border:#cbd5e1; --bg:#f8fafc; --amber-bg:#fef3c7; --amber-bd:#fcd34d; --amber-tx:#92400e; }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body {
-    margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    line-height: 1.55;
-    font-size: 14.5px;
-  }
-  .toolbar {
-    position: sticky;
-    top: 0;
-    z-index: 50;
-    background: rgba(15, 23, 42, 0.96);
-    color: #fff;
-    padding: 10px 20px;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    border-bottom: 1px solid #334155;
-  }
-  .toolbar-brand { font-weight: 700; font-size: 14px; letter-spacing: 0.01em; }
-  .toolbar-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .tb-btn {
-    appearance: none;
-    border: 1px solid #475569;
-    background: #1e293b;
-    color: #f8fafc;
-    border-radius: 8px;
-    padding: 7px 12px;
-    font-size: 12.5px;
-    font-weight: 600;
-    cursor: pointer;
-    min-height: 36px;
-  }
-  .tb-btn:hover { background: #334155; }
-  .tb-btn.active { background: #2563eb; border-color: #3b82f6; }
-  .tb-btn.print { background: #059669; border-color: #10b981; }
-  .tb-btn.print:hover { background: #047857; }
-
-  .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 20px 64px; }
-
-  .hero {
-    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
-    color: #fff;
-    border-radius: 16px;
-    padding: 32px 30px;
-    margin-bottom: 24px;
-    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
-  }
-  .hero-eyebrow {
-    font-size: 12px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: #93c5fd;
-    margin-bottom: 8px;
-  }
-  .hero h1 { margin: 0 0 10px; font-size: 30px; line-height: 1.2; }
-  .hero p { margin: 0 0 14px; color: #dbeafe; max-width: 820px; }
-  .meta-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  .meta-pill {
-    background: rgba(255, 255, 255, 0.12);
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    color: #f8fafc;
-    border-radius: 999px;
-    padding: 4px 12px;
-    font-size: 12px;
-  }
-
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 22px 24px;
-    margin-bottom: 22px;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-  }
-  h2 {
-    margin: 0 0 14px;
-    font-size: 21px;
-    color: #0f172a;
-    border-bottom: 2px solid #e2e8f0;
-    padding-bottom: 8px;
-  }
-  h3 {
-    margin: 22px 0 10px;
-    font-size: 16px;
-    color: #1e3a8a;
-  }
-  h3:first-of-type { margin-top: 10px; }
-
-  .toc {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 10px 20px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .toc a {
-    display: block;
-    text-decoration: none;
-    color: #1e293b;
-    padding: 8px 10px;
-    border-radius: 8px;
-    background: var(--subtle);
-    border: 1px solid #e2e8f0;
-    font-weight: 600;
-    font-size: 13px;
-  }
-  .toc a:hover { background: var(--primary-soft); border-color: #93c5fd; color: var(--primary); }
-  .toc small { display: block; color: var(--muted); font-weight: 400; font-size: 11.5px; margin-top: 2px; }
-
-  .pair {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 14px;
-    margin: 10px 0 14px;
-    break-inside: avoid;
-  }
-  .col {
-    background: #fcfdff;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    padding: 13px 15px;
-  }
-  .col-de { border-top: 3px solid var(--de-accent); }
-  .col-en { border-top: 3px solid var(--en-accent); }
-  .lang-tag {
-    display: inline-block;
-    font-size: 10.5px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    padding: 2px 7px;
-    border-radius: 5px;
-    margin-bottom: 6px;
-  }
-  .tag-de { background: #fee2e2; color: #991b1b; }
-  .tag-en { background: #dbeafe; color: #1e40af; }
-  .col p { margin: 0 0 8px; }
-  .col p:last-child, .col ul:last-child, .col ol:last-child { margin-bottom: 0; }
-  .col ul, .col ol { margin: 4px 0 8px; padding-left: 18px; }
-  .col li { margin-bottom: 4px; }
-
-  body[data-view="de"] .pair { grid-template-columns: 1fr; }
-  body[data-view="de"] .col-en { display: none; }
-  body[data-view="en"] .pair { grid-template-columns: 1fr; }
-  body[data-view="en"] .col-de { display: none; }
-
-  .diagram-box {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 12px;
-    margin: 14px 0 18px;
-    break-inside: avoid;
-  }
-  .diagram-box svg {
-    display: block;
-    width: 100%;
-    height: auto;
-    border-radius: 8px;
-  }
-  .diagram-cap {
-    margin-top: 8px;
-    font-size: 12px;
-    color: var(--muted);
-    text-align: center;
-  }
-
-  .shot-box {
-    background: var(--shot-bg);
-    border: 1.5px dashed var(--shot-border);
-    border-radius: 10px;
-    padding: 11px 14px;
-    margin: 12px 0;
-    font-size: 12.5px;
-    color: #0c4a6e;
-    break-inside: avoid;
-  }
-  .shot-box strong { color: #0369a1; }
-  .shot-id {
-    display: inline-block;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 11.5px;
-    font-weight: 700;
-    background: #e0f2fe;
-    color: #075985;
-    padding: 1px 6px;
-    border-radius: 4px;
-    margin-right: 6px;
-  }
-
-  .verify {
-    display: inline-block;
-    background: var(--verify-bg);
-    color: var(--verify-text);
-    border: 1px solid var(--verify-border);
-    border-radius: 5px;
-    padding: 0 5px;
-    font-size: 11px;
-    font-weight: 700;
-    white-space: normal;
-  }
-
-  .note-box {
-    background: #fffbeb;
-    border: 1px solid #fcd34d;
-    border-left: 4px solid #d97706;
-    border-radius: 8px;
-    padding: 10px 14px;
-    margin: 10px 0 14px;
-    font-size: 13px;
-    color: #78350f;
-    break-inside: avoid;
-  }
-
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    margin: 10px 0 14px;
-    font-size: 12.5px;
-    break-inside: auto;
-  }
-  thead { display: table-header-group; }
-  tr { break-inside: avoid; }
-  th, td {
-    border: 1px solid #cbd5e1;
-    padding: 7px 9px;
-    text-align: left;
-    vertical-align: top;
-  }
-  th { background: #e2e8f0; color: #0f172a; font-weight: 700; }
-  tbody tr:nth-child(even) { background: #f8fafc; }
-
-  code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.9em;
-    background: #f1f5f9;
-    padding: 1px 5px;
-    border-radius: 4px;
-    color: #0f172a;
-  }
-
-  .footer {
-    text-align: center;
-    color: var(--muted);
-    font-size: 12px;
-    margin-top: 28px;
-  }
-
-  @media (max-width: 820px) {
-    .pair { grid-template-columns: 1fr; }
-    .hero { padding: 22px 18px; }
-    .hero h1 { font-size: 23px; }
-    .card { padding: 16px; }
-    .table-scroll { overflow-x: auto; }
-  }
-
+  body { margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color:#1e293b; background:#fff; line-height:1.45; }
+  header.hero { background:var(--navy); color:#fff; padding:42px 32px; border-bottom:5px solid var(--red); }
+  header.hero .inner, main { max-width:1100px; margin:0 auto; }
+  header.hero h1 { margin:6px 0 8px; font-size:2.4rem; }
+  header.hero p { margin:0; color:#cbd5e1; }
+  .pills { margin-top:14px; display:flex; flex-wrap:wrap; gap:6px; }
+  .pill { padding:3px 10px; border-radius:999px; font-size:12px; font-weight:700; color:#fff; }
+  main { padding:24px 32px 60px; }
+  h2 { background:var(--navy); color:#fff; padding:10px 14px; border-radius:8px; border-left:5px solid var(--red); margin-top:34px; font-size:1.2rem; }
+  h3 { color:var(--blue); border-bottom:1.5px solid #bfdbfe; padding-bottom:4px; margin-top:24px; font-size:1.05rem; }
+  .sublabel { font-weight:700; margin:14px 0 6px; }
+  table { width:100%; border-collapse:collapse; margin:10px 0 18px; font-size:0.86rem; }
+  th { background:#1e293b; color:#fff; text-align:left; padding:8px 10px; border:1px solid #334155; vertical-align:top; }
+  td { padding:8px 10px; border:1px solid #e2e8f0; vertical-align:top; }
+  tbody tr:nth-child(even) { background:var(--bg); }
+  code { background:#f1f5f9; padding:1px 4px; border-radius:4px; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:0.84em; }
+  .verify-pill { background:var(--amber-bg); color:var(--amber-tx); padding:1px 5px; border-radius:4px; font-weight:700; font-size:0.82em; }
+  .screenshot-box { background:var(--amber-bg); border:1px solid var(--amber-bd); border-left:4px solid #d97706; padding:10px 14px; border-radius:6px; margin:12px 0; font-size:0.86rem; }
+  .sc-notes { color:#475569; }
+  .note-box { background:#eff6ff; border:1px solid #bfdbfe; padding:10px 14px; border-radius:6px; margin:12px 0; font-size:0.86rem; }
+  .diagram { margin:14px 0; border:1px solid var(--border); border-radius:10px; overflow:hidden; background:var(--bg); }
+  .diagram svg { width:100%; height:auto; display:block; }
   @media print {
-    @page { size: A4; margin: 12mm 11mm; }
-    body { background: #fff; font-size: 11px; line-height: 1.42; }
-    .toolbar { display: none !important; }
-    .wrap { max-width: none; padding: 0; }
-    .hero { box-shadow: none; padding: 18px 20px; border-radius: 10px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .card { box-shadow: none; border-color: #cbd5e1; padding: 14px 16px; margin-bottom: 14px; break-inside: auto; }
-    .pair { gap: 10px; }
-    .col { padding: 9px 11px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .shot-box, .verify, .lang-tag, th, .note-box { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    h2 { page-break-after: avoid; break-after: avoid; font-size: 16px; }
-    h3 { page-break-after: avoid; break-after: avoid; font-size: 13px; }
-    .diagram-box { break-inside: avoid; }
-    .page-break { page-break-before: always; break-before: page; }
-    a { color: #0f172a; text-decoration: none; }
+    header.hero { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    h2, th, .pill, .screenshot-box, .note-box { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    h2 { break-after:avoid; }
+    table, .diagram, .screenshot-box { break-inside:avoid; }
   }
 </style>
 </head>
-<body data-view="both">
-
-<div class="toolbar" role="region" aria-label="Handbuch-Steuerung / Manual controls">
-  <div class="toolbar-brand">Filmsammlung — Benutzerhandbuch / User Manual</div>
-  <div class="toolbar-actions">
-    <button type="button" class="tb-btn active" id="btn-view-both" onclick="setView('both')">DE + EN</button>
-    <button type="button" class="tb-btn" id="btn-view-de" onclick="setView('de')">Deutsch (de-CH)</button>
-    <button type="button" class="tb-btn" id="btn-view-en" onclick="setView('en')">English (en)</button>
-    <button type="button" class="tb-btn print" onclick="window.print()">🖨️ Drucken / Save PDF</button>
-  </div>
-</div>
-
-<div class="wrap">
-  <header class="hero">
-    <div class="hero-eyebrow">Offizielles Benutzerhandbuch / Official User Manual · de-CH &amp; en</div>
-    <h1>🎬 Filmsammlung — Handbuch / User Manual</h1>
-    <p>Vollständige, zweisprachige Anleitung für Erstnutzerinnen, Erstnutzer und den Alltag mit der <strong>Filmsammlung</strong> Android-App (APK) und Web-App. · Complete bilingual guide for first-time and everyday users of the <strong>Filmsammlung</strong> Android app (APK) and web app.</p>
-    <div class="meta-pills">
-      <span class="meta-pill">Paket / Package: com.filmsammlung.chvklm</span>
-      <span class="meta-pill">Version: 1.0 (versionCode 1)</span>
-      <span class="meta-pill">Web: filmsammlung.github.io/app/</span>
-      <span class="meta-pill">Support: filmsammlung@bluewin.ch</span>
-      <span class="meta-pill">Stand / Updated: 2026-12-21</span>
+<body>
+<header class="hero">
+  <div class="inner">
+    <div style="color:#f87171;font-weight:700;letter-spacing:.08em;font-size:12px;">BENUTZERHANDBUCH · USER MANUAL (DE-CH / EN)</div>
+    <h1>Filmsammlung</h1>
+    <p>Zweisprachige Anleitung für App (Android APK) &amp; Web-App · Stand: 2026-12-21 · Offline-Cache: <code>filmsammlung-app-v24</code></p>
+    <div class="pills">
+      <span class="pill" style="background:#64748b">FSK 0</span>
+      <span class="pill" style="background:#ca8a04">FSK 6</span>
+      <span class="pill" style="background:#16a34a">FSK 12</span>
+      <span class="pill" style="background:#2563eb">FSK 16</span>
+      <span class="pill" style="background:#dc2626">FSK 18</span>
+      <span class="pill" style="background:#475569">Keine FSK</span>
+      <span class="pill" style="background:#7c3aed">Unbekannt</span>
     </div>
-  </header>
-
-  <div class="note-box">
-    <strong>Genauigkeitshinweis / Accuracy Note:</strong> Alle UI-Bezeichnungen, Menüs, Dialoge und Einstellungen stammen direkt aus dem aktuellen Quellcode (<code>filmsammlung.html</code>, <code>js/i18n.js</code>, <code>js/config.js</code>, <code>js/sync.js</code>, <code>js/xlsx-handler.js</code>, <code>js/barcode-scan.js</code>, <code>AndroidManifest.xml</code>, <code>github-pages/</code>). Details, die sich nicht direkt im Quellcode prüfen lassen, sind mit <span class="verify">[VERIFY]</span> markiert.
   </div>
-
-  <section class="card" id="toc">
-    <h2>Inhaltsverzeichnis / Table of Contents</h2>
-    <ul class="toc">
-      <li><a href="#sec-1">1. Überblick &amp; Systemvoraussetzungen<small>Overview &amp; System Requirements</small></a></li>
-      <li><a href="#sec-2">2. Erste Schritte<small>Getting Started (Language, Account, Groups)</small></a></li>
-      <li><a href="#sec-3">3. Kernabläufe<small>Core Workflows (Add, Scan, Filter, Triggers)</small></a></li>
-      <li><a href="#sec-4">4. Bibliotheksverwaltung<small>Library Management (Edit, Bulk, Import, PDF/QR)</small></a></li>
-      <li><a href="#sec-5">5. Einstellungen, Datenschutz &amp; Hilfe<small>Settings, Privacy &amp; Troubleshooting</small></a></li>
-      <li><a href="#sec-6">6. Screenshot-Checkliste<small>Appendix: Exact Capture Checklist (14 Shots)</small></a></li>
-    </ul>
-
-    <div class="diagram-box">
-      <svg id="svg-arch" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 620" width="1120" height="620" role="img" aria-labelledby="arch-title arch-desc">
+</header>
+<main>
+<div class="note-box"><strong>Sprache / Language:</strong> Deutsch (Schweiz, <code>de-CH</code>) &amp; English (<code>en</code>) <strong>App-Paket / Package ID:</strong> <code>com.filmsammlung.chvklm</code> · <strong>Version:</strong> <code>1.0</code> (<code>versionCode 1</code>) · <strong>Offline-Cache:</strong> <code>filmsammlung-app-v24</code> <strong>Web-App:</strong> <code>https://filmsammlung.github.io/app/</code> <strong>Begleitseiten / Companion Pages:</strong> <code>https://filmsammlung.github.io/</code> · <code>/invite/</code> · <code>/share/</code> · <code>/privacy/</code> · <code>/delete-account/</code> <strong>Kontakt / Support:</strong> <code>filmsammlung@bluewin.ch</code></div><div class="note-box"><strong>Hinweis zur Genauigkeit / Accuracy Note:</strong> Alle UI-Bezeichnungen, Menüs, Dialoge, Filter, Sortierungen und Einstellungen in diesem Handbuch stammen direkt aus dem aktuellen App-Quellcode (<code>filmsammlung.html</code>, <code>js/i18n.js</code>, <code>js/config.js</code>, <code>js/api.js</code>, <code>js/sync.js</code>, <code>js/xlsx-handler.js</code>, <code>js/barcode-scan.js</code>, <code>sw.js</code>, <code>app/src/main/AndroidManifest.xml</code> und <code>github-pages/</code>). Nicht direkt aus dem Quellcode prüfbare Angaben sind mit <strong><span class="verify-pill">[VERIFY]</span></strong> markiert.</div><h2>Inhaltsverzeichnis / Table of Contents</h2><p>1. <strong>Überblick &amp; Systemvoraussetzungen / Overview &amp; System Requirements</strong></p><ul><li>1.1 Was ist Filmsammlung? / What is Filmsammlung?</li><li>1.2 Web-App vs. Android-App (APK) / Web App vs. Android App (APK)</li><li>1.3 Systemvoraussetzungen / System Requirements</li><li>1.4 Konten, Cloud-Sync &amp; Offline-Betrieb / Accounts, Cloud Sync &amp; Offline Mode</li><li>1.5 Funktionsabgrenzung (nicht enthalten) / Features Not Included</li></ul><p>2. <strong>Erste Schritte / Getting Started</strong></p><ul><li>2.1 Erststart &amp; Sprachauswahl / First Run &amp; Language Selection</li><li>2.2 Optionales Cloud-Sync-Konto erstellen / Creating an Optional Cloud Sync Account</li><li>2.3 Anmelden, Passwort &amp; Recovery-Code / Signing In, Password &amp; Recovery Code</li><li>2.4 Gruppen, Einladungen &amp; Rollen / Groups, Invites &amp; Roles</li><li>2.5 Profil / Anzeigename anpassen / Updating Your Profile / Display Name</li></ul><p>3. <strong>Kernabläufe / Core Workflows</strong></p><ul><li>3.1 Einträge hinzufügen (Filme, TV-Serien, TMDB-Link &amp; Manuell) / Adding Entries (Movies, TV Series, TMDB Link &amp; Manual)</li><li>3.2 Barcode &amp; QR-Code scannen / Scanning Barcodes &amp; QR Codes</li><li>3.3 Filminformationen, Beschreibung &amp; Trailer / Movie Info, Description &amp; Trailers</li><li>3.4 Triggerwarnungen (6 Hauptkategorien, Zählung &amp; Details) / Trigger Warnings (6 Main Categories, Counts &amp; Details)</li><li>3.5 Suchen, Filtern, Gruppieren, Trigger ausschliessen &amp; Sortieren / Searching, Filtering, Grouping, Excluding Triggers &amp; Sorting</li><li>3.6 Zufallsfilm &amp; Android-Widget / Random Movie &amp; Android Widget</li><li>3.7 Fehlende Teile von Filmreihen / Missing Series Parts</li><li>3.8 Watchlists, Bewertungen &amp; Verleih (Hinweis) / Watchlists, Ratings &amp; Lending (Note)</li></ul><p>4. <strong>Bibliotheksverwaltung / Library Management</strong></p><ul><li>4.1 Eintrag bearbeiten, Anzeigename &amp; TMDB verknüpfen / Editing an Entry, Display Name &amp; Relinking TMDB</li><li>4.2 Mehrfachauswahl &amp; Stapelbearbeitung / Multi-Select &amp; Bulk Action Bar</li><li>4.3 Regal-Fächer verwalten / Managing Shelf Categories</li><li>4.4 Duplikate entfernen, Fehlende Infos &amp; Liste leeren / Duplicates, Refetching &amp; Clear List</li><li>4.5 Liste importieren (Smart-Import) / Importing Lists (Smart Import)</li><li>4.6 Export &amp; Drucken / PDF (inkl. TMDB-Link &amp; QR-Code) / Export &amp; Print / PDF (incl. TMDB Link &amp; QR Code)</li><li>4.7 Sammlung sichern &amp; laden (.json) / Saving &amp; Loading Backups (.json)</li><li>4.8 Öffentlicher Lese-Link (/share/) / Public Read-Only Link (/share/)</li></ul><p>5. <strong>Einstellungen, Datenschutz &amp; Fehlerbehebung / Settings, Privacy &amp; Troubleshooting</strong></p><ul><li>5.1 Übersicht aller Einstellungen / Overview of All Settings</li><li>5.2 DoesTheDogDie-Limits &amp; Übersetzungscache / DoesTheDogDie Limits &amp; Translation Cache</li><li>5.3 Datenschutz, Verschlüsselung &amp; Kontolöschung / Privacy, Encryption &amp; Account Deletion</li><li>5.4 Häufige Fragen (FAQ) &amp; Fehlerbehebung / FAQ &amp; Troubleshooting</li><li>5.5 Support &amp; Kontakt / Support &amp; Contact</li></ul><p>6. <strong>Anhang: Checkliste für Screenshots / Appendix: Screenshot Capture Checklist</strong></p><h2>Diagramme / Diagrams</h2><div class="diagram"><?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 620" width="1120" height="620" role="img" aria-labelledby="arch-title arch-desc">
   <title id="arch-title">Filmsammlung Systemarchitektur / System Architecture</title>
   <desc id="arch-desc">Overview of the Android APK, Web App, local browser storage, Cloudflare Workers, external metadata services, and GitHub Pages companion pages.</desc>
   <defs>
@@ -364,20 +73,20 @@
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
     </marker>
     <style>
-      #svg-arch .bg { fill: #f8fafc; }
-      #svg-arch .panel { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; rx: 14; }
-      #svg-arch .panel-blue { fill: #eff6ff; stroke: #3b82f6; stroke-width: 1.8; rx: 14; }
-      #svg-arch .panel-green { fill: #ecfdf5; stroke: #10b981; stroke-width: 1.8; rx: 14; }
-      #svg-arch .panel-amber { fill: #fffbeb; stroke: #f59e0b; stroke-width: 1.8; rx: 14; }
-      #svg-arch .panel-slate { fill: #f1f5f9; stroke: #94a3b8; stroke-width: 1.5; rx: 14; }
-      #svg-arch .box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.2; rx: 8; }
-      #svg-arch .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 22px; font-weight: 700; fill: #0f172a; }
-      #svg-arch .subtitle { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13px; fill: #475569; }
-      #svg-arch .sec-h { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13.5px; font-weight: 700; fill: #0f172a; }
-      #svg-arch .item-b { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 700; fill: #1e293b; }
-      #svg-arch .item { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11px; fill: #475569; }
-      #svg-arch .badge { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 10px; font-weight: 700; fill: #1d4ed8; }
-      #svg-arch .edge-label { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #334155; }
+      .bg { fill: #f8fafc; }
+      .panel { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; rx: 14; }
+      .panel-blue { fill: #eff6ff; stroke: #3b82f6; stroke-width: 1.8; rx: 14; }
+      .panel-green { fill: #ecfdf5; stroke: #10b981; stroke-width: 1.8; rx: 14; }
+      .panel-amber { fill: #fffbeb; stroke: #f59e0b; stroke-width: 1.8; rx: 14; }
+      .panel-slate { fill: #f1f5f9; stroke: #94a3b8; stroke-width: 1.5; rx: 14; }
+      .box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.2; rx: 8; }
+      .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13px; fill: #475569; }
+      .sec-h { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13.5px; font-weight: 700; fill: #0f172a; }
+      .item-b { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 700; fill: #1e293b; }
+      .item { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11px; fill: #475569; }
+      .badge { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 10px; font-weight: 700; fill: #1d4ed8; }
+      .edge-label { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #334155; }
     </style>
   </defs>
 
@@ -400,7 +109,7 @@
   <rect class="box" x="50" y="274" width="258" height="118"/>
   <text class="item-b" x="64" y="296">Web-App (GitHub Pages)</text>
   <text class="item" x="64" y="314">filmsammlung.github.io/app/</text>
-  <text class="item" x="64" y="333">• Service Worker Offline-Cache (v17)</text>
+  <text class="item" x="64" y="333">• Service Worker Offline-Cache (v24)</text>
   <text class="item" x="64" y="350">• Bild-Cache (max. 600 Poster)</text>
   <text class="item" x="64" y="367">• Manuelle Barcode-/QR-Eingabe</text>
   <text class="item" x="64" y="384">• Browser-Druck / PDF-Export</text>
@@ -462,7 +171,7 @@
 
   <rect class="box" x="806" y="138" width="262" height="58"/>
   <text class="item-b" x="820" y="159">TMDB (themoviedb.org)</text>
-  <text class="item" x="820" y="176">Titel, FSK, Poster, Filmreihen, Trailer</text>
+  <text class="item" x="820" y="176">Filme &amp; TV-Serien, FSK, Poster, Trailer</text>
   <text class="item" x="820" y="190">image.tmdb.org · Bewertung (XX/100)</text>
 
   <rect class="box" x="806" y="208" width="262" height="52"/>
@@ -508,104 +217,8 @@
   <line x1="324" y1="510" x2="394" y2="510" stroke="#d97706" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arrowAmber)"/>
   <line x1="716" y1="510" x2="786" y2="510" stroke="#475569" stroke-width="1.8" stroke-dasharray="5 3"/>
 </svg>
-      <div class="diagram-cap">Abb. 1 / Fig. 1 — Systemarchitektur / System Architecture (Android APK, Web-App, Cloudflare Workers, Begleitseiten)</div>
-    </div>
-  </section>
-
-  <!-- SECTION 1 -->
-  <section class="card" id="sec-1">
-    <h2>1. Überblick &amp; Systemvoraussetzungen / Overview &amp; System Requirements</h2>
-
-    <h3>1.1 Was ist Filmsammlung? / What is Filmsammlung?</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <p><strong>Filmsammlung</strong> hilft dir, deine physische (DVD, Blu-ray) und digitale Filmsammlung übersichtlich zu verwalten. Nach Eingabe eines Filmtitels ruft die App automatisch Jahr, <strong>FSK-Freigabe</strong> (<code>FSK 0</code>–<code>FSK 18</code>), Genres, Regie, Laufzeit, Poster, TMDB-Bewertung sowie Community-Triggerwarnungen von <strong>DoesTheDogDie</strong> ab.</p>
-        <p>Die Oberfläche wechselt sofort zwischen <strong>Deutsch (Schweiz)</strong> (<code>de-CH</code>) und <strong>English</strong> (<code>en</code>). Die App arbeitet <strong>lokal-zuerst</strong>: Ohne Konto bleiben alle Daten direkt auf deinem Gerät.</p>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <p><strong>Filmsammlung</strong> helps you organize your physical (DVD, Blu-ray) and digital movie collection. After entering a movie title, the app automatically looks up the year, <strong>FSK age rating</strong> (<code>FSK 0</code>–<code>FSK 18</code>), genres, director, runtime, poster, TMDB rating, and community trigger warnings from <strong>DoesTheDogDie</strong>.</p>
-        <p>The interface switches instantly between <strong>Deutsch (Schweiz)</strong> (<code>de-CH</code>) and <strong>English</strong> (<code>en</code>). It is <strong>local-first</strong>: without an account, all data stays on your device.</p>
-      </div>
-    </div>
-
-    <div class="shot-box"><span class="shot-id">SC-02-overview-home</span><strong>Hauptansicht Filmsammlung / Main Filmsammlung screen</strong> — Callout: Header with FSK legend (0–18), „Filme hinzufügen / Add Movies“, „Filtern &amp; Sortieren / Filter &amp; Sort“, „Filmliste / Movie List“.</div>
-
-    <h3>1.2 Web-App vs. Android-App (APK) / Web App vs. Android App (APK)</h3>
-    <div class="table-scroll">
-      <table>
-        <thead>
-          <tr><th>Funktion / Feature</th><th>Android-App (APK)</th><th>Web-App (<code>/app/</code>)</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>Filmliste, Filter, Sortierung, Export (<code>.xlsx</code>/<code>.csv</code>/<code>.json</code>), Druck/PDF + TMDB-QR</td><td>✅ Ja / Yes</td><td>✅ Ja / Yes</td></tr>
-          <tr><td>Optionales Cloud-Sync-Konto, Gruppen &amp; <code>/share/</code></td><td>✅ Ja / Yes</td><td>✅ Ja / Yes</td></tr>
-          <tr><td><strong>Barcode &amp; QR scannen</strong></td><td>✅ Nativer Kamera-Scanner (Google Play Services ML Kit, ohne Kamera-Berechtigung)</td><td>⚠️ Manueller Dialog für Code-/Titel-Eingabe / Manual entry dialog</td></tr>
-          <tr><td><strong>Trigger-Check im Hintergrund</strong></td><td>✅ Android-Hintergrunddienst mit Benachrichtigung &amp; Taste <strong>Stoppen</strong></td><td>⚠️ Läuft im Banner oben, solange der Browser-Tab offen bleibt</td></tr>
-          <tr><td><strong>Startbildschirm-Widget (<code>Zufallsfilm</code>)</strong></td><td>✅ Vorhanden / Available</td><td>❌ Nicht verfügbar / Not available</td></tr>
-          <tr><td><strong>App Links / Deep Links</strong> (<code>filmsammlung://join</code>, <code>/invite/</code>)</td><td>✅ Öffnet direkt in der App</td><td>✅ Öffnet <code>/app/?code=...</code> im Browser</td></tr>
-          <tr><td>Offline-Cache (Service Worker)</td><td>✅ Eingebundene Web-Assets + Cache</td><td>✅ App-Shell (<code>filmsammlung-app-v17</code>) &amp; max. 600 Poster</td></tr>
-        </tbody>
-      </table>
-    </div>
-
-    <h3>1.3 Systemvoraussetzungen / System Requirements</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <ul>
-          <li><strong>Android-App (APK):</strong> Android <strong>7.0</strong> (<code>minSdk 24</code>) oder neuer; Zielversion Android <strong>16</strong> (<code>targetSdk 36</code>). Für den Kamera-Scanner werden Google Play Services benötigt <span class="verify">[VERIFY: Geräte ohne Google Play Services]</span>.</li>
-          <li><strong>Web-App:</strong> Aktueller Browser (z. B. Chrome, Edge, Firefox, Safari) mit aktiviertem JavaScript &amp; <code>localStorage</code> <span class="verify">[VERIFY: offizielle Mindestversionen]</span>.</li>
-          <li><strong>iOS / Desktop:</strong> Keine native App; Nutzung über die Web-App im Browser <span class="verify">[VERIFY: keine native iOS-App]</span>.</li>
-          <li><strong>Android-Berechtigungen:</strong> <code>INTERNET</code>, <code>FOREGROUND_SERVICE</code>, <code>FOREGROUND_SERVICE_DATA_SYNC</code>, <code>POST_NOTIFICATIONS</code>, <code>WAKE_LOCK</code>. Keine Kamera- oder Speicher-Berechtigung nötig.</li>
-        </ul>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <ul>
-          <li><strong>Android App (APK):</strong> Android <strong>7.0</strong> (<code>minSdk 24</code>) or newer; target Android <strong>16</strong> (<code>targetSdk 36</code>). Google Play Services are required for the camera scanner <span class="verify">[VERIFY: devices without Google Play Services]</span>.</li>
-          <li><strong>Web App:</strong> Modern browser (e.g. Chrome, Edge, Firefox, Safari) with JavaScript and <code>localStorage</code> enabled <span class="verify">[VERIFY: official minimum versions]</span>.</li>
-          <li><strong>iOS / Desktop:</strong> No native app; use the Web App in a browser <span class="verify">[VERIFY: no native iOS app]</span>.</li>
-          <li><strong>Android permissions:</strong> <code>INTERNET</code>, <code>FOREGROUND_SERVICE</code>, <code>FOREGROUND_SERVICE_DATA_SYNC</code>, <code>POST_NOTIFICATIONS</code>, <code>WAKE_LOCK</code>. No camera or broad storage permission required.</li>
-        </ul>
-      </div>
-    </div>
-
-    <h3>1.4 Konten, Cloud-Sync &amp; Offline-Betrieb / Accounts, Cloud Sync &amp; Offline Mode</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <ul>
-          <li><strong>Ohne Konto (Nur lokal):</strong> Filme, Regal-Fächer, Einstellungen, Übersetzungen und EAN-Zuordnungen bleiben lokal auf dem Gerät.</li>
-          <li><strong>Persönliche Cloud (optional):</strong> Synchronisiert zwischen mehreren Geräten – ohne Google-Konto und ohne E-Mail.</li>
-          <li><strong>Gruppe:</strong> Gemeinsame Sammlung mit Rollenrechten per 8-stelligem Code oder Einladungs-Link.</li>
-        </ul>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <ul>
-          <li><strong>Without an account (Local only):</strong> Movies, shelves, settings, translations, and EAN mappings stay locally on your device.</li>
-          <li><strong>Personal cloud (optional):</strong> Syncs across multiple devices — no Google account and no email required.</li>
-          <li><strong>Group:</strong> Shared collection with role-based permissions via 8-character code or invite link.</li>
-        </ul>
-      </div>
-    </div>
-
-    <h3>1.5 Funktionsabgrenzung (nicht enthalten) / Features Not Included</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <p>Derzeit <strong>nicht</strong> enthalten: Watchlists/Merklisten, Verleih-Verwaltung, eigene Sternebewertungen (nur TMDB-Wert <code>XX/100</code>) sowie TV-Serien-Episoden (nur Filmreihen über TMDB). Tipp: Für Verleih- oder Merkhinweise kannst du das Feld <strong>Notiz / eigene Kategorie</strong> nutzen.</p>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <p>Not currently included: watchlists, lending/borrowed disc tracking, personal editable star ratings (only TMDB <code>XX/100</code>), or TV episode tracking (movie collections only). Tip: Use <strong>Note / custom category</strong> for temporary lending or watch reminders.</p>
-      </div>
-    </div>
-
-    <div class="diagram-box">
-      <svg id="svg-nav" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 690" width="1120" height="690" role="img" aria-labelledby="nav-title nav-desc">
+</div><div class="diagram"><?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 690" width="1120" height="690" role="img" aria-labelledby="nav-title nav-desc">
   <title id="nav-title">Filmsammlung Navigationskarte / Navigation Map</title>
   <desc id="nav-desc">Map of main app sections and modal dialogs using exact UI labels from Filmsammlung.</desc>
   <defs>
@@ -613,21 +226,21 @@
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
     </marker>
     <style>
-      #svg-nav .bg { fill: #f8fafc; }
-      #svg-nav .header-bar { fill: #1e3a8a; rx: 12; }
-      #svg-nav .sec-card { fill: #ffffff; stroke: #3b82f6; stroke-width: 1.6; rx: 10; }
-      #svg-nav .sec-card-alt { fill: #f0f9ff; stroke: #0284c7; stroke-width: 1.5; rx: 10; }
-      #svg-nav .dlg-card { fill: #ffffff; stroke: #64748b; stroke-width: 1.4; stroke-dasharray: 5 3; rx: 10; }
-      #svg-nav .bulk-card { fill: #fffbeb; stroke: #d97706; stroke-width: 1.6; rx: 10; }
-      #svg-nav .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 22px; font-weight: 700; fill: #0f172a; }
-      #svg-nav .subtitle { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13px; fill: #475569; }
-      #svg-nav .hdr-t { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 16px; font-weight: 700; fill: #ffffff; }
-      #svg-nav .hdr-s { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11.5px; fill: #dbeafe; }
-      #svg-nav .col-h { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13.5px; font-weight: 700; fill: #334155; }
-      #svg-nav .card-t { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12.5px; font-weight: 700; fill: #0f172a; }
-      #svg-nav .card-s { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 10.8px; fill: #475569; }
-      #svg-nav .tag { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 10px; font-weight: 700; fill: #1d4ed8; }
-      #svg-nav .tag-amber { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 10px; font-weight: 700; fill: #b45309; }
+      .bg { fill: #f8fafc; }
+      .header-bar { fill: #1e3a8a; rx: 12; }
+      .sec-card { fill: #ffffff; stroke: #3b82f6; stroke-width: 1.6; rx: 10; }
+      .sec-card-alt { fill: #f0f9ff; stroke: #0284c7; stroke-width: 1.5; rx: 10; }
+      .dlg-card { fill: #ffffff; stroke: #64748b; stroke-width: 1.4; stroke-dasharray: 5 3; rx: 10; }
+      .bulk-card { fill: #fffbeb; stroke: #d97706; stroke-width: 1.6; rx: 10; }
+      .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13px; fill: #475569; }
+      .hdr-t { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 16px; font-weight: 700; fill: #ffffff; }
+      .hdr-s { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11.5px; fill: #dbeafe; }
+      .col-h { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13.5px; font-weight: 700; fill: #334155; }
+      .card-t { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12.5px; font-weight: 700; fill: #0f172a; }
+      .card-s { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 10.8px; fill: #475569; }
+      .tag { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 10px; font-weight: 700; fill: #1d4ed8; }
+      .tag-amber { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 10px; font-weight: 700; fill: #b45309; }
     </style>
   </defs>
 
@@ -645,14 +258,14 @@
 
   <rect class="sec-card" x="34" y="186" width="470" height="60"/>
   <text class="card-t" x="50" y="208">1. Filme hinzufügen / Add Movies</text>
-  <text class="card-s" x="50" y="226">Suchen &amp; hinzufügen · Barcode &amp; QR scannen · Liste importieren (.xlsx)</text>
+  <text class="card-s" x="50" y="226">Suchen &amp; hinzufügen · Manuell hinzufügen · Barcode &amp; QR · Import (.xlsx)</text>
   <text class="card-s" x="50" y="240">Als Excel/CSV exportieren · Sammlung speichern / laden (.json)</text>
 
   <rect class="sec-card" x="34" y="258" width="470" height="72"/>
   <text class="card-t" x="50" y="280">2. Filtern &amp; Sortieren / Filter &amp; Sort</text>
-  <text class="card-s" x="50" y="298">Suche · Genres · Regal-Fächer · Gruppierung · FSK-Chips · Sortieren</text>
-  <text class="card-s" x="50" y="313">Trigger ausschliessen (6 Kategorien) · Zufallsfilm · Drucken / PDF</text>
-  <text class="card-s" x="50" y="326">Fehlende Infos neu suchen · Trigger-Check · Duplikate entfernen · Liste leeren</text>
+  <text class="card-s" x="50" y="298">Suche · Genres · Regal · Status (Ohne Trigger, Manuell, TV) · FSK-Chips</text>
+  <text class="card-s" x="50" y="313">Trigger ausschliessen · Statistik · Zufallsfilm · Drucken / PDF</text>
+  <text class="card-s" x="50" y="326">Fehlende Infos · Trigger-Check · Duplikate entfernen · Liste leeren</text>
 
   <rect class="sec-card-alt" x="34" y="342" width="470" height="68"/>
   <text class="card-t" x="50" y="364">3. Filmliste / Movie List (einklappbar / collapsible)</text>
@@ -670,7 +283,7 @@
 
   <rect class="sec-card" x="34" y="552" width="470" height="44"/>
   <text class="card-t" x="50" y="573">6. Direkter TMDB-Link / Direct TMDB Link</text>
-  <text class="card-s" x="50" y="588">themoviedb.org/movie/... einfügen → Film hinzufügen</text>
+  <text class="card-s" x="50" y="588">themoviedb.org/movie/... oder /tv/... einfügen → Hinzufügen</text>
 
   <rect class="sec-card" x="34" y="608" width="470" height="48"/>
   <text class="card-t" x="50" y="630">7. Konto &amp; Cloud-Sync / Account &amp; Cloud Sync (einklappbar)</text>
@@ -683,7 +296,7 @@
   <line x1="504" y1="632" x2="574" y2="574" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr)"/>
 
   <!-- Right Column: Modal Dialogs & Contextual Bars -->
-  <text class="col-h" x="578" y="172">Modale Dialoge &amp; Leisten / Modal Dialogs &amp; Bars (10 + 1)</text>
+  <text class="col-h" x="578" y="172">Modale Dialoge &amp; Leisten / Modal Dialogs &amp; Bars (11 + 1)</text>
 
   <rect class="dlg-card" x="578" y="186" width="248" height="62"/>
   <text class="card-t" x="592" y="207">Barcode / QR-Code</text>
@@ -716,9 +329,9 @@
   <text class="card-s" x="852" y="388">Stimmen · Auf DoesTheDogDie öffnen</text>
 
   <rect class="dlg-card" x="578" y="414" width="248" height="66"/>
-  <text class="card-t" x="592" y="435">Film bearbeiten / Edit Movie</text>
-  <text class="card-s" x="592" y="451">Titel, Jahr, FSK, Genres, Regie, Fach</text>
-  <text class="card-s" x="592" y="466">Notiz · Trigger · DTDD-Link · Geprüft</text>
+  <text class="card-t" x="592" y="435">Eintrag bearbeiten / Manuell</text>
+  <text class="card-s" x="592" y="451">Anzeigename · Medientyp · Keine FSK</text>
+  <text class="card-s" x="592" y="466">TMDB verknüpfen · Trigger · Links</text>
 
   <rect class="dlg-card" x="838" y="414" width="248" height="66"/>
   <text class="card-t" x="852" y="435">Sprache wählen (Erststart)</text>
@@ -747,133 +360,8 @@
   <!-- Footer Note -->
   <text class="card-s" x="34" y="676">Fusszeile / Footer: TMDB-Hinweis · Datenschutzerklärung (/privacy/) · Konto löschen (/delete-account/)   |   Android-Widget: Zufallsfilm (Startbildschirm)</text>
 </svg>
-      <div class="diagram-cap">Abb. 2 / Fig. 2 — Navigationskarte / Navigation Map (7 Hauptbereiche, 10 Dialoge &amp; Kontextleiste)</div>
-    </div>
-  </section>
-
-  <!-- SECTION 2 -->
-  <section class="card page-break" id="sec-2">
-    <h2>2. Erste Schritte / Getting Started</h2>
-
-    <h3>2.1 Erststart &amp; Sprachauswahl / First Run &amp; Language Selection</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <ol>
-          <li>Beim ersten Start erscheint <strong>Sprache wählen · Choose language</strong>.</li>
-          <li>Wähle <strong>Deutsch (Schweiz)</strong> oder <strong>English</strong>.</li>
-          <li>Tippe auf <strong>Weiter</strong> (oder <strong>Überspringen</strong> für <code>de-CH</code>).</li>
-          <li>Jederzeit änderbar unter <strong>Einstellungen → Erscheinungsbild → Sprache / Language:</strong>.</li>
-        </ol>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <ol>
-          <li>On first launch, <strong>Sprache wählen · Choose language</strong> appears.</li>
-          <li>Choose <strong>Deutsch (Schweiz)</strong> or <strong>English</strong>.</li>
-          <li>Tap <strong>Continue</strong> (or <strong>Skip (keep de-CH)</strong>).</li>
-          <li>Change anytime under <strong>Settings → Appearance → Language:</strong>.</li>
-        </ol>
-      </div>
-    </div>
-    <div class="shot-box"><span class="shot-id">SC-01-language-onboarding</span><strong>Sprachauswahl beim Erststart / First-run language onboarding</strong> — Callout: Highlight „Deutsch (Schweiz)“, „English“, „Überspringen / Skip“, and „Weiter / Continue“.</div>
-
-    <h3>2.2 Optionales Cloud-Sync-Konto erstellen / Creating an Optional Cloud Sync Account</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <ol>
-          <li>Klappe ganz unten <strong>Konto &amp; Cloud-Sync</strong> auf und tippe auf <strong>Konto erstellen</strong> (Tab <strong>Neues Konto</strong>).</li>
-          <li>Gib <strong>Dein Name</strong> ein; optional direkt <strong>Benutzername</strong> (3–24 Zeichen) und <strong>Passwort</strong> (mind. 8 Zeichen).</li>
-          <li>Tippe auf <strong>Konto erstellen</strong>.</li>
-          <li><strong>Unbedingt sichern:</strong> Deinen 20-stelligen <strong>Recovery-Code</strong> (<code>XXXX-XXXX-XXXX-XXXX-XXXX</code>) kopieren und sicher aufbewahren.</li>
-        </ol>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <ol>
-          <li>Expand <strong>Account &amp; Cloud Sync</strong> at the bottom and tap <strong>Create account</strong> (<strong>New account</strong> tab).</li>
-          <li>Enter <strong>Your name</strong>; optionally set a <strong>Username</strong> (3–24 chars) and <strong>Password</strong> (min. 8 chars).</li>
-          <li>Tap <strong>Create account</strong>.</li>
-          <li><strong>Save it now:</strong> Copy and store your 20-character <strong>recovery code</strong> (<code>XXXX-XXXX-XXXX-XXXX-XXXX</code>) safely.</li>
-        </ol>
-      </div>
-    </div>
-    <div class="shot-box"><span class="shot-id">SC-13-account-recovery-code</span><strong>Konto erstellt &amp; Recovery-Code / Account created &amp; recovery code</strong> — Callout: Warning banner. <strong>REDACT</strong> actual recovery code, username, and account ID!</div>
-
-    <h3>2.3 Anmelden, Passwort &amp; Recovery-Code / Signing In, Password &amp; Recovery Code</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <ul>
-          <li><strong>Mit Benutzername &amp; Passwort anmelden</strong> oder <strong>Mit Recovery-Code anmelden</strong>.</li>
-          <li>Passwort vergessen? Nutze <strong>Passwort / Benutzername / Name per Recovery-Code ändern</strong>.</li>
-          <li><strong>Abmelden (dieses Gerät)</strong> lässt deine lokalen Filme unangetastet.</li>
-        </ul>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <ul>
-          <li><strong>Sign in with username &amp; password</strong> or <strong>Sign in with recovery code</strong>.</li>
-          <li>Forgot your password? Use <strong>Reset password / username / name with recovery code</strong>.</li>
-          <li><strong>Sign out (this device)</strong> keeps your local movies untouched.</li>
-        </ul>
-      </div>
-    </div>
-
-    <h3>2.4 Gruppen, Einladungen &amp; Rollen / Groups, Invites &amp; Roles</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <ul>
-          <li><strong>Gruppe erstellen:</strong> Name vergeben, optional lokale Filme direkt hochladen. Du wirst <strong>Group Head</strong>.</li>
-          <li><strong>Beitreten:</strong> 8-stelligen Code oder <code>/invite/</code>-Link einfügen. Auf Android öffnet <code>filmsammlung://join</code> direkt die App.</li>
-          <li><strong>Einladungscode generieren:</strong> Standard-Rolle, Gültigkeit (<code>24 Stunden</code>, <code>7 Tage</code>, <code>30 Tage</code>) und Max. Nutzungen (<code>Unbegrenzt</code>, <code>1</code>, <code>5</code>, <code>10</code>).</li>
-          <li><strong>Zurück zur persönlichen Cloud:</strong> jederzeit möglich.</li>
-        </ul>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <ul>
-          <li><strong>Create group:</strong> Enter a name, optionally upload local movies immediately. You become <strong>Group Head</strong>.</li>
-          <li><strong>Join:</strong> Paste an 8-character code or <code>/invite/</code> link. On Android, <code>filmsammlung://join</code> opens the app directly.</li>
-          <li><strong>Generate invite code:</strong> Default role, validity (<code>24 hours</code>, <code>7 days</code>, <code>30 days</code>), and max uses (<code>Unlimited</code>, <code>1</code>, <code>5</code>, <code>10</code>).</li>
-          <li><strong>Back to personal cloud:</strong> available anytime.</li>
-        </ul>
-      </div>
-    </div>
-    <div class="table-scroll">
-      <table>
-        <thead><tr><th>Rolle / Role</th><th>Rechte (DE)</th><th>Permissions (EN)</th></tr></thead>
-        <tbody>
-          <tr><td><strong>Group Head</strong></td><td>Volle Rechte (Gruppe, Einladungen, Rollen, Filme)</td><td>Full control (group, invites, roles, movies)</td></tr>
-          <tr><td><strong>Co-Head</strong></td><td>Stellvertretende Verwaltung &amp; Filme <span class="verify">[VERIFY: Server-Grenzen]</span></td><td>Deputy management &amp; movies <span class="verify">[VERIFY: server limits]</span></td></tr>
-          <tr><td><strong>Bearbeiten / Editor</strong></td><td>Filme hinzufügen, bearbeiten und löschen</td><td>Add, edit, and delete movies</td></tr>
-          <tr><td><strong>Nur ansehen / Viewer</strong></td><td>Nur-Lesen-Modus (Suche, Filter, Export aktiv)</td><td>Read-only mode (search, filter, export enabled)</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="shot-box"><span class="shot-id">SC-14-groups-invites-share</span><strong>Gruppen, Einladungen &amp; /share/ / Groups, invites &amp; public read-only link</strong> — Callout: Roles dropdown, invite generator, public read-only link section. <strong>REDACT</strong> real codes, names, and tokens!</div>
-
-    <h3>2.5 Profil / Anzeigename anpassen / Updating Your Profile</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <p>Unter <strong>Konto &amp; Cloud-Sync → Konto → Kontodaten &amp; Passwort bearbeiten</strong> kannst du <strong>Anzeigename</strong>, <strong>Benutzername</strong> und <strong>Neues Passwort</strong> ändern und mit <strong>Kontodaten speichern</strong> sichern.</p>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <p>Under <strong>Account &amp; Cloud Sync → Account → Edit account details &amp; password</strong>, update your <strong>Display name</strong>, <strong>Username</strong>, or <strong>New password</strong> and tap <strong>Save account details</strong>.</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- SECTION 3 -->
-  <section class="card page-break" id="sec-3">
-    <h2>3. Kernabläufe / Core Workflows</h2>
-
-    <div class="diagram-box">
-      <svg id="svg-wf" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 340" width="1120" height="340" role="img" aria-labelledby="wf-title wf-desc">
+</div><div class="diagram"><?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 340" width="1120" height="340" role="img" aria-labelledby="wf-title wf-desc">
   <title id="wf-title">Filmsammlung Arbeitsablauf / Core Workflow</title>
   <desc id="wf-desc">Four-step workflow from adding movies to automatic lookup, organizing and filtering, and exporting or syncing.</desc>
   <defs>
@@ -881,18 +369,18 @@
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
     </marker>
     <style>
-      #svg-wf .bg { fill: #f8fafc; }
-      #svg-wf .step { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; rx: 14; }
-      #svg-wf .step-top-1 { fill: #2563eb; rx: 14; }
-      #svg-wf .step-top-2 { fill: #0d9488; rx: 14; }
-      #svg-wf .step-top-3 { fill: #7c3aed; rx: 14; }
-      #svg-wf .step-top-4 { fill: #d97706; rx: 14; }
-      #svg-wf .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 20px; font-weight: 700; fill: #0f172a; }
-      #svg-wf .subtitle { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12.5px; fill: #475569; }
-      #svg-wf .hdr { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #ffffff; }
-      #svg-wf .item-b { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11.5px; font-weight: 700; fill: #0f172a; }
-      #svg-wf .item { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11px; fill: #475569; }
-      #svg-wf .num { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 700; fill: #dbeafe; }
+      .bg { fill: #f8fafc; }
+      .step { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; rx: 14; }
+      .step-top-1 { fill: #2563eb; rx: 14; }
+      .step-top-2 { fill: #0d9488; rx: 14; }
+      .step-top-3 { fill: #7c3aed; rx: 14; }
+      .step-top-4 { fill: #d97706; rx: 14; }
+      .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 20px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12.5px; fill: #475569; }
+      .hdr { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #ffffff; }
+      .item-b { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11.5px; font-weight: 700; fill: #0f172a; }
+      .item { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11px; fill: #475569; }
+      .num { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 700; fill: #dbeafe; }
     </style>
   </defs>
 
@@ -905,15 +393,15 @@
   <rect class="step-top-1" x="30" y="80" width="236" height="44"/>
   <rect x="30" y="108" width="236" height="16" fill="#2563eb"/>
   <text class="hdr" x="46" y="106">1. Hinzufügen / Add</text>
-  <text class="item-b" x="46" y="148">4 Eingabewege:</text>
-  <text class="item" x="46" y="170">• Filmtitel (+ Jahr in Klammern)</text>
-  <text class="item" x="46" y="191">• Direkter TMDB-Link</text>
-  <text class="item" x="46" y="212">• Barcode &amp; QR (APK: Kamera,</text>
-  <text class="item" x="56" y="227">Stapel-Scan · Web: manuell)</text>
-  <text class="item" x="46" y="248">• Liste importieren</text>
-  <text class="item" x="56" y="263">(.xlsx / .xls / .csv / .txt)</text>
-  <text class="item" x="46" y="287">Smart-Import-Vorschau schützt</text>
-  <text class="item" x="46" y="301">vor unnötigen API-Abrufen.</text>
+  <text class="item-b" x="46" y="148">5 Eingabewege:</text>
+  <text class="item" x="46" y="170">• Titel (+ Jahr, Filme &amp; TV-Serien)</text>
+  <text class="item" x="46" y="191">• TMDB-Link (/movie/ oder /tv/)</text>
+  <text class="item" x="46" y="212">• Manuell ohne TMDB-ID / Poster</text>
+  <text class="item" x="46" y="233">• Barcode &amp; QR (APK: Kamera,</text>
+  <text class="item" x="56" y="248">Stapel-Scan · Web: manuell)</text>
+  <text class="item" x="46" y="269">• Liste importieren</text>
+  <text class="item" x="56" y="284">(.xlsx / .xls / .csv / .txt)</text>
+  <text class="item" x="46" y="301">Smart-Import spart API-Abrufe.</text>
 
   <line x1="268" y1="195" x2="300" y2="195" stroke="#2563eb" stroke-width="2.5" marker-end="url(#wfArr)"/>
 
@@ -924,8 +412,8 @@
   <text class="hdr" x="320" y="106">2. Auto-Abruf / Lookup</text>
   <text class="item-b" x="320" y="148">Automatische Infos:</text>
   <text class="item" x="320" y="170">• TMDB (Fallback: Wikidata)</text>
-  <text class="item" x="320" y="191">• Jahr, FSK (0/6/12/16/18),</text>
-  <text class="item" x="330" y="206">Genres, Regie, Laufzeit, Poster</text>
+  <text class="item" x="320" y="191">• FSK (0–18, Keine FSK, Unbek.),</text>
+  <text class="item" x="330" y="206">Jahr, Genres, Regie, Poster</text>
   <text class="item" x="320" y="227">• TMDB-Bewertung (XX/100)</text>
   <text class="item" x="320" y="248">• DoesTheDogDie-Trigger:</text>
   <text class="item" x="330" y="263">6 Hauptkategorien (de-CH / en)</text>
@@ -940,13 +428,13 @@
   <rect x="578" y="108" width="236" height="16" fill="#7c3aed"/>
   <text class="hdr" x="594" y="106">3. Verwalten / Organize</text>
   <text class="item-b" x="594" y="148">Filtern &amp; Bearbeiten:</text>
-  <text class="item" x="594" y="170">• Suche, Genre, Regal-Fach, FSK</text>
-  <text class="item" x="594" y="191">• Trigger ausschliessen (6 Gruppen)</text>
-  <text class="item" x="594" y="212">• Filmbeschreibung &amp; Trailer</text>
-  <text class="item" x="594" y="233">• Zufallsfilm (App + Widget)</text>
-  <text class="item" x="594" y="254">• Fehlende Filmreihen-Teile</text>
-  <text class="item" x="594" y="275">• Stapelbearbeitung (Fach, FSK,</text>
-  <text class="item" x="604" y="290">Notiz) &amp; Duplikate entfernen</text>
+  <text class="item" x="594" y="170">• Suche, Status, Regal, FSK-Chips</text>
+  <text class="item" x="594" y="191">• Ohne Triggerwarnungen / Manuell</text>
+  <text class="item" x="594" y="212">• Trigger ausschliessen (6 Gruppen)</text>
+  <text class="item" x="594" y="233">• Eigener Anzeigename (verknüpft)</text>
+  <text class="item" x="594" y="254">• Zufallsfilm (App + Widget)</text>
+  <text class="item" x="594" y="275">• Stapelbearbeitung &amp; Duplikate</text>
+  <text class="item" x="594" y="294">• Fehlende Filmreihen-Teile</text>
 
   <line x1="816" y1="195" x2="848" y2="195" stroke="#2563eb" stroke-width="2.5" marker-end="url(#wfArr)"/>
 
@@ -964,68 +452,22 @@
   <text class="item" x="868" y="269">• Gruppen (Einladungs-Link)</text>
   <text class="item" x="868" y="290">• Öffentlicher Lese-Link (/share/)</text>
 </svg>
-      <div class="diagram-cap">Abb. 3 / Fig. 3 — Kernablauf in 4 Schritten / Core Workflow (4 Steps)</div>
-    </div>
-
-    <h3>3.1 Filme hinzufügen / Adding Movies</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <p><strong>Filmtitel:</strong> Im Bereich <strong>Filme hinzufügen</strong> einen Titel pro Zeile eingeben (bei Remakes mit Jahr in Klammern, z. B. <code>Dune (2021)</code>) und <strong>Suchen &amp; hinzufügen</strong> tippen.</p>
-        <p><strong>Direkter TMDB-Link:</strong> Falls die Suche nichts findet, ganz unten unter <strong>Direkter TMDB-Link</strong> die <code>themoviedb.org/movie/...</code>-URL einfügen und <strong>Film hinzufügen</strong> tippen.</p>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <p><strong>Movie titles:</strong> Under <strong>Add Movies</strong>, type one title per line (add the year in brackets for remakes, e.g. <code>Dune (2021)</code>) and tap <strong>Search &amp; Add</strong>.</p>
-        <p><strong>Direct TMDB Link:</strong> If search misses a title, paste the <code>themoviedb.org/movie/...</code> URL under <strong>Direct TMDB Link</strong> at the bottom and tap <strong>Add Movie</strong>.</p>
-      </div>
-    </div>
-
-    <h3>3.2 Barcode &amp; QR-Code scannen / Scanning Barcodes &amp; QR Codes</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <p>Tippe auf <strong>Barcode &amp; QR scannen</strong>. Auf <strong>Android (APK)</strong> startet der Kamera-Scanner über Google Play Services (ohne Kamera-Berechtigung); im <strong>Browser</strong> öffnet sich der Dialog zur manuellen Eingabe.</p>
-        <p>Erkennt EAN-13/8, UPC, Code 128, QR-Links (TMDB/IMDb) und Klartext; sucht sonst in Open Products/Food Facts. Falls nötig helfen <strong>In Google nach Code suchen</strong> und <strong>Auf Amazon suchen</strong>. Aktiviere <strong>Stapel-Scan</strong> für <strong>Speichern &amp; Weiter</strong> und einen Zähler.</p>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <p>Tap <strong>Scan Barcode &amp; QR</strong>. On <strong>Android (APK)</strong> this launches the camera scanner via Google Play Services (no camera permission needed); on the <strong>Web</strong> it opens the manual entry dialog.</p>
-        <p>Supports EAN-13/8, UPC, Code 128, QR links (TMDB/IMDb), and plain text, with fallback lookups on Open Products/Food Facts. Use <strong>Search code on Google</strong> or <strong>Search on Amazon</strong> if needed. Enable <strong>Batch scan</strong> for <strong>Save &amp; Next</strong> and a counter.</p>
-      </div>
-    </div>
-    <div class="shot-box"><span class="shot-id">SC-03-barcode-scan-dialog</span><strong>Barcode- &amp; QR-Dialog / Barcode &amp; QR dialog</strong> — Callout: Format badge, Google/Amazon buttons, „Stapel-Scan / Batch scan“ toggle, and „Speichern &amp; Weiter / Save &amp; Next“.</div>
-
-    <h3>3.3 Filminformationen, Beschreibung &amp; Trailer / Movie Info, Description &amp; Trailers</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <p>Klicke in der <strong>Filmliste</strong> auf einen <strong>Filmtitel</strong>. Im Dialog <strong>Filmbeschreibung</strong> siehst du Poster, Jahr, Laufzeit, FSK, Regal-Fach, Regie, TMDB-Bewertung (<code>★ XX/100</code>), Handlung (TMDB / Wikipedia mit automatischem DE↔EN-Fallback) sowie den <strong>Trailer</strong> (<strong>Trailer abspielen</strong>, <strong>Auf YouTube öffnen ↗</strong>, <strong>Entfernen</strong>).</p>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <p>Tap any <strong>movie title</strong> in the <strong>Movie List</strong>. The <strong>Movie Description</strong> dialog shows the poster, year, runtime, FSK, shelf, director, TMDB score (<code>★ XX/100</code>), synopsis (TMDB / Wikipedia with automatic DE↔EN fallback), and <strong>Trailer</strong> (<strong>Watch Trailer</strong>, <strong>Open on YouTube ↗</strong>, <strong>Remove</strong>).</p>
-      </div>
-    </div>
-    <div class="shot-box"><span class="shot-id">SC-05-movie-description-trailer</span><strong>Filmbeschreibung mit Trailer / Movie description popup with trailer</strong> — Callout: Synopsis, source badge (TMDB/Wikipedia), „Trailer abspielen / Watch Trailer“, and „Bearbeiten / Details“.</div>
-
-    <h3>3.4 Triggerwarnungen (6 Hauptkategorien &amp; Details) / Trigger Warnings (6 Main Categories &amp; Details)</h3>
-    <div class="diagram-box">
-      <svg id="svg-tr" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 356" width="1120" height="356" role="img" aria-labelledby="tr-title tr-desc">
+</div><div class="diagram"><?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 356" width="1120" height="356" role="img" aria-labelledby="tr-title tr-desc">
   <title id="tr-title">Die 6 Triggerwarnungs-Kategorien / The 6 Trigger Warning Categories</title>
   <desc id="tr-desc">Overview of the 6 canonical trigger warning groups shown in Filmsammlung, filters, exports, and print/PDF output.</desc>
   <defs>
     <style>
-      #svg-tr .bg { fill: #f8fafc; }
-      #svg-tr .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 20px; font-weight: 700; fill: #0f172a; }
-      #svg-tr .subtitle { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12.5px; fill: #475569; }
-      #svg-tr .card { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.4; rx: 12; }
-      #svg-tr .pill { rx: 6; }
-      #svg-tr .de { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
-      #svg-tr .en { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12px; fill: #334155; }
-      #svg-tr .num { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 700; fill: #ffffff; }
-      #svg-tr .foot { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11.2px; fill: #475569; }
-      #svg-tr .foot-b { font-weight: 700; fill: #0f172a; }
+      .bg { fill: #f8fafc; }
+      .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 20px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12.5px; fill: #475569; }
+      .card { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.4; rx: 12; }
+      .pill { rx: 6; }
+      .de { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .en { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12px; fill: #334155; }
+      .num { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 700; fill: #ffffff; }
+      .foot { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11.2px; fill: #475569; }
+      .foot-b { font-weight: 700; fill: #0f172a; }
     </style>
   </defs>
 
@@ -1081,285 +523,7 @@
   <rect x="30" y="310" width="1060" height="32" rx="8" fill="#e2e8f0"/>
   <text class="foot" x="46" y="330"><tspan class="foot-b">Hinweis / Note:</tspan> Einzelne Trigger und Kommentare bleiben im Dialog „Triggerwarnungen“ („Details“) sichtbar und lassen sich unter „Film bearbeiten“ ausblenden.</text>
 </svg>
-      <div class="diagram-cap">Abb. 4 / Fig. 4 — Die 6 kanonischen Triggerwarnungs-Kategorien / The 6 Canonical Trigger Warning Categories</div>
-    </div>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <p>Filmliste, Filter und Export/PDF zeigen <strong>ausschliesslich diese 6 Hauptkategorien</strong> in der aktuellen App-Sprache. Tippe in der Zeile auf <strong>Details</strong>, um alle Einzel-Einträge, Stimmzahlen und Community-Kommentare anzuzeigen sowie direkt auf DoesTheDogDie zu wechseln.</p>
-        <p>Mit <strong>Trigger-Check</strong> prüfst du fehlende Filme (auf Android auch im Hintergrund mit Benachrichtigung &amp; Taste <strong>Stoppen</strong>).</p>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <p>The movie list, filters, and export/PDF show <strong>only these 6 main categories</strong> in the active app language. Tap <strong>Details</strong> on a movie to view every individual entry, vote count, community comment, and direct DoesTheDogDie link.</p>
-        <p>Use <strong>Trigger check</strong> to scan unchecked movies (runs in the background on Android with a notification and <strong>Stop</strong> button).</p>
-      </div>
-    </div>
-    <div class="shot-box"><span class="shot-id">SC-06-trigger-details-dialog</span><strong>Triggerwarnungen Detail-Dialog / Trigger warnings detail dialog</strong> — Callout: Status line, main category header with thumbs votes, individual trigger cards, and „Close / Schliessen“.</div>
-
-    <h3>3.5 Suchen, Filtern, Trigger ausschliessen &amp; Sortieren / Searching, Filtering &amp; Sorting</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <p>Nutze unter <strong>Filtern &amp; Sortieren</strong> die Suche (Titel, Regie, Genre), Dropdowns (<strong>Alle Genres</strong>, <strong>Alle Regal-Fächer</strong>), <strong>FSK-Chips</strong> (<code>Alle</code>, <code>FSK 0</code>–<code>18</code>), Gruppierung und Sortierung (inkl. Spaltenköpfe mit <code>↕</code>). Klappe <strong>Trigger ausschliessen</strong> auf, um Filme mit bestimmten Hauptkategorien auszublenden.</p>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <p>Use <strong>Filter &amp; Sort</strong> for search (title, director, genre), dropdowns (<strong>All genres</strong>, <strong>All shelves</strong>), <strong>FSK chips</strong> (<code>All</code>, <code>FSK 0</code>–<code>18</code>), grouping, and sorting (plus clickable headers marked <code>↕</code>). Expand <strong>Exclude triggers</strong> to hide movies matching selected main categories.</p>
-      </div>
-    </div>
-    <div class="shot-box"><span class="shot-id">SC-04-filter-sort-trigger-exclude</span><strong>Filtern, Sortieren &amp; Trigger ausschliessen / Filter, sort &amp; exclude triggers</strong> — Callout: Search box, FSK chips, Sort/Group dropdowns, expanded trigger exclusion chips.</div>
-
-    <h3>3.6 Zufallsfilm &amp; Android-Widget / Random Movie &amp; Android Widget</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <p><strong>Zufallsfilm</strong> wählt einen Film aus den aktuellen Filtern (mit <strong>Neu würfeln</strong>, <strong>Bearbeiten / Details</strong>, <strong>Schliessen</strong>). Auf Android kannst du zudem das Startbildschirm-Widget <strong>Zufallsfilm</strong> mit Taste <strong>🎲 Neu</strong> ablegen.</p>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <p><strong>Random Movie</strong> picks from your active filters (with <strong>Reroll</strong>, <strong>Edit / Details</strong>, <strong>Close</strong>). On Android, you can also place the <strong>Zufallsfilm</strong> widget with a <strong>🎲 Neu</strong> button on your home screen.</p>
-      </div>
-    </div>
-    <div class="shot-box"><span class="shot-id">SC-07-random-movie-and-widget</span><strong>Zufallsfilm &amp; Android-Widget / Random Movie &amp; Android widget</strong> — Callout: In-app dialog („Neu würfeln / Reroll“) paired with the home-screen widget.</div>
-
-    <h3>3.7 Fehlende Teile von Filmreihen / Missing Series Parts</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <p>Tippe auf <strong>Filmreihen prüfen / aktualisieren</strong>. Du siehst vorhandene Teile, Fortschritt (<code>X von Y Teilen vorhanden</code>), fehlende erschienene Teile mit Taste <strong>Hinzufügen</strong> sowie kommende Titel unter <strong>Noch nicht erschienen</strong>.</p>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <p>Tap <strong>Check / Refresh series</strong> to see owned parts, progress (<code>X of Y parts owned</code>), missing released entries with a one-tap <strong>Add</strong> button, and upcoming entries under <strong>Not released yet</strong>.</p>
-      </div>
-    </div>
-    <div class="shot-box"><span class="shot-id">SC-08-missing-series-parts</span><strong>Fehlende Teile von Filmreihen / Missing series parts</strong> — Callout: Progress badge, missing parts list, and „Hinzufügen / Add“ button.</div>
-
-    <h3>3.8 Watchlists, Bewertungen &amp; Verleih / Watchlists, Ratings &amp; Lending</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <p>Die Spalte <strong>Bewertung</strong> zeigt schreibgeschützt die TMDB-Bewertung (<code>XX/100</code>). Eigene Watchlists oder Verleih-Listen sind nicht eingebaut – nutze bei Bedarf das Feld <strong>Notiz / eigene Kategorie</strong>.</p>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <p>The <strong>Rating</strong> column shows the read-only TMDB rating (<code>XX/100</code>). Dedicated watchlists or lending trackers are not included — use <strong>Note / custom category</strong> if needed.</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- SECTION 4 -->
-  <section class="card page-break" id="sec-4">
-    <h2>4. Bibliotheksverwaltung / Library Management</h2>
-
-    <h3>4.1 Einzelnen Film bearbeiten &amp; 4.2 Stapelbearbeitung / Edit Movie &amp; Bulk Action Bar</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <p><strong>Einzeln bearbeiten:</strong> Im Dialog <strong>Film bearbeiten</strong> kannst du Titel, Jahr, FSK, Genres, Regie, <strong>Sortierung (Regal-Fach)</strong>, <strong>Notiz / eigene Kategorie</strong>, Trigger-Häkchen (falsch-positive ausblenden), <strong>Eigene Trigger-Hinweise</strong>, manuellen <strong>DoesTheDogDie-Link</strong> und <strong>Trigger manuell geprüft</strong> anpassen.</p>
-        <p><strong>Stapelbearbeitung:</strong> Mehrere Filme anhaken → unten erscheinen <strong>Regal-Fach</strong> (inkl. <code>+ Eigenes Fach eingeben...</code>), <strong>FSK</strong>, <strong>Notiz</strong> (<code>Anhängen</code> / <code>Ersetzen</code>), <strong>Auswahl drucken / PDF</strong>, <strong>Änderungen anwenden</strong> und <strong>Trigger neu laden</strong>.</p>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <p><strong>Single edit:</strong> In <strong>Edit Movie</strong>, adjust title, year, FSK, genres, director, <strong>Shelf</strong>, <strong>Note / custom category</strong>, trigger checkboxes (hide false positives), <strong>Custom trigger notes</strong>, manual <strong>DoesTheDogDie link</strong>, and <strong>Triggers manually verified</strong>.</p>
-        <p><strong>Bulk Action Bar:</strong> Select multiple checkboxes → the bottom bar lets you batch-update <strong>Shelf</strong> (incl. <code>+ Enter custom shelf...</code>), <strong>FSK</strong>, <strong>Note</strong> (<code>Append</code> / <code>Replace</code>), <strong>Print / PDF selection</strong>, <strong>Apply changes</strong>, and <strong>Reload triggers</strong>.</p>
-      </div>
-    </div>
-    <div class="shot-box"><span class="shot-id">SC-09-edit-movie-and-bulk-bar</span><strong>Film bearbeiten &amp; Stapelbearbeitung / Edit movie &amp; bulk action bar</strong> — Callout: Trigger checkboxes, „Trigger manuell geprüft“, and bottom bulk bar controls.</div>
-
-    <h3>4.3 Regal-Fächer &amp; 4.4 Pflege-Aktionen / Shelves &amp; Maintenance</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <p><strong>Regal-Fächer:</strong> Unter <strong>Einstellungen → Sortierung &amp; Gruppierung</strong> lassen sich die 16 Standard-Fächer umbenennen, löschen (<code>×</code>) oder via <strong>+ Neues Fach hinzufügen</strong> erweitern.</p>
-        <p><strong>Pflege:</strong> <strong>Fehlende Infos neu suchen</strong>, <strong>Duplikate entfernen</strong> und <strong>Liste leeren</strong> (mit 10-Sekunden-Toast <strong>Rückgängig</strong>).</p>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <p><strong>Shelves:</strong> Under <strong>Settings → Sorting &amp; Grouping</strong>, click any of the 16 default shelves to rename, tap <code>×</code> to remove, or tap <strong>+ Add new shelf</strong>.</p>
-        <p><strong>Maintenance:</strong> <strong>Refetch missing info</strong>, <strong>Remove duplicates</strong>, and <strong>Clear list</strong> (with a 10-second <strong>Undo</strong> toast).</p>
-      </div>
-    </div>
-
-    <h3>4.5 Liste importieren (Smart-Import) / Importing Lists (Smart Import)</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <p>Tippe auf <strong>Liste importieren (.xlsx)</strong> (unterstützt <code>.xlsx</code>, <code>.xls</code>, <code>.csv</code>, <code>.txt</code>). Im Vorschau-Dialog wählst du <strong>API-Sparoptionen</strong> (TMDB/FSK nur für unvollständige Zeilen, DTDD optional, Duplikate überspringen), prüfst jede Zeile und startest mit <strong>Import starten</strong>.</p>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <p>Tap <strong>Import list (.xlsx)</strong> (supports <code>.xlsx</code>, <code>.xls</code>, <code>.csv</code>, <code>.txt</code>). In the preview dialog, toggle <strong>API saving options</strong> (TMDB/FSK only for incomplete rows, optional DTDD, skip duplicates), review rows, and tap <strong>Start import</strong>.</p>
-      </div>
-    </div>
-    <div class="shot-box"><span class="shot-id">SC-10-smart-import-preview</span><strong>Smart-Import-Vorschau / Smart Import preview dialog</strong> — Callout: 3 API-saving checkboxes, status column, and „Import starten / Start import“.</div>
-
-    <h3>4.6 Export &amp; Drucken / PDF (inkl. TMDB-Link &amp; QR-Code) / Export &amp; Print / PDF</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <ul>
-          <li>Formate: <code>Excel (.xlsx)</code>, <code>CSV (.csv, Semikolon)</code>, <code>Drucken / PDF</code>.</li>
-          <li>Bereich: <code>Alle Filme</code>, <code>Nur aktuell gefilterte Filme</code> oder <code>Nur ausgewählte Filme</code>.</li>
-          <li><strong>Druck- &amp; PDF-Optionen:</strong> Gruppierung, <strong>Poster-Vorschaubilder mitdrucken</strong> und <strong>TMDB-QR-Code mitdrucken</strong> (offline SVG-QR-Code; direkte TMDB-Filmseite oder automatischer <strong>TMDB-Suche</strong>-Fallback ohne gespeicherte TMDB-ID).</li>
-          <li><strong>Triggerwarnungen:</strong> Im Export/PDF erscheinen <strong>nur die 6 Hauptkategorien</strong> (ohne Zähler/Notizen) in der aktuellen App-Sprache.</li>
-        </ul>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <ul>
-          <li>Formats: <code>Excel (.xlsx)</code>, <code>CSV (.csv, semicolon)</code>, <code>Print / PDF</code>.</li>
-          <li>Scope: <code>All movies</code>, <code>Filtered movies only</code>, or <code>Selected movies only</code>.</li>
-          <li><strong>Print &amp; PDF Options:</strong> Grouping, <strong>Include poster thumbnails</strong>, and <strong>Include TMDB QR code</strong> (offline SVG QR code; opens direct TMDB movie page or falls back to <strong>TMDB Search</strong> when no TMDB ID is saved).</li>
-          <li><strong>Trigger warnings:</strong> Exports/PDFs show <strong>only the 6 main categories</strong> (no counts/extra notes) in the active app language.</li>
-        </ul>
-      </div>
-    </div>
-    <div class="shot-box"><span class="shot-id">SC-11-export-print-tmdb-qr</span><strong>Export- &amp; Druck-Konfigurator mit TMDB-QR-Code / Export &amp; Print Configurator with TMDB QR code</strong> — Callout: „Drucken / PDF“ selected, „TMDB-QR-Code mitdrucken“, „TMDB-Link“ column, and „Triggerwarnungen (6 Hauptkategorien)“.</div>
-
-    <h3>4.7 Sammlung sichern (.json) &amp; 4.8 Öffentlicher Lese-Link (/share/)</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <p><strong>Backup (.json V2):</strong> <strong>Sammlung speichern (.json)</strong> sichert alle Filme, Barcode-Zuordnungen und Regal-Fächer. Wegen <code>allowBackup="false"</code> unter Android unbedingt regelmässig sichern (oder Cloud-Sync aktivieren). Laden über <strong>Sammlung laden (.json)</strong>.</p>
-        <p><strong>Öffentlicher Lese-Link:</strong> Unter <strong>Gruppen &amp; Rechte</strong> erstellst du widerrufbare Lese-Links für <code>/share/</code> <span class="verify">[VERIFY: serverseitige Aktivierung via migration_002_features.sql]</span>.</p>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <p><strong>Backup (.json V2):</strong> <strong>Save collection (.json)</strong> backs up movies, barcode mappings, and shelf categories. Because Android sets <code>allowBackup="false"</code>, back up regularly (or use Cloud Sync). Restore via <strong>Load collection (.json)</strong>.</p>
-        <p><strong>Public read-only link:</strong> Inside <strong>Groups &amp; Permissions</strong>, create revocable <code>/share/</code> links <span class="verify">[VERIFY: server activation via migration_002_features.sql]</span>.</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- SECTION 5 -->
-  <section class="card page-break" id="sec-5">
-    <h2>5. Einstellungen, Datenschutz &amp; Fehlerbehebung / Settings, Privacy &amp; Troubleshooting</h2>
-
-    <h3>5.1 Übersicht aller Einstellungen / Overview of All Settings</h3>
-    <div class="table-scroll">
-      <table>
-        <thead><tr><th>Bereich / Section</th><th>Einstellung (DE)</th><th>Setting (EN)</th><th>Standard / Default</th></tr></thead>
-        <tbody>
-          <tr><td>Erscheinungsbild / Appearance</td><td><code>Sprache / Language:</code> · <code>Design:</code></td><td><code>Language:</code> · <code>Theme:</code></td><td><code>de-CH</code> · <code>auto</code></td></tr>
-          <tr><td>Sortierung &amp; Gruppierung</td><td><code>Regal-Fächer</code> · <code>Standard-Sortierung</code> · <code>Standard-Gruppierung</code> · <code>Unbekannte FSK sortieren</code> · <code>Sortiersprache</code></td><td><code>Shelves</code> · <code>Default sort</code> · <code>Default grouping</code> · <code>Sort unknown FSK</code> · <code>Sort locale</code></td><td>16 Fächer · <code>title-asc</code> · keine · <code>end</code> · <code>de</code></td></tr>
-          <tr><td>Import &amp; Export</td><td><code>Automatisch sortieren</code> · <code>Erste Zeile überspringen</code> · <code>Import-Spalte</code> · <code>Export-Bereich</code> · <code>Export-Sortierung</code> · <code>Bei Duplikaten</code></td><td><code>Auto sort</code> · <code>Skip header</code> · <code>Import column</code> · <code>Export scope</code> · <code>Export sort</code> · <code>On duplicates</code></td><td>An · Aus · Spalte A · Alle · <code>title-asc</code> · Überspringen</td></tr>
-          <tr><td>API &amp; Leistung</td><td><code>Bevorzugte Datenquelle</code> · <code>Pause (ms)</code> · <code>FSK auto-nachsuchen</code> · <code>Trailer anzeigen</code></td><td><code>Preferred data source</code> · <code>Delay (ms)</code> · <code>Auto-refetch FSK</code> · <code>Show trailers</code></td><td><code>auto</code> · <code>300ms</code> · Aus · An</td></tr>
-          <tr><td>Entwickler-Protokoll</td><td><code>Request/Response-Terminal anzeigen</code></td><td><code>Show Request/Response terminal</code></td><td>Aus</td></tr>
-          <tr><td>DoesTheDogDie &amp; Cache</td><td><code>Max. Anfragen/Min.</code> · <code>Max. Anfragen/Monat</code> · <code>Monatszähler zurücksetzen</code> · <code>Übersetzungscache (.json)</code></td><td><code>Max req/min</code> · <code>Max req/month</code> · <code>Reset counter</code> · <code>Translation cache (.json)</code></td><td><code>10/Min.</code> · <code>1000/Monat</code></td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="shot-box"><span class="shot-id">SC-12-settings-dtdd-cache</span><strong>Einstellungen, DTDD-Limits &amp; Übersetzungscache / Settings, DTDD limits &amp; translation cache</strong> — Callout: Appearance, Shelf categories, DoesTheDogDie usage status, and translation cache buttons.</div>
-
-    <h3>5.2 Datenschutz, Verschlüsselung &amp; Kontolöschung / Privacy, Encryption &amp; Account Deletion</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <ul>
-          <li><strong>Keine Werbung, kein Tracking.</strong></li>
-          <li><strong>Verschlüsselung:</strong> HTTPS/TLS über Cloudflare Workers; im Cloud-Sync <strong>AES-GCM</strong> (Daten), <strong>HMAC-SHA256</strong> (Suchindizes), <strong>PBKDF2</strong> (Passwörter &amp; Recovery-Codes).</li>
-          <li><strong>Externe Dienste:</strong> Cloudflare Workers/D1, TMDB, DoesTheDogDie, Wikidata/Wikipedia, Google Fonts (<em>Inter</em>), Open Products/Food Facts (EAN), YouTube (bei Trailer-Klick). Excel &amp; TMDB-QR entstehen <strong>rein lokal</strong>.</li>
-          <li><strong>Konto löschen:</strong> In der App unter <strong>Konto → Konto dauerhaft löschen</strong> oder im Browser unter <code>filmsammlung.github.io/delete-account/</code>.</li>
-        </ul>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <ul>
-          <li><strong>No ads, no tracking.</strong></li>
-          <li><strong>Encryption:</strong> HTTPS/TLS via Cloudflare Workers; Cloud Sync uses <strong>AES-GCM</strong> (data), <strong>HMAC-SHA256</strong> (lookup indexes), and <strong>PBKDF2</strong> (passwords &amp; recovery codes).</li>
-          <li><strong>External services:</strong> Cloudflare Workers/D1, TMDB, DoesTheDogDie, Wikidata/Wikipedia, Google Fonts (<em>Inter</em>), Open Products/Food Facts (EAN), YouTube (when you tap a trailer). Excel &amp; TMDB QR codes are created <strong>100% locally</strong>.</li>
-          <li><strong>Delete account:</strong> In the app via <strong>Account → Permanently delete account</strong>, or in the browser at <code>filmsammlung.github.io/delete-account/</code>.</li>
-        </ul>
-      </div>
-    </div>
-
-    <h3>5.3 FAQ &amp; Fehlerbehebung / FAQ &amp; Troubleshooting</h3>
-    <div class="table-scroll">
-      <table>
-        <thead><tr><th>Problem</th><th>🇩🇪 Lösung (de-CH)</th><th>🇬🇧 Solution (en)</th></tr></thead>
-        <tbody>
-          <tr><td><strong>Film nicht gefunden</strong></td><td>Jahr in Klammern anfügen oder <strong>Direkter TMDB-Link</strong> nutzen.</td><td>Add year in brackets or use <strong>Direct TMDB Link</strong>.</td></tr>
-          <tr><td><strong>FSK unbekannt</strong></td><td><strong>Fehlende Infos neu suchen</strong> oder manuell unter <strong>Film bearbeiten</strong> setzen.</td><td>Tap <strong>Refetch missing info</strong> or set manually in <strong>Edit Movie</strong>.</td></tr>
-          <tr><td><strong>DTDD-Limit (429) / Monatslimit</strong></td><td>Kurz warten, Limit/Min. senken, API-Sparoptionen beim Import nutzen <span class="verify">[VERIFY: Server-Limits]</span>.</td><td>Wait briefly, lower req/min, use API-saving import options <span class="verify">[VERIFY: server caps]</span>.</td></tr>
-          <tr><td><strong>Nur-Lesen-Modus</strong></td><td>Rolle ist <strong>Viewer</strong>. Group Head fragen oder zu <strong>Persönliche Cloud</strong> wechseln.</td><td>Role is <strong>Viewer</strong>. Ask Group Head or switch to <strong>Personal cloud</strong>.</td></tr>
-          <tr><td><strong>HTTP 401 / 403 / 404 / 409 / 410</strong></td><td><code>401</code> Login/Sitzung, <code>403</code> Rechte, <code>404</code> abgelaufen, <code>409</code> Name vergeben, <code>410</code> Code erschöpft. Status: <code>/#status</code>.</td><td><code>401</code> auth/session, <code>403</code> rights, <code>404</code> expired, <code>409</code> taken, <code>410</code> max uses. Status: <code>/#status</code>.</td></tr>
-          <tr><td><strong>Passwort vergessen</strong></td><td>Mit 20-stelligem <strong>Recovery-Code</strong> zurücksetzen.</td><td>Reset using your 20-character <strong>recovery code</strong>.</td></tr>
-          <tr><td><strong>Kein QR-Code im PDF</strong></td><td>Format <strong>Drucken / PDF</strong> wählen und <strong>TMDB-QR-Code mitdrucken</strong> aktivieren.</td><td>Choose <strong>Print / PDF</strong> format and check <strong>Include TMDB QR code</strong>.</td></tr>
-          <tr><td><strong>Veraltete Web-Version</strong></td><td>Hart neu laden / Tab schliessen &amp; neu öffnen (Cache <code>filmsammlung-app-v17</code>).</td><td>Hard refresh or reopen tab (cache <code>filmsammlung-app-v17</code>).</td></tr>
-          <tr><td><strong>Kamera startet im Browser nicht</strong></td><td>Kamera-Scan nur in der <strong>Android-APK</strong>; im Browser manuell eingeben.</td><td>Camera scan is <strong>Android APK</strong> only; enter manually on web.</td></tr>
-          <tr><td><strong>APK „Update failed“</strong></td><td>Gleiche Signatur prüfen <span class="verify">[VERIFY: Quelle/Signatur]</span>, vorher <code>.json</code> sichern, Speicher prüfen.</td><td>Check matching signing key <span class="verify">[VERIFY: source/signing]</span>, export <code>.json</code>, check free storage.</td></tr>
-        </tbody>
-      </table>
-    </div>
-
-    <h3>5.4 Support &amp; Kontakt / Support &amp; Contact</h3>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <p><strong>E-Mail:</strong> <code>filmsammlung@bluewin.ch</code> · <strong>Cloud-Status:</strong> <code>filmsammlung.github.io/#status</code> · <strong>Datenschutz:</strong> <code>filmsammlung.github.io/privacy/</code> · <strong>Konto löschen:</strong> <code>filmsammlung.github.io/delete-account/</code> (Bearbeitung spätestens innert 30 Tagen).</p>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <p><strong>Email:</strong> <code>filmsammlung@bluewin.ch</code> · <strong>Cloud Status:</strong> <code>filmsammlung.github.io/#status</code> · <strong>Privacy:</strong> <code>filmsammlung.github.io/privacy/</code> · <strong>Delete account:</strong> <code>filmsammlung.github.io/delete-account/</code> (processed within 30 days max).</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- SECTION 6 -->
-  <section class="card page-break" id="sec-6">
-    <h2>6. Anhang: Checkliste für Screenshots / Appendix: Screenshot Capture Checklist</h2>
-    <div class="pair">
-      <div class="col col-de">
-        <span class="lang-tag tag-de">DE · de-CH</span>
-        <p><strong>Vorgaben:</strong> Android-Rahmen (<code>1080×2400</code>) für APK, Desktop-Browser (<code>1440×900</code>) ohne Tabs/Lesezeichen für Web. Standard: <strong>Hell (Light)</strong>; optional Dunkel (Dark). <strong>Schwärzen:</strong> Benutzernamen, Konto-IDs, Recovery-Codes, Einladungscodes/-Links, Share-Tokens, persönliche Notizen &amp; E-Mail-Benachrichtigungen.</p>
-      </div>
-      <div class="col col-en">
-        <span class="lang-tag tag-en">EN</span>
-        <p><strong>Standards:</strong> Android frame (<code>1080×2400</code>) for APK, desktop browser (<code>1440×900</code>) without tabs/bookmarks for web. Default: <strong>Light</strong>; optional Dark. <strong>Redact:</strong> usernames, account IDs, recovery codes, invite codes/links, share tokens, private notes, and email notifications.</p>
-      </div>
-    </div>
-
-    <div class="table-scroll">
-      <table>
-        <thead>
-          <tr><th>ID</th><th>Bildschirm / Screen</th><th>Gerät / Frame</th><th>Auflösung</th><th>Modus</th><th>Schwärzen / Redact</th><th>Zustand / State</th></tr>
-        </thead>
-        <tbody>
-          <tr><td><code>SC-01-language-onboarding</code></td><td>Sprache wählen (Erststart)</td><td>Android + Desktop</td><td>1080×2400 / 1440×900</td><td>Light</td><td>—</td><td>Ohne gespeichertes <code>filmsammlung_lang</code></td></tr>
-          <tr><td><code>SC-02-overview-home</code></td><td>Hauptansicht (6–10 Filme)</td><td>Android + Desktop</td><td>1080×2400 / 1440×900</td><td>Light &amp; Dark</td><td>Persönliche Notizen</td><td>FSK-Legende, Eingabe, Filter, Liste</td></tr>
-          <tr><td><code>SC-03-barcode-scan-dialog</code></td><td>Barcode / QR-Code Dialog</td><td>Android</td><td>1080×2400</td><td>Light</td><td>—</td><td>Stapel-Scan an, <code>1 gescannt</code></td></tr>
-          <tr><td><code>SC-04-filter-sort-trigger-exclude</code></td><td>Filter, Sort &amp; Trigger ausschliessen</td><td>Desktop (+ Mobile)</td><td>1440×900</td><td>Light</td><td>—</td><td>Trigger-Filter aufgeklappt, 1–2 Chips aktiv</td></tr>
-          <tr><td><code>SC-05-movie-description-trailer</code></td><td>Filmbeschreibung mit Trailer</td><td>Android + Desktop</td><td>1080×2400 / 1440×900</td><td>Light</td><td>—</td><td>Poster, Handlung, FSK, YouTube-Trailer</td></tr>
-          <tr><td><code>SC-06-trigger-details-dialog</code></td><td>Triggerwarnungen Details</td><td>Android</td><td>1080×2400</td><td>Light &amp; Dark</td><td>—</td><td>Kategorie + Einzel-Karten sichtbar</td></tr>
-          <tr><td><code>SC-07-random-movie-and-widget</code></td><td>Zufallsfilm &amp; Android-Widget</td><td>Android</td><td>1080×2400</td><td>Light</td><td>Wallpaper-Infos</td><td>Dialog + Startbildschirm-Widget</td></tr>
-          <tr><td><code>SC-08-missing-series-parts</code></td><td>Fehlende Filmreihen-Teile</td><td>Desktop (+ Mobile)</td><td>1440×900</td><td>Light</td><td>—</td><td>Mind. 1 unvollständige Reihe</td></tr>
-          <tr><td><code>SC-09-edit-movie-and-bulk-bar</code></td><td>Bearbeiten &amp; Stapelbearbeitung</td><td>Desktop</td><td>1440×900</td><td>Light</td><td>Eigene Notizen</td><td>2 Filme markiert + Edit-Dialog</td></tr>
-          <tr><td><code>SC-10-smart-import-preview</code></td><td>Smart-Import-Vorschau</td><td>Desktop</td><td>1440×900</td><td>Light</td><td>Dateipfade</td><td>Duplikat + unvollständige Zeile</td></tr>
-          <tr><td><code>SC-11-export-print-tmdb-qr</code></td><td>Export/PDF + TMDB-QR</td><td>Desktop</td><td>1440×900</td><td>Light</td><td>—</td><td>PDF-Modus, QR an, TMDB-Link an</td></tr>
-          <tr><td><code>SC-12-settings-dtdd-cache</code></td><td>Einstellungen (DTDD &amp; Cache)</td><td>Desktop (+ Mobile)</td><td>1440×900</td><td>Light</td><td>—</td><td>Aufgeklappt, Fokus auf DTDD/Cache</td></tr>
-          <tr><td><code>SC-13-account-recovery-code</code></td><td>Konto &amp; Recovery-Code</td><td>Android / Desktop</td><td>1080×2400 / 1440×900</td><td>Light</td><td><strong>Recovery-Code, User, ID</strong></td><td>Warnbanner sichtbar, Testkonto</td></tr>
-          <tr><td><code>SC-14-groups-invites-share</code></td><td>Gruppen, Invites &amp; <code>/share/</code></td><td>Desktop</td><td>1440×900</td><td>Light</td><td><strong>Code, Namen, Token</strong></td><td>Demo-Gruppe + 1 offene Einladung</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <footer class="footer">
-    Filmsammlung — Zweisprachiges Benutzerhandbuch (de-CH / en) · Erstellt auf Basis des aktuellen Quellcodes · Stand 2026-12-21<br>
-    Standalone offline HTML — zum Speichern als PDF einfach oben auf <strong>Drucken / Save PDF</strong> klicken.
-  </footer>
-</div>
-
-<script>
-function setView(mode) {
-  document.body.setAttribute('data-view', mode);
-  ['both', 'de', 'en'].forEach(function (k) {
-    var btn = document.getElementById('btn-view-' + k);
-    if (btn) btn.classList.toggle('active', k === mode);
-  });
-}
-</script>
+</div><ul><li>![Systemarchitektur / System Architecture](assets/architecture-overview.svg)</li><li>![Navigationskarte / Navigation Map](assets/navigation-map.svg)</li><li>![Kernablauf / Core Workflow](assets/workflow-diagram.svg)</li><li>![6 Triggerwarnungs-Kategorien / 6 Trigger Warning Categories](assets/trigger-categories.svg)</li></ul><h2>1. Überblick &amp; Systemvoraussetzungen / Overview &amp; System Requirements</h2><h3>1.1 Was ist Filmsammlung? / What is Filmsammlung?</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td><strong>Filmsammlung</strong> hilft dir, deine physische (DVD, Blu-ray) und digitale Sammlung von Filmen und TV-Serien übersichtlich zu verwalten. Nach Eingabe eines Titels oder TMDB-Links ruft die App automatisch Jahr, <strong>FSK-Freigabe</strong> (<code>FSK 0</code>, <code>FSK 6</code>, <code>FSK 12</code>, <code>FSK 16</code>, <code>FSK 18</code>, <code>Keine FSK</code> oder <code>Unbekannt</code>), Genres, Regie / Creator, Laufzeit, Poster, TMDB-Bewertung sowie Community-Triggerwarnungen von <strong>DoesTheDogDie</strong> ab. Einträge ohne TMDB-Treffer lassen sich zudem komplett <strong>manuell erfassen</strong> und später verknüpfen.</td><td><strong>Filmsammlung</strong> helps you organize your physical (DVD, Blu-ray) and digital collection of movies and TV series. After you enter a title or TMDB link, the app automatically looks up the release year, <strong>FSK age rating</strong> (<code>FSK 0</code>, <code>FSK 6</code>, <code>FSK 12</code>, <code>FSK 16</code>, <code>FSK 18</code>, <code>No FSK</code>, or <code>Unknown</code>), genres, director / creator, runtime, poster, TMDB rating, and community trigger warnings from <strong>DoesTheDogDie</strong>. Titles without a TMDB match can also be <strong>added manually</strong> and linked later.</td></tr><tr><td>Die Oberfläche lässt sich sofort zwischen <strong>Deutsch (Schweiz)</strong> (<code>de-CH</code>) und <strong>English</strong> (<code>en</code>) umschalten. Die App funktioniert nach dem Prinzip <strong>lokal-zuerst</strong>: Ohne Konto bleiben alle Einträge direkt auf deinem Gerät. Ein Cloud-Sync-Konto ist optional.</td><td>The interface switches instantly between <strong>Deutsch (Schweiz)</strong> (<code>de-CH</code>) and <strong>English</strong> (<code>en</code>). The app is <strong>local-first</strong>: without an account, all entries stay on your device. A Cloud Sync account is optional.</td></tr></tbody></table><div class="screenshot-box"><strong>[SCREENSHOT: SC-02-overview-home]</strong> Hauptansicht Filmsammlung / Main Filmsammlung screen<br><span class="sc-notes">Callout: Header with FSK legend (0–18), &quot;Filme hinzufügen / Add Movies&quot;, &quot;Manuell hinzufügen / Add Manually&quot;, &quot;Filtern &amp; Sortieren / Filter &amp; Sort&quot;, stats bar incl. &quot;ohne Triggerwarnungen&quot;, and &quot;Filmliste / Movie List&quot;.</span></div><h3>1.2 Web-App vs. Android-App (APK) / Web App vs. Android App (APK)</h3><table><thead><tr><th>Funktion / Feature</th><th>Android-App (APK)</th><th>Web-App (<code>/app/</code>)</th></tr></thead><tbody><tr><td>Filmliste, TV-Serien, manuelle Einträge, Filter, Sortierung, Export (.xlsx/.csv/.json), Druck/PDF + TMDB-QR</td><td>Ja / Yes</td><td>Ja / Yes</td></tr><tr><td>Optionales Cloud-Sync-Konto, Gruppen &amp; <code>/share/</code></td><td>Ja / Yes</td><td>Ja / Yes</td></tr><tr><td><strong>Barcode &amp; QR scannen</strong> (Kamera)</td><td>Nativer Kamera-Scanner (Google Play Services ML Kit, ohne Kamera-Berechtigung) / Native camera scanner (no camera permission needed)</td><td>Manueller Dialog für Code-/Titel-Eingabe / Manual entry dialog for code or title</td></tr><tr><td><strong>Trigger-Check im Hintergrund</strong></td><td>Läuft weiter als Android-Hintergrunddienst mit Fortschritts-Benachrichtigung &amp; Taste <strong>Stoppen</strong> / Runs as a foreground service with notification &amp; <strong>Stop</strong> button</td><td>Läuft als Banner oben in der Liste, solange der Tab offen bleibt / Runs inline in a banner while the tab remains open</td></tr><tr><td><strong>Startbildschirm-Widget (<code>Zufallsfilm</code>)</strong></td><td>Vorhanden / Available</td><td>Nicht verfügbar / Not available</td></tr><tr><td><strong>App Links / Deep Links</strong> (<code>filmsammlung://join</code>, <code>/invite/</code>)</td><td>Öffnet direkt in der App / Opens directly in app</td><td>Öffnet <code>/app/?code=...</code> im Browser / Opens <code>/app/?code=...</code> in browser</td></tr><tr><td>Offline-Cache (Service Worker)</td><td>Eingebundene Web-Assets + Cache (<code>filmsammlung-app-v24</code>) / Bundled assets + cache</td><td>App-Shell (<code>filmsammlung-app-v24</code>) &amp; Poster-Cache (max. 600 Bilder)</td></tr></tbody></table><h3>1.3 Systemvoraussetzungen / System Requirements</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>- <strong>Android-App (APK):</strong> Android <strong>7.0</strong> (<code>minSdk 24</code>) oder neuer; Zielversion Android <strong>16</strong> (<code>targetSdk 36</code>). Für den integrierten Barcode-/QR-Scanner werden Google Play Services benötigt <span class="verify-pill">[VERIFY: Verhalten auf Geräten ohne Google Play Services]</span>.<br>- <strong>Web-App:</strong> Aktueller Browser auf Desktop oder Mobilgerät (z. B. Chrome, Edge, Firefox, Safari) mit aktiviertem JavaScript und <code>localStorage</code> <span class="verify-pill">[VERIFY: offizielle Mindestversionen der Browser]</span>.<br>- <strong>iOS / macOS / Windows / Linux:</strong> Keine native App; Nutzung über die Web-App im Browser <span class="verify-pill">[VERIFY: keine native iOS-App im Repository]</span>.<br>- <strong>Internetverbindung:</strong> Erforderlich für TMDB-, Wikidata-, DoesTheDogDie-, Übersetzungs- und Cloud-Sync-Abrufe sowie Trailer. Bereits gespeicherte Einträge, Filter, <code>.json</code>-Backups und Offline-Exports funktionieren auch ohne Internet.</td><td>- <strong>Android App (APK):</strong> Android <strong>7.0</strong> (<code>minSdk 24</code>) or newer; target version Android <strong>16</strong> (<code>targetSdk 36</code>). Google Play Services are required for the built-in barcode/QR scanner <span class="verify-pill">[VERIFY: behavior on devices without Google Play Services]</span>.<br>- <strong>Web App:</strong> Modern desktop or mobile browser (e.g., Chrome, Edge, Firefox, Safari) with JavaScript and <code>localStorage</code> enabled <span class="verify-pill">[VERIFY: official minimum browser versions]</span>.<br>- <strong>iOS / macOS / Windows / Linux:</strong> No native app; use the Web App in a browser <span class="verify-pill">[VERIFY: no native iOS app in repository]</span>.<br>- <strong>Internet connection:</strong> Required for TMDB, Wikidata, DoesTheDogDie, translation, Cloud Sync, and trailer lookups. Saved entries, filters, <code>.json</code> backups, and offline exports also work without internet.</td></tr><tr><td><strong>Android-Berechtigungen (minimal):</strong> <code>INTERNET</code>, <code>FOREGROUND_SERVICE</code>, <code>FOREGROUND_SERVICE_DATA_SYNC</code>, <code>POST_NOTIFICATIONS</code> (Fortschritt beim Trigger-Check), <code>WAKE_LOCK</code>. <strong>Keine</strong> Kamera- oder Speicher-Berechtigung erforderlich (Dateiauswahl erfolgt über den System-Dateipicker).</td><td><strong>Android permissions (minimal):</strong> <code>INTERNET</code>, <code>FOREGROUND_SERVICE</code>, <code>FOREGROUND_SERVICE_DATA_SYNC</code>, <code>POST_NOTIFICATIONS</code> (for Trigger Check progress), <code>WAKE_LOCK</code>. <strong>No</strong> camera or broad storage permission required (file selection uses the system picker).</td></tr></tbody></table><h3>1.4 Konten, Cloud-Sync &amp; Offline-Betrieb / Accounts, Cloud Sync &amp; Offline Mode</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>- <strong>Ohne Konto (Nur lokal):</strong> Alle Filme, Serien, Regal-Fächer, Einstellungen, Übersetzungen und EAN-Zuordnungen werden lokal im App-/Browser-Speicher abgelegt.<br>- <strong>Mit optionalem Konto (Persönliche Cloud):</strong> Synchronisiert deine Sammlung automatisch zwischen mehreren Geräten – <strong>ohne</strong> Google-Konto und <strong>ohne</strong> E-Mail-Adresse.<br>- <strong>Mit Gruppe:</strong> Teile eine gemeinsame Sammlung mit anderen Personen über einen 8-stelligen Einladungscode oder Einladungs-Link (mit Rollenrechten).</td><td>- <strong>Without an account (Local only):</strong> All movies, series, shelves, settings, translations, and EAN mappings are stored locally on your device/browser.<br>- <strong>With an optional account (Personal cloud):</strong> Automatically syncs your collection across multiple devices — <strong>no</strong> Google account and <strong>no</strong> email address required.<br>- <strong>With a group:</strong> Share a collaborative collection via an 8-character invite code or invite link with role-based permissions.</td></tr></tbody></table><h3>1.5 Funktionsabgrenzung (nicht enthalten) / Features Not Included</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>Um nichts Falsches zu versprechen: Folgende Funktionen sind <strong>derzeit nicht</strong> in Filmsammlung enthalten:<br>- Keine <strong>Watchlists / Merklisten</strong> (z. B. «Noch zu sehen»)<br>- Keine <strong>Verleih-Verwaltung</strong> (ausgeliehene Discs / Rückgabedatum)<br>- Keine <strong>persönlichen Sternebewertungen</strong> (angezeigt wird nur die TMDB-Bewertung als <code>XX/100</code>)<br>- Keine <strong>TV-Episoden- oder Staffel-Fortschrittsverwaltung</strong> (TV-Serien können als gesamte Einträge via <code>/tv/</code>-Link, Suche oder manuell verwaltet werden)<br>- Tipp: Für eigene Hinweise wie «Verliehen an …» oder «Bald schauen» kannst du das Feld <strong>Notiz / eigene Kategorie</strong> im Dialog <strong>Eintrag bearbeiten</strong> nutzen.</td><td>To stay accurate, the following features are <strong>not currently</strong> part of Filmsammlung:<br>- No <strong>watchlists</strong> (e.g., "To Watch")<br>- No <strong>lending tracker</strong> (borrowed discs / due dates)<br>- No <strong>personal editable star ratings</strong> (only the read-only TMDB rating is shown as <code>XX/100</code>)<br>- No <strong>TV episode or season progress tracking</strong> (TV series can be stored as whole entries via <code>/tv/</code> link, search, or manual entry)<br>- Tip: As a workaround for notes like "Lent to …" or "Watch soon", use the <strong>Note / custom category</strong> field inside <strong>Edit Entry</strong>.</td></tr></tbody></table><h2>2. Erste Schritte / Getting Started</h2><h3>2.1 Erststart &amp; Sprachauswahl / First Run &amp; Language Selection</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>Beim allerersten Start öffnet sich der Dialog <strong>Sprache wählen · Choose language</strong>:<br>1. Wähle <strong>Deutsch (Schweiz)</strong> (<code>de-CH · Standard</code>) oder <strong>English</strong> (<code>en · International</code>).<br>2. Tippe auf <strong>Weiter</strong> (oder <strong>Überspringen</strong>, um <code>de-CH</code> zu behalten).<br>3. Du kannst die Sprache jederzeit später unter <strong>Einstellungen → Erscheinungsbild → Sprache / Language:</strong> ändern. Sie wird sofort gespeichert und übersetzt auch die Filter, Trigger-Kategorien und Druck-/Export-Spalten.</td><td>On your very first launch, the <strong>Sprache wählen · Choose language</strong> dialog appears:<br>1. Choose <strong>Deutsch (Schweiz)</strong> (<code>de-CH · Standard</code>) or <strong>English</strong> (<code>en · International</code>).<br>2. Tap <strong>Continue</strong> (or <strong>Skip (keep de-CH)</strong> to keep <code>de-CH</code>).<br>3. You can change the language anytime later under <strong>Settings → Appearance → Language:</strong>. Changes save immediately and also update filters, trigger categories, and print/export headers.</td></tr></tbody></table><div class="screenshot-box"><strong>[SCREENSHOT: SC-01-language-onboarding]</strong> Sprachauswahl beim Erststart / First-run language onboarding<br><span class="sc-notes">Callout: Highlight &quot;Deutsch (Schweiz)&quot;, &quot;English&quot;, &quot;Überspringen / Skip&quot;, and &quot;Weiter / Continue&quot;.</span></div><h3>2.2 Optionales Cloud-Sync-Konto erstellen / Creating an Optional Cloud Sync Account</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>Scrolle ganz nach unten zum Bereich <strong>Konto &amp; Cloud-Sync</strong> und tippe auf die Kopfzeile, um ihn aufzuklappen.<br>1. Tippe auf <strong>Konto erstellen</strong> (bzw. im Dialog <strong>Konto &amp; Anmeldung</strong> auf den Tab <strong>Neues Konto</strong>).<br>2. Gib <strong>Dein Name</strong> ein.<br>3. Optional kannst du direkt einen <strong>Benutzername</strong> (<code>3–24 Zeichen</code>, <code>A–Z, 0–9, _ . -</code>) und ein <strong>Passwort</strong> (mindestens 8 Zeichen) festlegen.<br>4. Tippe auf <strong>Konto erstellen</strong>.<br>5. <strong>Wichtig — Recovery-Code sichern:</strong> Dir wird sofort ein 20-stelliger Recovery-Code angezeigt (<code>XXXX-XXXX-XXXX-XXXX-XXXX</code>). Kopiere und bewahre ihn sicher auf. Ohne E-Mail oder Google-Konto ist er deine einzige Wiederherstellungsmöglichkeit, falls du dein Passwort vergisst.</td><td>Scroll down to <strong>Account &amp; Cloud Sync</strong> and tap the header to expand it.<br>1. Tap <strong>Create account</strong> (or open the <strong>New account</strong> tab inside <strong>Account &amp; Sign In</strong>).<br>2. Enter <strong>Your name</strong>.<br>3. Optionally set a <strong>Username</strong> (<code>3–24 characters</code>, <code>A–Z, 0–9, _ . -</code>) and a <strong>Password</strong> (at least 8 characters).<br>4. Tap <strong>Create account</strong>.<br>5. <strong>Important — save your recovery code:</strong> A 20-character recovery code (<code>XXXX-XXXX-XXXX-XXXX-XXXX</code>) is shown immediately. Copy and store it safely. Without email or Google sign-in, it is your only way to recover your account if you forget your password.</td></tr></tbody></table><div class="screenshot-box"><strong>[SCREENSHOT: SC-13-account-recovery-code]</strong> Konto erstellt &amp; Recovery-Code / Account created &amp; recovery code<br><span class="sc-notes">Callout: Highlight the warning box &quot;Recovery-Code unbedingt sichern! / Save your recovery code!&quot;. REDACT actual recovery code, username, and account ID!</span></div><h3>2.3 Anmelden, Passwort &amp; Recovery-Code / Signing In, Password &amp; Recovery Code</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>Öffne <strong>Konto &amp; Cloud-Sync → Anmelden</strong> (Tab <strong>Anmelden</strong>):<br>- <strong>Mit Benutzername &amp; Passwort anmelden:</strong> Benutzername und Passwort eingeben.<br>- <strong>Mit Recovery-Code anmelden:</strong> Recovery-Code einfügen und <strong>Mit Recovery-Code anmelden</strong> tippen.<br>- <strong>Passwort / Benutzername / Name per Recovery-Code ändern:</strong> Klappe diesen Bereich unterhalb der Anmeldung auf, gib deinen Recovery-Code sowie mindestens ein neues Feld ein und tippe auf <strong>Kontodaten mit Recovery-Code aktualisieren</strong>.<br>- <strong>Abmelden:</strong> Im geöffneten Dialog <strong>Konto</strong> tippst du auf <strong>Abmelden (dieses Gerät)</strong>. Deine lokalen Einträge bleiben auf dem Gerät erhalten.</td><td>Open <strong>Account &amp; Cloud Sync → Sign in</strong> (<strong>Sign in</strong> tab):<br>- <strong>Sign in with username &amp; password:</strong> Enter both fields.<br>- <strong>Sign in with recovery code:</strong> Paste your recovery code and tap <strong>Sign in with recovery code</strong>.<br>- <strong>Reset password / username / name with recovery code:</strong> Expand this section below the sign-in forms, enter your recovery code plus at least one updated field, and tap <strong>Update account with recovery code</strong>.<br>- <strong>Sign out:</strong> Inside the <strong>Account</strong> dialog, tap <strong>Sign out (this device)</strong>. Your local entries remain on the device.</td></tr></tbody></table><h3>2.4 Gruppen, Einladungen &amp; Rollen / Groups, Invites &amp; Roles</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>Tippe unter <strong>Konto &amp; Cloud-Sync</strong> auf <strong>Gruppen &amp; Rechte</strong>, um gemeinsame Listen zu verwalten:<br>- <strong>Neue Gruppe erstellen (als Group Head):</strong> Gruppennamen eingeben (z. B. <em>Familie Filmsammlung</em>). Optional <strong>Aktuelle X Filme direkt hochladen</strong> anhaken und <strong>Gruppe erstellen</strong> tippen.<br>- <strong>Gruppe per Code oder Link beitreten:</strong> Einen 8-stelligen Code oder einen <code>https://filmsammlung.github.io/invite/...</code>-Link einfügen und <strong>Beitreten</strong> tippen. Auf Android öffnen Einladungs-Links dank Deep Link (<code>filmsammlung://join</code>) direkt die App.<br>- <strong>Zurück zur persönlichen Cloud:</strong> Tippe jederzeit auf <strong>Zurück zur persönlichen Cloud (ohne Gruppe)</strong>.<br>- <strong>Einladungscode erstellen:</strong> Wähle <strong>Standard-Rolle</strong>, <strong>Gültigkeit</strong> (<code>24 Stunden</code>, <code>7 Tage</code>, <code>30 Tage</code>) und <strong>Max. Nutzungen</strong> (<code>Unbegrenzt</code>, <code>1 Mal</code>, <code>5 Mal</code>, <code>10 Mal</code>) und tippe auf <strong>Einladungscode generieren</strong>.<br>- <strong>Neue Änderungen:</strong> Wenn jemand anderes die Gruppe bearbeitet hat, erscheint <strong>Neue Änderungen – Aktualisieren</strong>.</td><td>Tap <strong>Groups &amp; Permissions</strong> under <strong>Account &amp; Cloud Sync</strong> to manage shared lists:<br>- <strong>Create new group (as Group Head):</strong> Enter a name (e.g., <em>Family Movie Collection</em>). Optionally check <strong>Upload current X movies right away</strong> and tap <strong>Create group</strong>.<br>- <strong>Join group by code or link:</strong> Paste an 8-character code or <code>https://filmsammlung.github.io/invite/...</code> link and tap <strong>Join</strong>. On Android, invite links open directly in the app via deep link (<code>filmsammlung://join</code>).<br>- <strong>Personal cloud:</strong> Tap <strong>Back to personal cloud (no group)</strong> at any time.<br>- <strong>Create invite code:</strong> Choose <strong>Default role</strong>, <strong>Validity</strong> (<code>24 hours</code>, <code>7 days</code>, <code>30 days</code>), and <strong>Max uses</strong> (<code>Unlimited</code>, <code>1 time</code>, <code>5 times</code>, <code>10 times</code>), then tap <strong>Generate invite code</strong>.<br>- <strong>Remote updates:</strong> When someone else edits the group, <strong>New changes – Refresh</strong> appears.</td></tr></tbody></table><p class="sublabel">Rollenübersicht / Role Overview:</p><table><thead><tr><th>Rolle / Role</th><th>Rechte (DE)</th><th>Permissions (EN)</th></tr></thead><tbody><tr><td><strong>Group Head</strong></td><td>Volle Rechte: Gruppe umbenennen, löschen, Einladungen &amp; Rollen verwalten, Einträge bearbeiten</td><td>Full control: rename/delete group, manage invites &amp; roles, edit entries</td></tr><tr><td><strong>Co-Head</strong></td><td>Stellvertretende Verwaltung &amp; Einträge bearbeiten <span class="verify-pill">[VERIFY: exakte Server-Rechte gegenüber Group Head]</span></td><td>Deputy management &amp; entry editing <span class="verify-pill">[VERIFY: exact server-side limits vs. Group Head]</span></td></tr><tr><td><strong>Bearbeiten / Editor</strong></td><td>Einträge hinzufügen, bearbeiten und löschen</td><td>Add, edit, and delete entries</td></tr><tr><td><strong>Nur ansehen / Viewer</strong></td><td>Nur-Lesen-Modus: Filtern, Suchen und Exportieren bleiben verfügbar; Änderungen sind gesperrt</td><td>Read-only mode: filtering, searching, and exporting stay available; edits are blocked</td></tr></tbody></table><div class="screenshot-box"><strong>[SCREENSHOT: SC-14-groups-invites-share]</strong> Gruppen, Einladungen &amp; öffentlicher Lese-Link / Groups, invites &amp; public read-only link<br><span class="sc-notes">Callout: Show roles dropdown, invite generator, and read-only link section. REDACT real invite codes, member names, and share URLs!</span></div><h3>2.5 Profil / Anzeigename anpassen / Updating Your Profile / Display Name</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>Öffne <strong>Konto &amp; Cloud-Sync → Konto</strong>. Unter <strong>Kontodaten &amp; Passwort bearbeiten</strong> kannst du jederzeit deinen <strong>Anzeigename</strong>, deinen <strong>Benutzername</strong> oder ein <strong>Neues Passwort</strong> anpassen und mit <strong>Kontodaten speichern</strong> übernehmen. Lässt du das Passwortfeld leer, bleibt dein bisheriges Passwort unverändert. Es gibt kein Profilbild oder Biografie-Feld.</td><td>Open <strong>Account &amp; Cloud Sync → Account</strong>. Under <strong>Edit account details &amp; password</strong>, you can update your <strong>Display name</strong>, <strong>Username</strong>, or <strong>New password</strong>, then tap <strong>Save account details</strong>. Leaving the password blank keeps your current password. There is no profile picture or bio field.</td></tr></tbody></table><h2>3. Kernabläufe / Core Workflows</h2><h3>3.1 Einträge hinzufügen (Filme, TV-Serien, TMDB-Link &amp; Manuell) / Adding Entries (Movies, TV Series, TMDB Link &amp; Manual)</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td><strong>Methode A — Titel eingeben (Filme &amp; TV-Serien, auch mehrere Zeilen):</strong><br>1. Gehe zu <strong>Filme hinzufügen</strong>.<br>2. Tippe unter <strong>Filmtitel (einer pro Zeile)</strong> einen oder mehrere Titel ein.<br>3. Tipp bei Remakes oder gleichnamigen Titeln: Jahr in Klammern anhängen, z. B. <code>Dune (2021)</code> oder <code>Astrid (2014)</code>. Die Suche erkennt automatisch sowohl Filme als auch TV-Serien und bevorzugt exakte Titel-/Jahrestreffer.<br>4. Tippe auf <strong>Suchen &amp; hinzufügen</strong>. Der Fortschrittsbalken zeigt den Abruf.<br><br><strong>Methode B — Direkter TMDB-Link (<code>/movie/</code> oder <code>/tv/</code>):</strong><br>Du kannst eine komplette URL von <code>themoviedb.org</code> direkt ins Eingabefeld einfügen – sowohl für Filme (z. B. <code>https://www.themoviedb.org/movie/9078-the-sword-in-the-stone</code>) als auch für Serien (z. B. <code>https://www.themoviedb.org/tv/100769-astrid?language=de</code>).<br><br><strong>Methode C — Manuell ohne TMDB-ID oder Poster:</strong><br>Tippe auf <strong>Manuell hinzufügen</strong> (oder im Hinweis nach fehlgeschlagener Suche auf <strong>Manuell erfassen</strong>). Pflichtfeld ist nur <strong>Titel \</strong>*. Optional kannst du <strong>Medientyp</strong> (<code>Film</code>, <code>Serie / TV</code>, <code>Sonstiges</code>), <strong>Jahr</strong>, <strong>FSK</strong> (<code>unbekannt</code>, <code>Keine offizielle FSK</code>, <code>FSK 0</code>–<code>18</code>), <strong>Genres</strong>, <strong>Regie / Creator</strong>, <strong>Sortierung (Regal-Fach)</strong>, <strong>Notiz</strong>, <strong>Externer Link / Referenz-URL (<code>https://</code>)</strong>, <strong>Poster-URL (<code>https://</code>)</strong> und <strong>Eigene Trigger-Hinweise</strong> eingeben. Mit <strong>Ohne TMDB-ID speichern</strong> wird der Eintrag sofort angelegt (mit sauberem Platzhalter statt kaputtem Bild).</td><td><strong>Method A — Enter titles (movies &amp; TV series, one or multiple lines):</strong><br>1. Go to <strong>Add Movies</strong>.<br>2. Under <strong>Movie titles (one per line)</strong>, type one or more titles.<br>3. Tip for remakes or identical titles: add the year in brackets, e.g. <code>Dune (2021)</code> or <code>Astrid (2014)</code>. Lookup automatically searches both movies and TV series and ranks exact title/year matches first.<br>4. Tap <strong>Search &amp; Add</strong>. The progress bar shows lookup progress.<br><br><strong>Method B — Direct TMDB Link (<code>/movie/</code> or <code>/tv/</code>):</strong><br>You can paste a full <code>themoviedb.org</code> URL directly into the input box — for movies (e.g. <code>https://www.themoviedb.org/movie/9078-the-sword-in-the-stone</code>) as well as TV series (e.g. <code>https://www.themoviedb.org/tv/100769-astrid?language=de</code>).<br><br><strong>Method C — Add manually without TMDB ID or poster:</strong><br>Tap <strong>Add Manually</strong> (or <strong>Add manually</strong> inside the toast when lookup finds no match). Only <strong>Title \</strong>* is required. Optionally set <strong>Media type</strong> (<code>Movie</code>, <code>TV Series</code>, <code>Other</code>), <strong>Year</strong>, <strong>FSK</strong> (<code>unknown</code>, <code>No official FSK</code>, <code>FSK 0</code>–<code>18</code>), <strong>Genres</strong>, <strong>Director / Creator</strong>, <strong>Shelf</strong>, <strong>Note</strong>, <strong>External link / reference URL (<code>https://</code>)</strong>, <strong>Poster URL (<code>https://</code>)</strong>, and <strong>Custom trigger notes</strong>. Tap <strong>Save without TMDB ID</strong> to create the entry with a clean placeholder instead of a broken image.</td></tr></tbody></table><div class="screenshot-box"><strong>[SCREENSHOT: SC-15-manual-entry-relink]</strong> Manuell hinzufügen &amp; TMDB-Verknüpfung / Manual entry &amp; TMDB relinking<br><span class="sc-notes">Callout: Show &quot;Manuell hinzufügen / Add Manually&quot; dialog with Media type (&quot;Film / Serie / TV / Sonstiges&quot;), FSK (&quot;Keine offizielle FSK / No official FSK&quot;), External URL, and the &quot;TMDB verknüpfen&quot; fallback badge.</span></div><h3>3.2 Barcode &amp; QR-Code scannen / Scanning Barcodes &amp; QR Codes</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>Tippe unter <strong>Filme hinzufügen</strong> auf <strong>Barcode &amp; QR scannen</strong>:<br>- <strong>Android-App (APK):</strong> Startet den integrierten Kamera-Scanner (EAN-13, EAN-8, UPC, QR-Codes, Code 128 u. a.) über Google Play Services – <strong>ohne</strong> dass du der App eine Kamera-Berechtigung erteilen musst.<br>- <strong>Web-App:</strong> Öffnet den Dialog <strong>Barcode / QR-Code</strong> für die manuelle Eingabe.<br>- <strong>Nach dem Scan:</strong> Die App prüft zuerst deine gespeicherten EAN-Zuordnungen, erkennt direkte TMDB-/IMDb-Links oder Klartext aus QR-Codes und sucht sonst online nach dem Produkt (Open Products Facts / Open Food Facts).<br>- <strong>Falls kein Titel gefunden wurde:</strong> Nutze <strong>In Google nach Code suchen</strong>, <strong>Auf Amazon suchen</strong> oder <strong>Code kopieren</strong> / <strong>Einfügen</strong>, trage den <strong>Filmtitel für deine Sammlung</strong> ein und tippe auf <strong>Film hinzufügen</strong>. Die Zuordnung wird lokal gespeichert (<code>filmsammlung_ean_map_v1</code>) und auch im <code>.json</code>-Backup gesichert.<br>- <strong>Stapel-Scan:</strong> Aktiviere <strong>Stapel-Scan (nach Speichern sofort nächsten scannen)</strong>. Die Taste wechselt zu <strong>Speichern &amp; Weiter</strong>; ein Zähler zeigt <code>{count} gescannt</code>. Tippe auf <strong>Fertig / Beenden</strong>, wenn du fertig bist.</td><td>Tap <strong>Scan Barcode &amp; QR</strong> under <strong>Add Movies</strong>:<br>- <strong>Android App (APK):</strong> Launches the built-in camera scanner (EAN-13, EAN-8, UPC, QR codes, Code 128, etc.) via Google Play Services — <strong>without</strong> asking for a camera permission.<br>- <strong>Web App:</strong> Opens the <strong>Barcode / QR Code</strong> dialog for manual entry.<br>- <strong>After scanning:</strong> The app checks your saved EAN mappings first, resolves direct TMDB/IMDb URLs or plain text inside QR codes, and otherwise queries open product databases (Open Products Facts / Open Food Facts).<br>- <strong>If no title was found:</strong> Use <strong>Search code on Google</strong>, <strong>Search on Amazon</strong>, or <strong>Copy</strong> / <strong>Paste</strong>, type the <strong>Movie title for your collection</strong>, and tap <strong>Add Movie</strong>. The mapping is saved locally (<code>filmsammlung_ean_map_v1</code>) and included in <code>.json</code> backups.<br>- <strong>Batch scan:</strong> Enable <strong>Batch scan (scan next immediately after saving)</strong>. The button changes to <strong>Save &amp; Next</strong>, and a badge counts <code>{count} scanned</code>. Tap <strong>Done / Finish</strong> when done.</td></tr></tbody></table><div class="screenshot-box"><strong>[SCREENSHOT: SC-03-barcode-scan-dialog]</strong> Barcode- &amp; QR-Dialog mit Stapel-Scan / Barcode &amp; QR dialog with batch scan<br><span class="sc-notes">Callout: Show detected format badge (e.g. EAN-13), Google/Amazon helper buttons, &quot;Stapel-Scan / Batch scan&quot; toggle, and &quot;Speichern &amp; Weiter / Save &amp; Next&quot;.</span></div><h3>3.3 Filminformationen, Beschreibung &amp; Trailer / Movie Info, Description &amp; Trailers</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>Tippe bzw. klicke in der <strong>Filmliste</strong> direkt auf einen <strong>Titel</strong>, um den Dialog <strong>Filmbeschreibung</strong> zu öffnen. Dort findest du:<br>- Poster (bzw. Platzhalter bei Einträgen ohne Poster), Titel, Jahr, Laufzeit (<code>Min.</code>), FSK, Regal-Fach, Regie / Creator und TMDB-Bewertung (<code>XX/100</code>)<br>- <strong>Beschreibung / Handlung</strong> (Quelle: TMDB oder Wikipedia; fehlt die gewählte Sprache, wird automatisch auf EN bzw. DE ausgewichen und ein Hinweis angezeigt)<br>- <strong>Trailer</strong> (TMDB / YouTube): <strong>Trailer abspielen</strong>, <strong>Auf YouTube öffnen ↗</strong> oder <strong>Entfernen</strong> (über <strong>Einstellungen → Trailer in Filmbeschreibung anzeigen</strong> jederzeit wieder aktivierbar)<br>- Sichere Links: Einträge ohne TMDB-ID zeigen <strong>Externen Link öffnen ↗</strong> (sofern eine gültige <code>https://</code>-URL gespeichert ist) oder <strong>Mit TMDB verknüpfen</strong>.<br>- Aktionen: <strong>Neu laden</strong>, <strong>Bearbeiten / Details</strong>, <strong>Schliessen</strong></td><td>Tap or click any <strong>title</strong> in the <strong>Movie List</strong> to open the <strong>Movie Description</strong> dialog. It displays:<br>- Poster (or placeholder for entries without one), title, year, runtime (<code>min</code>), FSK rating, shelf, director / creator, and TMDB rating (<code>XX/100</code>)<br>- <strong>Overview / Synopsis</strong> (Source: TMDB or Wikipedia; if missing in the active language, automatically falls back to DE or EN with a notice)<br>- <strong>Trailer</strong> (TMDB / YouTube): <strong>Watch Trailer</strong>, <strong>Open on YouTube ↗</strong>, or <strong>Remove</strong> (re-enable anytime in <strong>Settings → Show trailers in movie description</strong>)<br>- Safe links: Manual entries without a TMDB ID show <strong>Open external link ↗</strong> (if a valid <code>https://</code> URL is saved) or <strong>Link to TMDB</strong>.<br>- Actions: <strong>Reload</strong>, <strong>Edit / Details</strong>, <strong>Close</strong></td></tr></tbody></table><div class="screenshot-box"><strong>[SCREENSHOT: SC-05-movie-description-trailer]</strong> Filmbeschreibung mit Trailer / Movie description popup with trailer<br><span class="sc-notes">Callout: Show synopsis, source badge (TMDB/Wikipedia), &quot;Trailer abspielen / Watch Trailer&quot;, and &quot;Bearbeiten / Details&quot;.</span></div><h3>3.4 Triggerwarnungen (6 Hauptkategorien, Zählung &amp; Details) / Trigger Warnings (6 Main Categories, Counts &amp; Details)</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>In der <strong>Filmliste</strong>, im Filter <strong>Trigger ausschliessen</strong> sowie beim <strong>Export / Drucken (PDF)</strong> werden <strong>ausschliesslich diese 6 Hauptkategorien</strong> in der aktuellen App-Sprache angezeigt:</td><td>In the <strong>Movie List</strong>, in <strong>Exclude triggers</strong>, and when <strong>Exporting / Printing (PDF)</strong>, <strong>only these 6 main categories</strong> are shown in the active app language:</td></tr></tbody></table><table><thead><tr><th>#</th><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>1</td><td><code>Gewalt, Missbrauch &amp; Kriminalität</code></td><td><code>Violence, Abuse &amp; Crime</code></td></tr><tr><td>2</td><td><code>Blut, Tod &amp; Tierleid</code></td><td><code>Blood, Death &amp; Animal Harm</code></td></tr><tr><td>3</td><td><code>Psychische Gesundheit, Sucht &amp; Medizin</code></td><td><code>Mental Health, Addiction &amp; Medical</code></td></tr><tr><td>4</td><td><code>Diskriminierung, Mobbing &amp; Konflikte</code></td><td><code>Discrimination, Bullying &amp; Conflict</code></td></tr><tr><td>5</td><td><code>Krieg, Katastrophen &amp; Unfälle</code></td><td><code>War, Disasters &amp; Accidents</code></td></tr><tr><td>6</td><td><code>Horror, Sinne, Sexualität &amp; Emotionen</code></td><td><code>Horror, Sensory, Sexual Content &amp; Emotion</code></td></tr></tbody></table><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>- <strong>Detail-Liste öffnen:</strong> Tippe in der Spalte <strong>Triggerwarnungen (DoesTheDogDie)</strong> auf <strong>Details</strong>. Im Dialog <strong>Triggerwarnungen: [Titel]</strong> siehst du den Prüfstatus (<code>Manuell geprüft</code> / <code>Nicht manuell geprüft</code>), das Abrufdatum (<code>Stand: ...</code>), alle aktiven Hauptkategorien mit Gesamtstimmen sowie die einzelnen Community-Einträge und Kommentare. Über <strong>Auf DoesTheDogDie öffnen ↗</strong> bzw. <strong>Auf DoesTheDogDie suchen ↗</strong> gelangst du direkt zur Original-Seite.<br>- <strong>Trigger-Check &amp; Statistik:</strong> Die Statistikleiste unterhalb der Filter zeigt jetzt sowohl <strong><code>mit Triggerwarnungen</code></strong> als auch <strong><code>ohne Triggerwarnungen</code></strong> (eigene Trigger-Hinweise werden korrekt mitgezählt!) sowie <strong><code>Trigger fehlen</code></strong>. Tippe auf <strong>Trigger-Check</strong>, um die Aufschlüsselung zu sehen und fehlende Einträge direkt zu prüfen (auf Android auch im Hintergrund mit Fortschritts-Benachrichtigung und <strong>Stoppen</strong>-Taste).</td><td>- <strong>Open detail list:</strong> Tap <strong>Details</strong> inside the <strong>Trigger Warnings (DoesTheDogDie)</strong> column. The <strong>Trigger Warnings: [Title]</strong> dialog shows verification status (<code>Manually verified</code> / <code>Not manually verified</code>), last update date (<code>Updated: ...</code>), each active main category with total votes, and the individual community entries and comments. Use <strong>Open movie page on DoesTheDogDie ↗</strong> or <strong>Search on DoesTheDogDie ↗</strong> to jump to the original page.<br>- <strong>Trigger check &amp; stats:</strong> The stats bar under the filters now displays both <strong><code>with trigger warnings</code></strong> and <strong><code>without trigger warnings</code></strong> (including custom trigger notes accurately!) plus <strong><code>triggers missing</code></strong>. Tap <strong>Trigger check</strong> to inspect the breakdown and check missing entries (on Android this continues in the background with a notification and <strong>Stop</strong> button).</td></tr></tbody></table><div class="screenshot-box"><strong>[SCREENSHOT: SC-06-trigger-details-dialog]</strong> Triggerwarnungen Detail-Dialog / Trigger warnings detail dialog<br><span class="sc-notes">Callout: Show status line (&quot;Loaded from DoesTheDogDie · Updated · verified&quot;), grouped main category header with thumbs votes, individual trigger cards below, and &quot;Close / Schliessen&quot;.</span></div><h3>3.5 Suchen, Filtern, Gruppieren, Trigger ausschliessen &amp; Sortieren / Searching, Filtering, Grouping, Excluding Triggers &amp; Sorting</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>Alle Werkzeuge befinden sich im Bereich <strong>Filtern &amp; Sortieren</strong>:<br>- <strong>Textsuche:</strong> <code>In der Liste suchen (Titel, Regie, Genre...)</code><br>- <strong>Genre- &amp; Regal-Filter:</strong> <strong>Alle Genres</strong> und <strong>Alle Regal-Fächer</strong><br>- <strong>Status-Filter (<code>Alle Einträge</code>):</strong> <code>Alle Einträge</code>, <code>Manuell / Ohne TMDB-ID</code>, <code>Ohne Poster</code>, <code>TV-Serien</code>, <code>Mit TMDB-ID</code>, <code>FSK unbekannt</code>, <code>Ohne Triggerwarnungen</code>, <code>Trigger noch nicht geprüft</code><br>- <strong>FSK-Chips:</strong> <code>Alle</code>, <code>FSK 0</code>, <code>FSK 6</code>, <code>FSK 12</code>, <code>FSK 16</code>, <code>FSK 18</code>, <code>Keine FSK</code>, <code>Unbekannt</code><br>- <strong>Gruppierung:</strong> <code>Nicht gruppieren</code>, <code>Nach FSK gruppieren</code>, <code>Nach Genre gruppieren</code>, <code>Nach Sortierung (Regal) gruppieren</code>, <code>Nach Triggern gruppieren</code>, <code>Nach Status / Unbekannt gruppieren</code> (Reihenfolge: <code>Manuell / Ohne TMDB-ID</code> → <code>FSK unbekannt</code> → <code>Ohne Poster</code> → <code>Vollständig (TMDB)</code>)<br>- <strong>Sortieren (12 Optionen):</strong> <code>Titel (A-Z)</code>, <code>Titel (Z-A)</code>, <code>Jahr (neueste zuerst)</code>, <code>Jahr (älteste zuerst)</code>, <code>FSK (niedrigste zuerst)</code>, <code>FSK unbekannt zuerst</code>, <code>Sortierung (Regal-Fach)</code>, <code>Triggerwarnungen (wenigste zuerst)</code>, <code>Triggerwarnungen (meiste zuerst)</code>, <code>Ohne Triggerwarnungen zuerst</code> <em>(Reihenfolge: geprüft sauber → nicht auf DTDD gefunden → noch ungeprüft → mit Triggern, jeweils alphabetisch)</em>, <code>Manuell / Ohne TMDB-ID zuerst</code>, <code>Ohne Poster zuerst</code>.<br>- <strong>Trigger ausschliessen:</strong> Aufklappen und beliebige der 6 Hauptkategorien abwählen; <strong>Auswahl zurücksetzen</strong> hebt die Auswahl auf.</td><td>All controls live in <strong>Filter &amp; Sort</strong>:<br>- <strong>Text search:</strong> <code>Search list (title, director, genre...)</code><br>- <strong>Genre &amp; shelf filters:</strong> <strong>All genres</strong> and <strong>All shelves</strong><br>- <strong>Status filter (<code>All entries</code>):</strong> <code>All entries</code>, <code>Manual / No TMDB ID</code>, <code>Missing poster</code>, <code>TV series</code>, <code>Linked to TMDB</code>, <code>FSK unknown</code>, <code>No trigger warnings</code>, <code>Triggers not checked yet</code><br>- <strong>FSK chips:</strong> <code>All</code>, <code>FSK 0</code>, <code>FSK 6</code>, <code>FSK 12</code>, <code>FSK 16</code>, <code>FSK 18</code>, <code>No FSK</code>, <code>Unknown</code><br>- <strong>Grouping:</strong> <code>Do not group</code>, <code>Group by FSK</code>, <code>Group by genre</code>, <code>Group by shelf</code>, <code>Group by triggers</code>, <code>Group by status / unknown</code> (order: <code>Manual / No TMDB ID</code> → <code>FSK unknown</code> → <code>Missing poster</code> → <code>Complete (TMDB)</code>)<br>- <strong>Sort (12 options):</strong> <code>Title (A-Z)</code>, <code>Title (Z-A)</code>, <code>Year (newest first)</code>, <code>Year (oldest first)</code>, <code>FSK (lowest first)</code>, <code>FSK unknown first</code>, <code>Sorting (shelf)</code>, <code>Trigger warnings (fewest first)</code>, <code>Trigger warnings (most first)</code>, <code>No trigger warnings first</code> <em>(order: checked clean → not found on DTDD → unchecked → has triggers, alphabetical inside each group)</em>, <code>Manual / No TMDB ID first</code>, <code>Missing poster first</code>.<br>- <strong>Exclude triggers:</strong> Expand to toggle any of the 6 main categories off; tap <strong>Reset selection</strong> to clear.</td></tr></tbody></table><div class="screenshot-box"><strong>[SCREENSHOT: SC-04-filter-sort-trigger-exclude]</strong> Filtern, Sortieren &amp; Trigger ausschliessen / Filter, sort &amp; exclude triggers<br><span class="sc-notes">Callout: Highlight status filter dropdown, FSK chips incl. &quot;Keine FSK / No FSK&quot; &amp; &quot;Unbekannt / Unknown&quot;, Sort dropdown incl. &quot;Ohne Triggerwarnungen zuerst&quot;, and expanded &quot;Trigger ausschliessen / Exclude triggers&quot; chips.</span></div><h3>3.6 Zufallsfilm &amp; Android-Widget / Random Movie &amp; Android Widget</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>- <strong>In der App:</strong> Tippe unter <strong>Filtern &amp; Sortieren</strong> auf <strong>Zufallsfilm</strong>. Die App wählt zufällig einen Eintrag <strong>aus deinen aktuellen Filtern</strong> aus. Im Dialog kannst du <strong>Neu würfeln</strong>, <strong>Bearbeiten / Details</strong> öffnen oder <strong>Schliessen</strong>.<br>- <strong>Android-Startbildschirm-Widget:</strong> Füge das Widget <strong>Zufallsfilm</strong> über die Android-Widget-Auswahl deinem Startbildschirm hinzu. Es zeigt einen zufälligen gespeicherten Film und eine Taste <strong>Neu</strong> direkt auf dem Homescreen.</td><td>- <strong>In the app:</strong> Tap <strong>Random Movie</strong> under <strong>Filter &amp; Sort</strong>. The app picks a random entry <strong>from your currently active filters</strong>. In the dialog, choose <strong>Reroll</strong>, <strong>Edit / Details</strong>, or <strong>Close</strong>.<br>- <strong>Android home-screen widget:</strong> Add the <strong>Zufallsfilm</strong> widget via your Android launcher's widget picker. It displays a random entry from your collection with a <strong>Neu</strong> button right on your home screen.</td></tr></tbody></table><div class="screenshot-box"><strong>[SCREENSHOT: SC-07-random-movie-and-widget]</strong> Zufallsfilm-Dialog &amp; Android-Widget / Random Movie dialog &amp; Android widget<br><span class="sc-notes">Callout: Side-by-side or dual capture showing the in-app dialog (&quot;Neu würfeln / Reroll&quot;) and the Android home-screen widget.</span></div><h3>3.7 Fehlende Teile von Filmreihen / Missing Series Parts</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>Öffne den Bereich <strong>Fehlende Teile von Filmreihen</strong> und tippe auf <strong>Filmreihen prüfen / aktualisieren</strong>. Die App vergleicht deine Filme mit den vollständigen Kollektionen auf TMDB und zeigt für jede erkannte Reihe:<br>- <strong>Vorhandene Teile</strong> und Fortschritt (<code>{owned} von {released} Teilen vorhanden</code>)<br>- <strong>Fehlende Teile</strong> (bereits erschienen) mit direkter Taste <strong>Hinzufügen</strong><br>- <strong>Noch nicht erschienen</strong> (kommende Titel)</td><td>Open <strong>Missing Series Parts</strong> and tap <strong>Check / Refresh series</strong>. The app compares your movies against complete TMDB collections and shows for each detected series:<br>- <strong>Owned parts</strong> and progress (<code>{owned} of {released} parts owned</code>)<br>- <strong>Missing parts</strong> (already released) with a one-tap <strong>Add</strong> button<br>- <strong>Not released yet</strong> (upcoming titles)</td></tr></tbody></table><div class="screenshot-box"><strong>[SCREENSHOT: SC-08-missing-series-parts]</strong> Fehlende Teile von Filmreihen / Missing series parts<br><span class="sc-notes">Callout: Highlight progress badge (&quot;X von Y Teilen vorhanden&quot;), missing entries, and &quot;Hinzufügen / Add&quot; button.</span></div><h3>3.8 Watchlists, Bewertungen &amp; Verleih (Hinweis) / Watchlists, Ratings &amp; Lending (Note)</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>- <strong>Bewertung:</strong> Die Spalte <strong>Bewertung</strong> zeigt automatisch die Community-Bewertung von TMDB (<code>XX/100</code>). Sie kann derzeit nicht manuell durch eigene Sternebewertungen überschrieben werden.<br>- <strong>Watchlist &amp; Verleih:</strong> Für diese Anwendungsfälle gibt es noch keine eigenen Bereiche (siehe Abschnitt 1.5). Nutze bei Bedarf das Feld <strong>Notiz / eigene Kategorie</strong> (auch per Stapelbearbeitung).</td><td>- <strong>Rating:</strong> The <strong>Rating</strong> column displays TMDB's community rating (<code>XX/100</code>) automatically. It cannot currently be replaced with personal star ratings.<br>- <strong>Watchlists &amp; lending:</strong> There are no dedicated modules for these yet (see Section 1.5). As a workaround, use the <strong>Note / custom category</strong> field (also supported in bulk edits).</td></tr></tbody></table><h2>4. Bibliotheksverwaltung / Library Management</h2><h3>4.1 Eintrag bearbeiten, Anzeigename &amp; TMDB verknüpfen / Editing an Entry, Display Name &amp; Relinking TMDB</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>Tippe in der Spalte <strong>Aktionen</strong> auf das Stift-Symbol (<strong>Bearbeiten</strong>) – oder über <strong>Bearbeiten / Details</strong> in der Filmbeschreibung / im Zufallsfilm-Dialog. Im Dialog <strong>Eintrag bearbeiten</strong> kannst du ändern:<br>- <strong>Titel \</strong><em> (eigener Anzeigename): Wenn ein Eintrag mit TMDB verknüpft ist, bleibt er verknüpft! Unter dem Feld erscheint <strong><code>TMDB-Titel: {title} · Eigener Anzeigename bleibt verknüpft.</code></strong> samt Taste <strong>Zurücksetzen</strong> (nützlich z. B. für Alternativtitel wie </em>Merlin und Mim<em> statt </em>Die Hexe und der Zauberer*).<br>- <strong>Medientyp</strong> (<code>Film</code>, <code>Serie / TV</code>, <code>Sonstiges</code>), <strong>Jahr</strong>, <strong>FSK</strong> (<code>unbekannt</code>, <code>Keine offizielle FSK</code>, <code>FSK 0</code>–<code>18</code>), <strong>Genres (kommagetrennt)</strong>, <strong>Regie / Creator</strong>, <strong>Sortierung (Regal-Fach)</strong>, <strong>Notiz / eigene Kategorie</strong><br>- <strong>Externer Link / Referenz-URL (<code>https://</code>)</strong> &amp; <strong>Poster-URL (<code>https://</code>)</strong>: Aus Sicherheitsgründen werden nur sichere <code>https://</code>-URLs akzeptiert. Fügst du hier eine TMDB-URL ein und speicherst, verknüpft die App den Eintrag automatisch und behält deinen eigenen Anzeigenamen.<br>- <strong>TMDB verknüpfen / Suche wiederholen:</strong> Suche per Titel, TMDB-ID oder TMDB-Link (<code>/movie/...</code> oder <code>/tv/...</code>). Mit <strong>Nur fehlende Felder ergänzen (Regal, Notiz &amp; Trigger behalten)</strong> überschreibst du keine eigenen Eingaben.<br>- <strong>Triggerwarnungen (DoesTheDogDie):</strong> Einzelne Trigger per Häkchen ausblenden, <strong>Eigene Trigger-Hinweise (kommagetrennt)</strong> pflegen, <strong>DoesTheDogDie-Link manuell festlegen</strong>, neu laden und <strong>Trigger manuell geprüft</strong> anhaken.<br>Zum Schluss auf <strong>Speichern</strong> tippen.</td><td>Tap the edit icon (<strong>Edit</strong>) in the <strong>Actions</strong> column — or tap <strong>Edit / Details</strong> from Movie Description or Random Movie. In <strong>Edit Entry</strong>, you can change:<br>- <strong>Title \</strong><em> (custom display name): Linked entries stay linked to TMDB! A hint reads <strong><code>TMDB title: {title} · Custom display name stays linked.</code></strong> with a <strong>Reset</strong> button (ideal for alternate regional titles such as </em>Merlin und Mim<em> vs. </em>Die Hexe und der Zauberer*).<br>- <strong>Media type</strong> (<code>Movie</code>, <code>TV Series</code>, <code>Other</code>), <strong>Year</strong>, <strong>FSK</strong> (<code>unknown</code>, <code>No official FSK</code>, <code>FSK 0</code>–<code>18</code>), <strong>Genres (comma-separated)</strong>, <strong>Director / Creator</strong>, <strong>Shelf</strong>, <strong>Note / custom category</strong><br>- <strong>External link / reference URL (<code>https://</code>)</strong> &amp; <strong>Poster URL (<code>https://</code>)</strong>: Only secure <code>https://</code> URLs are allowed. Pasting a TMDB URL here and saving automatically links the entry while keeping your custom display name.<br>- <strong>Link to TMDB / Retry Lookup:</strong> Search by title, TMDB ID, or TMDB URL (<code>/movie/...</code> or <code>/tv/...</code>). Check <strong>Fill missing fields only (keep shelf, note &amp; triggers)</strong> to preserve your own edits.<br>- <strong>Trigger Warnings (DoesTheDogDie):</strong> Uncheck false-positive triggers, edit <strong>Custom trigger notes (comma-separated)</strong>, set a <strong>DoesTheDogDie link manually</strong>, reload triggers, and mark <strong>Triggers manually verified</strong>.<br>Finish by tapping <strong>Save</strong>.</td></tr></tbody></table><h3>4.2 Mehrfachauswahl &amp; Stapelbearbeitung / Multi-Select &amp; Bulk Action Bar</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>Setze Häkchen bei mehreren Einträgen (oder oben im Tabellenkopf, um alle sichtbaren Einträge auszuwählen). Am unteren Rand erscheint die Leiste <strong>Stapelbearbeitung</strong>:<br>- <strong>Regal-Fach:</strong> <code>Unverändert</code>, bestehendes Fach oder <code>+ Eigenes Fach eingeben...</code><br>- <strong>FSK:</strong> <code>Unverändert</code>, <code>FSK 0</code>–<code>18</code>, <code>Keine offizielle FSK</code> oder <code>Unbekannt</code><br>- <strong>Notiz:</strong> <code>Unverändert</code>, <code>Anhängen</code> oder <code>Ersetzen</code><br>- Aktionen: <strong>Auswahl drucken / PDF</strong>, <strong>Änderungen anwenden</strong>, <strong>Trigger neu laden</strong>, <strong>Auswahl aufheben</strong></td><td>Select checkboxes next to multiple entries (or the header checkbox for all visible entries). The contextual <strong>Bulk Action Bar</strong> appears at the bottom:<br>- <strong>Shelf:</strong> <code>Unchanged</code>, an existing shelf, or <code>+ Enter custom shelf...</code><br>- <strong>FSK:</strong> <code>Unchanged</code>, <code>FSK 0</code>–<code>18</code>, <code>No official FSK</code>, or <code>Unknown</code><br>- <strong>Note:</strong> <code>Unchanged</code>, <code>Append</code>, or <code>Replace</code><br>- Actions: <strong>Print / PDF selection</strong>, <strong>Apply changes</strong>, <strong>Reload triggers</strong>, <strong>Clear selection</strong></td></tr></tbody></table><div class="screenshot-box"><strong>[SCREENSHOT: SC-09-edit-movie-and-bulk-bar]</strong> Eintrag bearbeiten &amp; Stapelbearbeitung / Edit Entry dialog &amp; bulk action bar<br><span class="sc-notes">Callout: Show TMDB custom-title hint with &quot;Zurücksetzen / Reset&quot;, &quot;TMDB verknüpfen&quot; box, and bottom bulk bar controls incl. &quot;Keine offizielle FSK&quot;.</span></div><h3>4.3 Regal-Fächer verwalten / Managing Shelf Categories</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>Öffne <strong>Einstellungen → Sortierung &amp; Gruppierung → Regal-Fächer (Sortierkategorien)</strong>. Standardmässig sind 16 Fächer vordefiniert (<code>Fantasy</code>, <code>Thriller</code>, <code>Hero</code>, <code>Drama</code>, <code>Sci-Fi</code>, <code>Action</code>, <code>Adventure</code>, <code>Comedy</code>, <code>Utopia/Distopia</code>, <code>Romance</code>, <code>Anime</code>, <code>Krimi</code>, <code>Biographie</code>, <code>Western</code>, <code>Kinder</code>, <code>RomCom</code>).<br>- Auf einen Namen klicken: umbenennen<br>- <strong>+ Neues Fach hinzufügen</strong>: neues Fach anlegen<br>- <code>×</code>: Fach entfernen</td><td>Open <strong>Settings → Sorting &amp; Grouping → Shelves (sorting categories)</strong>. 16 shelves are preconfigured by default (<code>Fantasy</code>, <code>Thriller</code>, <code>Hero</code>, <code>Drama</code>, <code>Sci-Fi</code>, <code>Action</code>, <code>Adventure</code>, <code>Comedy</code>, <code>Utopia/Distopia</code>, <code>Romance</code>, <code>Anime</code>, <code>Krimi</code>, <code>Biographie</code>, <code>Western</code>, <code>Kinder</code>, <code>RomCom</code>).<br>- Click a name: rename it<br>- <strong>+ Add new shelf</strong>: add a new bin<br>- <code>×</code>: remove a shelf</td></tr></tbody></table><h3>4.4 Duplikate entfernen, Fehlende Infos &amp; Liste leeren / Duplicates, Refetching &amp; Clear List</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>Unter <strong>Filtern &amp; Sortieren</strong> stehen folgende Pflege-Aktionen bereit:<br>- <strong>Fehlende Infos neu suchen:</strong> Sucht fehlende Metadaten / FSK-Freigaben nach.<br>- <strong>Duplikate entfernen:</strong> Erkennt und bereinigt doppelt vorhandene Einträge.<br>- <strong>Liste leeren:</strong> Löscht nach einer Sicherheitsabfrage alle Einträge. Danach erscheint 10 Sekunden lang ein Toast mit der Taste <strong>Rückgängig</strong>, um die Liste sofort wiederherzustellen.</td><td>Under <strong>Filter &amp; Sort</strong>, these maintenance actions are available:<br>- <strong>Refetch missing info:</strong> Retries lookups for missing metadata / FSK ratings.<br>- <strong>Remove duplicates:</strong> Detects and removes duplicate entries.<br>- <strong>Clear list:</strong> Removes all entries after confirmation. A toast with an <strong>Undo</strong> (<code>Rückgängig</code>) button stays visible for 10 seconds to restore them immediately.</td></tr></tbody></table><h3>4.5 Liste importieren (Smart-Import) / Importing Lists (Smart Import)</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>1. Tippe unter <strong>Filme hinzufügen</strong> auf <strong>Liste importieren (.xlsx)</strong>. Unterstützte Dateiformate: <code>.xlsx</code>, <code>.xls</code>, <code>.csv</code>, <code>.txt</code>.<br>2. Es öffnet sich der Dialog <strong>Import-Vorschau (Smart-Import)</strong> (Dry-Run vor dem eigentlichen Import).<br>3. Wähle deine <strong>API-Sparoptionen</strong>:<br>   - <strong>TMDB/FSK nur für unvollständige Zeilen laden (vollständige lokal übernehmen)</strong><br>   - <strong>DoesTheDogDie-Trigger zusätzlich abrufen (nur wenn in Datei fehlend)</strong><br>   - <strong>Bereits vorhandene Duplikate überspringen</strong><br>4. Prüfe die Vorschautabelle (<code>Titel</code>, <code>Jahr</code>, <code>FSK</code>, <code>Regal-Fach</code>, <code>Trigger</code>, <code>Status</code>) und wähle Zeilen über <strong>Alle auswählen</strong> / <strong>Keine auswählen</strong> oder einzelne Häkchen aus.<br>5. Tippe auf <strong>Import starten</strong>.</td><td>1. Tap <strong>Import list (.xlsx)</strong> under <strong>Add Movies</strong>. Supported formats: <code>.xlsx</code>, <code>.xls</code>, <code>.csv</code>, <code>.txt</code>.<br>2. The <strong>Import Preview (Smart Import)</strong> dialog opens (dry run before saving).<br>3. Adjust <strong>API saving options</strong>:<br>   - <strong>Only fetch TMDB/FSK for incomplete rows (keep complete rows local)</strong><br>   - <strong>Also fetch DoesTheDogDie triggers (only if missing in file)</strong><br>   - <strong>Skip existing duplicates</strong><br>4. Review the preview table (<code>Title</code>, <code>Year</code>, <code>FSK</code>, <code>Shelf</code>, <code>Triggers</code>, <code>Status</code>) and toggle rows using <strong>Select all</strong> / <strong>Select none</strong> or individual checkboxes.<br>5. Tap <strong>Start import</strong>.</td></tr></tbody></table><div class="screenshot-box"><strong>[SCREENSHOT: SC-10-smart-import-preview]</strong> Smart-Import-Vorschau / Smart Import preview dialog<br><span class="sc-notes">Callout: Highlight the 3 API-saving checkboxes, status column, and &quot;Import starten / Start import&quot;.</span></div><h3>4.6 Export &amp; Drucken / PDF (inkl. TMDB-Link &amp; QR-Code) / Export &amp; Print / PDF (incl. TMDB Link &amp; QR Code)</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>Über <strong>Als Excel exportieren</strong>, <strong>Als CSV exportieren</strong> oder <strong>Drucken / PDF</strong> öffnest du den <strong>Export- &amp; Druck-Konfigurator</strong>:<br>- <strong>Ausgabeformat:</strong> <code>Excel (.xlsx)</code>, <code>CSV (.csv, Semikolon)</code> oder <code>Drucken / PDF</code><br>- <strong>Auswahl / Bereich:</strong> <code>Alle Filme</code>, <code>Nur aktuell gefilterte Filme</code> oder <code>Nur ausgewählte Filme (X)</code><br>- <strong>Sortierung (10 Optionen):</strong> Titel, Jahr, FSK, <code>FSK unbekannt zuerst</code>, Regal-Fach, Trigger (meiste/wenigste zuerst), <code>Ohne Triggerwarnungen zuerst</code>, <code>Manuell / Ohne TMDB-ID zuerst</code>, <code>Ohne Poster zuerst</code><br>- <strong>Druck- &amp; PDF-Optionen</strong> (bei <code>Drucken / PDF</code>):<br>  - <strong>Gruppierung:</strong> Nicht gruppieren, Regal-Fach, FSK, Genre oder <strong>Nach Status / Unbekannt gruppieren</strong><br>  - <strong>Poster-Vorschaubilder mitdrucken</strong><br>  - <strong>TMDB-QR-Code mitdrucken:</strong> Erzeugt offline einen scharfen SVG-QR-Code in der Spalte <strong>TMDB-QR</strong>. Bei verknüpften Filmen und Serien führt er direkt zu <code>themoviedb.org/movie/&lt;id&gt;</code> bzw. <code>/tv/&lt;id&gt;</code>; ohne TMDB-ID wird automatisch ein sicherer externer Link oder eine TMDB-Suche verwendet.<br>- <strong>Spalten / Informationen auswählen (16 Optionen):</strong> <code>Titel</code>, <code>Originaltitel</code>, <code>Jahr</code>, <code>FSK</code>, <code>Genres</code>, <code>Regie</code>, <code>Laufzeit (Min.)</code>, <code>Bewertung</code>, <code>Sortierung (Regal-Fach)</code>, <code>Filmreihe / Serie (inkl. fehlende Teile)</code>, <code>Notiz</code>, <code>Triggerwarnungen (6 Hauptkategorien)</code>, <code>Trigger-Prüfstatus</code>, <code>DoesTheDogDie-Link</code>, <code>TMDB-Link</code>, <code>Datenquelle</code>.<br>- <strong>Triggerwarnungen im Export/PDF:</strong> Zeigen <strong>nur die 6 Hauptkategorien</strong> (ohne Zähler oder Einzelnotizen) in der aktuellen App-Sprache (<code>de-CH</code> oder <code>en</code>).</td><td>Use <strong>Export as Excel</strong>, <strong>Export as CSV</strong>, or <strong>Print / PDF</strong> to open the <strong>Export &amp; Print Configurator</strong>:<br>- <strong>Output format:</strong> <code>Excel (.xlsx)</code>, <code>CSV (.csv, semicolon)</code>, or <code>Print / PDF</code><br>- <strong>Selection / Scope:</strong> <code>All movies</code>, <code>Filtered movies only</code>, or <code>Selected movies only (X)</code><br>- <strong>Sorting (10 options):</strong> Title, Year, FSK, <code>FSK unknown first</code>, Shelf, Triggers (most/fewest first), <code>No trigger warnings first</code>, <code>Manual / No TMDB ID first</code>, <code>Missing poster first</code><br>- <strong>Print &amp; PDF Options</strong> (visible when <code>Print / PDF</code> is selected):<br>  - <strong>Grouping:</strong> None, Shelf, FSK, Genre, or <strong>Group by status / unknown</strong><br>  - <strong>Include poster thumbnails</strong><br>  - <strong>Include TMDB QR code:</strong> Generates an offline crisp SVG QR code in the <strong>TMDB QR</strong> column. For linked movies and TV series it opens <code>themoviedb.org/movie/&lt;id&gt;</code> or <code>/tv/&lt;id&gt;</code>; without a TMDB ID it falls back safely to the external URL or a TMDB search link.<br>- <strong>Choose columns / information (16 options):</strong> <code>Title</code>, <code>Original title</code>, <code>Year</code>, <code>FSK</code>, <code>Genres</code>, <code>Director</code>, <code>Runtime (min)</code>, <code>Rating</code>, <code>Shelf</code>, <code>Series (incl. missing parts)</code>, <code>Note</code>, <code>Trigger warnings (6 main categories)</code>, <code>Trigger verification status</code>, <code>DoesTheDogDie link</code>, <code>TMDB Link</code>, <code>Data source</code>.<br>- <strong>Trigger warnings in export/PDF:</strong> Show <strong>strictly the 6 main category names</strong> (no counts or extra notes) in the current app language (<code>de-CH</code> or <code>en</code>).</td></tr></tbody></table><div class="screenshot-box"><strong>[SCREENSHOT: SC-11-export-print-tmdb-qr]</strong> Export- &amp; Druck-Konfigurator mit TMDB-QR-Code / Export &amp; Print Configurator with TMDB QR code<br><span class="sc-notes">Callout: Select &quot;Drucken / PDF&quot;, show &quot;TMDB-QR-Code mitdrucken / Include TMDB QR code&quot; checkbox, new sort/group options, and &quot;Triggerwarnungen (6 Hauptkategorien)&quot;.</span></div><h3>4.7 Sammlung sichern &amp; laden (.json) / Saving &amp; Loading Backups (.json)</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>- <strong>Backup erstellen:</strong> Tippe unter <strong>Filme hinzufügen</strong> auf <strong>Sammlung speichern (.json)</strong>. Die Datei (<code>filmsammlung_YYYY-MM-DD.json</code>, Version 2) enthält alle Einträge (inkl. manueller Einträge, Medientyp, <code>tmdbTitle</code> und eigener Anzeigenamen), deine <strong>Barcode-Zuordnungen</strong> und deine <strong>Regal-Fächer</strong>.<br>- <strong>Backup wiederherstellen:</strong> Tippe auf <strong>Sammlung laden (.json)</strong>. Vorhandene Einträge werden nach Bestätigung ersetzt (Legacy-V1-Dateien als reines Array werden weiterhin unterstützt).<br>- <strong>Wichtig für Android:</strong> Da <code>allowBackup="false"</code> gesetzt ist, sichert Android die App-Daten nicht automatisch in der Google-Cloud. Nutze regelmässig <code>.json</code>-Backups oder das optionale Cloud-Sync-Konto.</td><td>- <strong>Create backup:</strong> Tap <strong>Save collection (.json)</strong> under <strong>Add Movies</strong>. The file (<code>filmsammlung_YYYY-MM-DD.json</code>, version 2) includes all entries (including manual entries, media type, <code>tmdbTitle</code>, and custom display names), your <strong>barcode mappings</strong>, and your <strong>shelf categories</strong>.<br>- <strong>Restore backup:</strong> Tap <strong>Load collection (.json)</strong>. Existing entries are replaced after confirmation (legacy V1 array JSON files remain supported).<br>- <strong>Important for Android:</strong> Because <code>allowBackup="false"</code> is enabled, Android does not back up app data to Google Drive automatically. Use <code>.json</code> backups regularly or enable optional Cloud Sync.</td></tr></tbody></table><h3>4.8 Öffentlicher Lese-Link (/share/) / Public Read-Only Link (/share/)</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>Unter <strong>Konto &amp; Cloud-Sync → Gruppen &amp; Rechte</strong> findest du den Bereich <strong>Öffentlicher Lese-Link (ohne Konto)</strong>. Damit können Freunde deine Liste im Browser unter <code>https://filmsammlung.github.io/share/</code> ansehen (inklusive Suche und Filter), ohne ein Konto zu erstellen. Links sind jederzeit widerrufbar.<br><span class="verify-pill">[VERIFY: Muss auf dem Cloudflare Worker über migration_002_features.sql und addons/features.js aktiviert sein – falls die App einen Hinweis zur Aktivierung anzeigt, ist die Funktion serverseitig noch nicht freigeschaltet.]</span></td><td>Inside <strong>Account &amp; Cloud Sync → Groups &amp; Permissions</strong>, you will find <strong>Public read-only link (no account)</strong>. Friends can browse your list at <code>https://filmsammlung.github.io/share/</code> (with search and filters) without creating an account. Links can be revoked anytime.<br><span class="verify-pill">[VERIFY: Requires migration_002_features.sql and addons/features.js on the Cloudflare Worker — if the app displays an activation notice, this feature is not yet enabled on the server.]</span></td></tr></tbody></table><h2>5. Einstellungen, Datenschutz &amp; Fehlerbehebung / Settings, Privacy &amp; Troubleshooting</h2><h3>5.1 Übersicht aller Einstellungen / Overview of All Settings</h3><p>Klappe den Bereich <strong>Einstellungen</strong> auf. Alle Änderungen werden sofort gespeichert:</p><table><thead><tr><th>Bereich / Section</th><th>Einstellung (DE)</th><th>Setting (EN)</th><th>Standard / Default</th></tr></thead><tbody><tr><td><strong>Erscheinungsbild / Appearance</strong></td><td><code>Sprache / Language:</code></td><td><code>Language:</code></td><td><code>Deutsch (Schweiz)</code> (<code>de-CH</code>)</td></tr><tr><td></td><td><code>Design:</code> (<code>Automatisch (System)</code>, <code>Hell</code>, <code>Dunkel</code>)</td><td><code>Theme:</code> (<code>Automatic (System)</code>, <code>Light</code>, <code>Dark</code>)</td><td><code>auto</code></td></tr><tr><td><strong>Sortierung &amp; Gruppierung / Sorting &amp; Grouping</strong></td><td><code>Regal-Fächer (Sortierkategorien)</code></td><td><code>Shelves (sorting categories)</code></td><td>16 Fächer / shelves</td></tr><tr><td></td><td><code>Standard-Sortierung:</code> (inkl. <code>FSK unbekannt zuerst</code>, <code>Ohne Triggerwarnungen zuerst</code>, <code>Manuell / Ohne TMDB-ID zuerst</code>, <code>Ohne Poster zuerst</code>)</td><td><code>Default sort:</code> (incl. <code>FSK unknown first</code>, <code>No trigger warnings first</code>, <code>Manual / No TMDB ID first</code>, <code>Missing poster first</code>)</td><td><code>Titel (A-Z)</code> (<code>title-asc</code>)</td></tr><tr><td></td><td><code>Standard-Gruppierung:</code> (inkl. <code>Nach Status / Unbekannt</code>)</td><td><code>Default grouping:</code> (incl. <code>By status / unknown</code>)</td><td><code>Nicht gruppieren</code></td></tr><tr><td></td><td><code>Unbekannte FSK sortieren:</code> (<code>Am Ende</code>, <code>Am Anfang</code>, <code>In der Mitte (als 99)</code>)</td><td><code>Sort unknown FSK:</code> (<code>At the end</code>, <code>At the beginning</code>, <code>In the middle (as 99)</code>)</td><td><code>Am Ende</code> (<code>end</code>)</td></tr><tr><td></td><td><code>Sortiersprache:</code> (<code>Deutsch (de-CH)</code>, <code>Englisch</code>)</td><td><code>Sort locale:</code> (<code>Deutsch (de-CH)</code>, <code>English</code>)</td><td><code>de</code></td></tr><tr><td><strong>Import &amp; Export</strong></td><td><code>Nach Hinzufügen automatisch sortieren</code></td><td><code>Automatically sort after adding</code></td><td>Aktiv / On (<code>true</code>)</td></tr><tr><td></td><td><code>Beim Import erste Zeile als Header überspringen</code></td><td><code>Skip first row as header when importing</code></td><td>Aus / Off (<code>false</code>)</td></tr><tr><td></td><td><code>Import-Spalte:</code> (<code>Spalte 1 (A)</code>, <code>2 (B)</code>, <code>3 (C)</code>)</td><td><code>Import column:</code> (<code>Column 1 (A)</code>, <code>2 (B)</code>, <code>3 (C)</code>)</td><td><code>Spalte 1 (A)</code> (<code>0</code>)</td></tr><tr><td></td><td><code>Export-Bereich:</code> (<code>Alle Filme</code>, <code>Nur gefilterte Filme</code>)</td><td><code>Export scope:</code> (<code>All movies</code>, <code>Filtered movies only</code>)</td><td><code>Alle Filme</code> (<code>all</code>)</td></tr><tr><td></td><td><code>Export-Sortierung:</code> (10 Optionen)</td><td><code>Export sort:</code> (10 options)</td><td><code>Titel (A-Z)</code></td></tr><tr><td></td><td><code>Bei Duplikaten:</code> (<code>Überspringen</code>, <code>Ersetzen</code>)</td><td><code>On duplicates:</code> (<code>Skip</code>, <code>Replace</code>)</td><td><code>Überspringen</code> (<code>skip</code>)</td></tr><tr><td><strong>API &amp; Leistung / API &amp; Performance</strong></td><td><code>Bevorzugte Datenquelle:</code> (<code>Automatisch (TMDB → Wikidata)</code>, <code>Nur TMDB</code>, <code>Nur Wikidata</code>)</td><td><code>Preferred data source:</code> (<code>Automatic (TMDB → Wikidata)</code>, <code>TMDB only</code>, <code>Wikidata only</code>)</td><td><code>auto</code></td></tr><tr><td></td><td><code>Pause zwischen Anfragen (ms):</code> (<code>Schnell (100ms)</code>, <code>Normal (300ms)</code>, <code>Langsam (500ms)</code>)</td><td><code>Delay between requests (ms):</code> (<code>Fast (100ms)</code>, <code>Normal (300ms)</code>, <code>Slow (500ms)</code>)</td><td><code>Normal (300ms)</code></td></tr><tr><td></td><td><code>Fehlende FSK-Daten automatisch nachsuchen</code></td><td><code>Automatically refetch missing FSK data</code></td><td>Aus / Off (<code>false</code>)</td></tr><tr><td></td><td><code>Trailer in Filmbeschreibung anzeigen (TMDB / YouTube)</code></td><td><code>Show trailers in movie description (TMDB / YouTube)</code></td><td>Aktiv / On (<code>true</code>)</td></tr><tr><td><strong>Entwickler-Protokoll / Developer Log</strong></td><td><code>Request/Response-Terminal anzeigen</code></td><td><code>Show Request/Response terminal</code></td><td>Aus / Off (<code>false</code>)</td></tr></tbody></table><h3>5.2 DoesTheDogDie-Limits &amp; Übersetzungscache / DoesTheDogDie Limits &amp; Translation Cache</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>- <strong>Max. Anfragen pro Minute:</strong> Standard <code>10</code> (Bereich <code>1–60</code>).<br>- <strong>Max. Anfragen pro Monat:</strong> Standard <code>1000</code>. Die Statuszeile zeigt verbleibende und verbrauchte Anfragen.<br>- <strong>Monatszähler zurücksetzen:</strong> Setzt den lokalen Zähler zurück (entfernt keine serverseitigen Limits von DoesTheDogDie!).<br>- <strong>Trigger für alle Filme neu laden</strong> / <strong>Restliche Filme prüfen:</strong> Aktualisiert alle oder nur bisher ungeprüfte Filme.<br>- <strong>Trigger-Übersetzungscache (de-CH):</strong> Zeigt die Anzahl lokal gespeicherter Übersetzungen. Du kannst ihn über <strong>Übersetzungen exportieren (.json)</strong>, <strong>Übersetzungen importieren (.json)</strong> und <strong>Cache leeren</strong> verwalten.</td><td>- <strong>Max requests per minute:</strong> Default <code>10</code> (range <code>1–60</code>).<br>- <strong>Max requests per month:</strong> Default <code>1000</code>. The status line displays remaining and used requests.<br>- <strong>Reset monthly counter:</strong> Resets your local counter (does not lift server-side DoesTheDogDie limits!).<br>- <strong>Reload triggers for all movies</strong> / <strong>Check remaining movies:</strong> Refreshes all movies or only unchecked ones.<br>- <strong>Trigger translation cache (de-CH):</strong> Shows how many cached translations are stored locally. Manage it with <strong>Export translations (.json)</strong>, <strong>Import translations (.json)</strong>, and <strong>Clear cache</strong>.</td></tr></tbody></table><div class="screenshot-box"><strong>[SCREENSHOT: SC-12-settings-dtdd-cache]</strong> Einstellungen, DTDD-Limits &amp; Übersetzungscache / Settings, DTDD limits &amp; translation cache<br><span class="sc-notes">Callout: Show Appearance, Shelf categories, DoesTheDogDie usage status, and translation cache buttons.</span></div><h3>5.3 Datenschutz, Verschlüsselung &amp; Kontolöschung / Privacy, Encryption &amp; Account Deletion</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>- <strong>Keine Werbung &amp; kein Tracking:</strong> Keine Werbe-SDKs, keine Analyse-Tracker.<br>- <strong>Verschlüsselung:</strong> Alle Übertragungen laufen per <strong>HTTPS/TLS</strong> über abgesicherte Cloudflare Workers (API-Keys liegen ausschliesslich serverseitig). Im optionalen Cloud-Sync werden Daten mit <strong>AES-GCM</strong> verschlüsselt gespeichert, Suchindizes mit <strong>HMAC-SHA256</strong> geschützt und Passwörter/Recovery-Codes mit <strong>PBKDF2</strong> gehasht.<br>- <strong>Externe Dienste:</strong> Cloudflare Workers &amp; D1, TMDB (Metadaten &amp; Poster), DoesTheDogDie (Trigger), Wikidata/Wikipedia (Fallback), Google Fonts (<em>Inter</em>), Open Products/Food Facts (optionale EAN-Suche), YouTube (bei Klick auf Trailer). Excel-Dateien (<code>.xlsx</code>) und TMDB-QR-Codes werden <strong>rein lokal</strong> im Gerät erstellt.<br>- <strong>Datenschutzerklärung:</strong> <code>https://filmsammlung.github.io/privacy/</code><br>- <strong>Konto dauerhaft löschen:</strong> Entweder in der App unter <strong>Konto &amp; Cloud-Sync → Konto → Konto dauerhaft löschen</strong> oder ohne App im Browser unter <code>https://filmsammlung.github.io/delete-account/</code> (per Recovery-Code oder Benutzername &amp; Passwort). Lokale Einträge bleiben dabei erhalten; lösche sie bei Bedarf über <strong>Liste leeren</strong> oder durch Deinstallation der App.</td><td>- <strong>No ads &amp; no tracking:</strong> No advertising SDKs or analytics trackers.<br>- <strong>Encryption:</strong> All network requests use <strong>HTTPS/TLS</strong> via secured Cloudflare Workers (API keys are strictly server-side). Optional Cloud Sync encrypts stored data with <strong>AES-GCM</strong>, protects lookup indexes with <strong>HMAC-SHA256</strong>, and hashes passwords/recovery codes with <strong>PBKDF2</strong>.<br>- <strong>External services:</strong> Cloudflare Workers &amp; D1, TMDB (metadata &amp; posters), DoesTheDogDie (triggers), Wikidata/Wikipedia (fallback), Google Fonts (<em>Inter</em>), Open Products/Food Facts (optional EAN lookup), YouTube (when you tap a trailer). Excel files (<code>.xlsx</code>) and TMDB QR codes are generated <strong>100% locally</strong> on your device.<br>- <strong>Privacy Policy:</strong> <code>https://filmsammlung.github.io/privacy/</code><br>- <strong>Permanently delete account:</strong> Either inside the app via <strong>Account &amp; Cloud Sync → Account → Permanently delete account</strong> or in any browser at <code>https://filmsammlung.github.io/delete-account/</code> (using your recovery code or username &amp; password). Local entries stay intact; remove them with <strong>Clear list</strong> or by uninstalling the app.</td></tr></tbody></table><h3>5.4 Häufige Fragen (FAQ) &amp; Fehlerbehebung / FAQ &amp; Troubleshooting</h3><table><thead><tr><th>Problem / Frage</th><th>🇩🇪 Lösung (<code>de-CH</code>)</th><th>🇬🇧 Solution (<code>en</code>)</th></tr></thead><tbody><tr><td><strong>Falscher Eintrag oder nicht gefunden</strong></td><td>Jahr in Klammern anhängen (z. B. <code>Dune (2021)</code>, <code>Astrid (2014)</code>), eine direkte <code>themoviedb.org/movie/...</code>- oder <code>/tv/...</code>-URL einfügen oder <strong>Manuell hinzufügen</strong> nutzen.</td><td>Add the year in brackets (e.g. <code>Dune (2021)</code>, <code>Astrid (2014)</code>), paste a direct <code>themoviedb.org/movie/...</code> or <code>/tv/...</code> URL, or use <strong>Add Manually</strong>.</td></tr><tr><td><strong>Alternativen deutschen Titel behalten</strong></td><td>Im Dialog <strong>Eintrag bearbeiten</strong> einfach den gewünschten <strong>Titel</strong> ändern und speichern. Die TMDB-Verknüpfung bleibt erhalten; mit <strong>Zurücksetzen</strong> kehrst du zum TMDB-Titel zurück.</td><td>In <strong>Edit Entry</strong>, simply change the <strong>Title</strong> and save. The TMDB link stays intact; use <strong>Reset</strong> to revert to the TMDB title anytime.</td></tr><tr><td><strong>FSK fehlt oder existiert nicht offiziell</strong></td><td>Wähle im Status-Filter <code>FSK unbekannt</code> oder sortiere nach <code>FSK unbekannt zuerst</code>. Hat ein Titel gar keine FSK-Prüfung, wähle unter <strong>Eintrag bearbeiten</strong> (oder Stapelbearbeitung) <strong><code>Keine offizielle FSK</code></strong>.</td><td>Filter by <code>FSK unknown</code> or sort by <code>FSK unknown first</code>. If a title genuinely has no German FSK rating, select <strong><code>No official FSK</code></strong> in <strong>Edit Entry</strong> (or Bulk Edit).</td></tr><tr><td><strong>Einträge ohne Triggerwarnungen finden</strong></td><td>Wähle im Status-Filter <strong><code>Ohne Triggerwarnungen</code></strong> (oder <strong><code>Trigger noch nicht geprüft</code></strong>) oder sortiere nach <strong><code>Ohne Triggerwarnungen zuerst</code></strong>. Die Statistikleiste zeigt ebenfalls die genaue Anzahl an.</td><td>Set the status filter to <strong><code>No trigger warnings</code></strong> (or <strong><code>Triggers not checked yet</code></strong>) or sort by <strong><code>No trigger warnings first</code></strong>. The stats bar shows the exact count too.</td></tr><tr><td><strong>«DoesTheDogDie-Limit erreicht (429)» / Monatslimit</strong></td><td>Warte einige Minuten und senke ggf. <code>Max. Anfragen pro Minute</code>. Nutze beim Import die API-Sparoptionen. Beim Monatslimit erst nächsten Monat fortfahren oder das Budget in den Einstellungen prüfen <span class="verify-pill">[VERIFY: serverseitige Tages-/Minutenlimits]</span>.</td><td>Wait a few minutes and lower <strong>Max requests per minute</strong> if needed. Use API-saving options during import. For the monthly limit, wait until next month or check your configured budget <span class="verify-pill">[VERIFY: server-side rate caps]</span>.</td></tr><tr><td><strong>«Nur-Lesen-Modus» / keine Änderungen möglich</strong></td><td>Du befindest dich in einer Gruppe mit der Rolle <strong>Nur ansehen</strong> (<code>Viewer</code>). Bitte den <strong>Group Head</strong>, deine Rolle anzupassen, oder wechsle zu <strong>Persönliche Cloud</strong>.</td><td>You are in a group with the <strong>Viewer</strong> role. Ask the <strong>Group Head</strong> to change your role, or switch back to <strong>Personal cloud</strong>.</td></tr><tr><td><strong>Anmelde-/Sync-Fehler (HTTP 401, 403, 404, 409, 410)</strong></td><td><code>401</code>: Sitzung abgelaufen / Zugangsdaten falsch. <code>403</code>: fehlende Gruppenrechte. <code>404</code>: Eintrag/Einladung abgelaufen. <code>409</code>: Benutzername bereits vergeben. <code>410</code>: Einladungscode maximal oft genutzt. Prüfe bei Serverfehlern auch <code>https://filmsammlung.github.io/#status</code>.</td><td><code>401</code>: Session expired / invalid credentials. <code>403</code>: missing group permissions. <code>404</code>: entry/invite expired. <code>409</code>: username already taken. <code>410</code>: invite reached max uses. For server issues, check <code>https://filmsammlung.github.io/#status</code>.</td></tr><tr><td><strong>Passwort vergessen</strong></td><td>Öffne <strong>Anmelden → Passwort / Benutzername / Name per Recovery-Code ändern</strong>, gib deinen 20-stelligen Recovery-Code ein und setze ein neues Passwort. Ohne Recovery-Code wende dich an den Support.</td><td>Open <strong>Sign in → Reset password / username / name with recovery code</strong>, enter your 20-character recovery code, and set a new password. Without a recovery code, contact support.</td></tr><tr><td><strong>Kein QR-Code auf dem PDF-Ausdruck</strong></td><td>Öffne <strong>Drucken / PDF</strong>, wähle als Ausgabeformat <strong>Drucken / PDF</strong> und aktiviere ausdrücklich <strong>TMDB-QR-Code mitdrucken</strong>.</td><td>Open <strong>Print / PDF</strong>, select the <strong>Print / PDF</strong> output format, and explicitly check <strong>Include TMDB QR code</strong>.</td></tr><tr><td><strong>Web-App zeigt ältere Version nach Update</strong></td><td>Seite hart neu laden (Browser-Refresh / Tab schliessen und neu öffnen), damit der Service Worker (<code>filmsammlung-app-v24</code>) aktualisiert wird.</td><td>Hard-refresh the page (or close and reopen the tab) so the Service Worker (<code>filmsammlung-app-v24</code>) updates to the latest version.</td></tr><tr><td><strong>Barcode-Kamera öffnet sich im Browser nicht</strong></td><td>Der native Kamera-Scanner steht nur in der <strong>Android-App (APK)</strong> zur Verfügung. Im Browser gibst du den Code oder Titel manuell im Dialog ein.</td><td>The native camera scanner is available only in the <strong>Android App (APK)</strong>. In the browser, enter the barcode or title manually in the dialog.</td></tr><tr><td><strong>APK-Update schlägt fehl / «Update failed»</strong></td><td>Stelle sicher, dass die neue APK mit demselben Signaturschlüssel signiert wurde wie die installierte Version <span class="verify-pill">[VERIFY: Download-Quelle / Store-Signatur]</span>. Sichere vorher vorsorglich eine <code>.json</code>-Datei und prüfe freien Speicherplatz.</td><td>Ensure the new APK is signed with the same signing key as the installed version <span class="verify-pill">[VERIFY: distribution channel / Play signing]</span>. Export a <code>.json</code> backup first and check available storage.</td></tr><tr><td><strong>Diagnose für Support / Entwickler</strong></td><td>Aktiviere bei Bedarf <strong>Einstellungen → Entwickler-Protokoll → Request/Response-Terminal anzeigen</strong>, tippe auf <strong>Kopieren</strong> und sende relevante Zeilen (ohne Passwörter/Recovery-Code!) an den Support.</td><td>If requested by support, enable <strong>Settings → Developer Log → Show Request/Response terminal</strong>, tap <strong>Copy</strong>, and share relevant lines (remove any passwords/recovery codes first!).</td></tr></tbody></table><h3>5.5 Support &amp; Kontakt / Support &amp; Contact</h3><table><thead><tr><th>🇩🇪 Deutsch (<code>de-CH</code>)</th><th>🇬🇧 English (<code>en</code>)</th></tr></thead><tbody><tr><td>- <strong>E-Mail (Support, Datenschutz &amp; Kontolöschung):</strong> <code>filmsammlung@bluewin.ch</code><br>- <strong>Cloud-Status prüfen:</strong> <code>https://filmsammlung.github.io/#status</code><br>- <strong>Datenschutzerklärung:</strong> <code>https://filmsammlung.github.io/privacy/</code><br>- <strong>Kontolöschung (ohne App):</strong> <code>https://filmsammlung.github.io/delete-account/</code><br>- Anfragen zur Kontolöschung werden laut Datenschutzerklärung so rasch wie möglich (spätestens innert 30 Tagen) bearbeitet.</td><td>- <strong>Email (support, privacy &amp; account deletion):</strong> <code>filmsammlung@bluewin.ch</code><br>- <strong>Live Cloud Status:</strong> <code>https://filmsammlung.github.io/#status</code><br>- <strong>Privacy Policy:</strong> <code>https://filmsammlung.github.io/privacy/</code><br>- <strong>Account Deletion (no app):</strong> <code>https://filmsammlung.github.io/delete-account/</code><br>- Per the Privacy Policy, deletion requests are processed as quickly as possible (within 30 days at the latest).</td></tr></tbody></table><h2>6. Anhang: Checkliste für Screenshots / Appendix: Screenshot Capture Checklist</h2><p>Diese Checkliste deckt <strong>jeden <code>[SCREENSHOT: ...]</code>-Platzhalter</strong> dieses Handbuchs 1:1 ab.</p><p>This checklist maps 1:1 to <strong>every <code>[SCREENSHOT: ...]</code> placeholder</strong> in this manual.</p><h3>Allgemeine Aufnahme-Vorgaben / Global Capture Guidelines</h3><ul><li><strong>Geräterahmen / Device frames:</strong> Smartphone <strong>Android Phone (z. B. Pixel 8/9)</strong> im Hochformat (<code>9:16</code> / <code>1080×2400 px</code>, <code>2x/3x</code> DPI) für APK-Aufnahmen; Desktop <strong>Browser-Fenster</strong> (<code>1440×900 px</code> oder <code>1920×1080 px</code>, ohne Lesezeichenleiste/Tabs) für Web-App-Aufnahmen.</li><li><strong>Erscheinungsbild / Theme:</strong> Standardmässig <strong>Hell (<code>Light</code>)</strong> für Print/PDF-Handbuch; optional zusätzlich <strong>Dunkel (<code>Dark</code>)</strong> für digitale Hilfe. Keine System-Benachrichtigungen in der Statusleiste (ausser bei Trigger-Check-Hintergrunddienst).</li><li><strong>Sprachpaare / Languages:</strong> Wenn Screenshots zweisprachig gepflegt werden, jeweils eine <code>de-CH</code>- und eine <code>en</code>-Version mit Dateisuffix <code>-de.png</code> / <code>-en.png</code> ablegen.</li><li><strong>Zu schwärzen / Redact before publishing:</strong> Echte Benutzernamen, Konto-IDs (<code>user_id</code>), <strong>20-stellige Recovery-Codes</strong>, <strong>8-stellige Einladungscodes / Invite-Links</strong>, <strong>öffentliche Lese-Link-Tokens (<code>/share/...</code>)</strong>, persönliche Notizen sowie E-Mail-Adressen oder fremde Telefonnummern in Benachrichtigungen.</li></ul><h3>Einzel-Checkliste / Capture List (15 Captures)</h3><table><thead><tr><th>ID</th><th>Bildschirm / Screen</th><th>Gerät / Frame</th><th>Auflösung / Resolution</th><th>Modus / Theme</th><th>Schwärzen / Redact</th><th>Hinweise / State</th></tr></thead><tbody><tr><td><code>SC-01-language-onboarding</code></td><td>Sprache wählen (Erststart)</td><td>Android Phone + Desktop Web</td><td><code>1080×2400</code> / <code>1440×900</code></td><td>Light</td><td>—</td><td>Frischer Start ohne gespeichertes <code>filmsammlung_lang</code></td></tr><tr><td><code>SC-02-overview-home</code></td><td>Hauptansicht mit 6–10 Beispiel-Einträgen</td><td>Android Phone + Desktop Web</td><td><code>1080×2400</code> / <code>1440×900</code></td><td>Light &amp; Dark</td><td>Persönliche Notizen</td><td>Zeigt FSK-Legende, <code>Manuell hinzufügen</code>, Filter, Statistik (<code>ohne Triggerwarnungen</code>)</td></tr><tr><td><code>SC-03-barcode-scan-dialog</code></td><td>Barcode / QR-Code Dialog</td><td>Android Phone</td><td><code>1080×2400</code></td><td>Light</td><td>—</td><td>Nach Test-Scan mit aktivem <strong>Stapel-Scan</strong> &amp; <code>1 gescannt</code></td></tr><tr><td><code>SC-04-filter-sort-trigger-exclude</code></td><td>Filter, Status, Sortierung &amp; Trigger ausschliessen</td><td>Desktop Web (+ Mobile optional)</td><td><code>1440×900</code></td><td>Light</td><td>—</td><td>Status-Dropdown, Chips inkl. <code>Keine FSK</code> &amp; <code>Unbekannt</code>, Trigger-Panel aufgeklappt</td></tr><tr><td><code>SC-05-movie-description-trailer</code></td><td>Filmbeschreibung mit Trailer</td><td>Android Phone + Desktop Web</td><td><code>1080×2400</code> / <code>1440×900</code></td><td>Light</td><td>—</td><td>Eintrag mit Poster, Beschreibung, FSK und YouTube-Trailer</td></tr><tr><td><code>SC-06-trigger-details-dialog</code></td><td>Triggerwarnungen Detail-Dialog</td><td>Android Phone</td><td><code>1080×2400</code></td><td>Light &amp; Dark</td><td>—</td><td>Eintrag mit bestätigten Triggern + Einzel-Karten sichtbar</td></tr><tr><td><code>SC-07-random-movie-and-widget</code></td><td>Zufallsfilm-Dialog &amp; Startbildschirm-Widget</td><td>Android Phone</td><td><code>1080×2400</code></td><td>Light</td><td>Persönliche Wallpaper-Infos</td><td>Zwei Teilbilder oder Collage: Dialog + Homescreen-Widget</td></tr><tr><td><code>SC-08-missing-series-parts</code></td><td>Fehlende Teile von Filmreihen</td><td>Desktop Web (+ Mobile optional)</td><td><code>1440×900</code></td><td>Light</td><td>—</td><td>Mind. 1 unvollständige Reihe mit <strong>Hinzufügen</strong>-Taste</td></tr><tr><td><code>SC-09-edit-movie-and-bulk-bar</code></td><td>Eintrag bearbeiten &amp; Stapelbearbeitung</td><td>Desktop Web</td><td><code>1440×900</code></td><td>Light</td><td>Eigene Notizen</td><td>Custom-Titel-Hinweis mit <code>Zurücksetzen</code> + Bulk-Bar sichtbar</td></tr><tr><td><code>SC-10-smart-import-preview</code></td><td>Import-Vorschau (Smart-Import)</td><td>Desktop Web</td><td><code>1440×900</code></td><td>Light</td><td>Private Dateipfade</td><td>Beispiel-Excel geladen mit mind. 1 Duplikat &amp; 1 unvollständiger Zeile</td></tr><tr><td><code>SC-11-export-print-tmdb-qr</code></td><td>Export- &amp; Druck-Konfigurator + PDF-Vorschau</td><td>Desktop Web</td><td><code>1440×900</code></td><td>Light</td><td>—</td><td>Format <code>Drucken / PDF</code>, <strong>TMDB-QR-Code mitdrucken</strong> an, Spalte <code>TMDB-Link</code> an</td></tr><tr><td><code>SC-12-settings-dtdd-cache</code></td><td>Einstellungen (DTDD-Limits &amp; Cache)</td><td>Desktop Web (+ Mobile optional)</td><td><code>1440×900</code></td><td>Light</td><td>—</td><td><strong>Einstellungen</strong> aufgeklappt, Fokus auf DTDD &amp; Cache</td></tr><tr><td><code>SC-13-account-recovery-code</code></td><td>Konto erstellt / Recovery-Code</td><td>Android Phone oder Desktop Web</td><td><code>1080×2400</code> / <code>1440×900</code></td><td>Light</td><td><strong>Recovery-Code, Benutzername, Konto-ID</strong></td><td>Warnbanner deutlich sichtbar, Testkonto nutzen</td></tr><tr><td><code>SC-14-groups-invites-share</code></td><td>Gruppen, Einladungen &amp; <code>/share/</code></td><td>Desktop Web</td><td><code>1440×900</code></td><td>Light</td><td><strong>Einladungscode/-Link, Mitgliedernamen, Share-Token</strong></td><td>Mit Demo-Gruppe (<code>Group Head</code>) und 1 offener Einladung</td></tr><tr><td><code>SC-15-manual-entry-relink</code></td><td>Manuell hinzufügen &amp; TMDB-Verknüpfung</td><td>Android Phone + Desktop Web</td><td><code>1080×2400</code> / <code>1440×900</code></td><td>Light</td><td>—</td><td>Zeigt Medientyp <code>Serie / TV</code>, <code>Keine offizielle FSK</code>, Externen Link &amp; Platzhalter-Karte</td></tr></tbody></table><p><em>Erstellt auf Basis des aktuellen Filmsammlung-Quellcodes (<code>sw.js v24</code>). Stand: 2026-12-21.</em></p><p><em>Generated from the current Filmsammlung source code (<code>sw.js v24</code>). Last updated: 2026-12-21.</em></p>
+</main>
 </body>
 </html>
