@@ -445,7 +445,9 @@ def verify_pdf_text_hygiene(reader: PdfReader, pdf_path: Path) -> None:
                     f"{pdf_path} page {idx + 1}: forbidden {desc} ({m.group(0)!r}) in {snippet!r}"
                 )
     joined = "\n".join(all_text_parts)
-    if "youtube-nocookie.com" not in joined:
+    # Handle possible line wraps across hyphens in narrow columns (e.g. "youtube-\nnocookie.com")
+    normalized_joined = re.sub(r"-\s*\n\s*", "-", joined)
+    if "youtube-nocookie.com" not in joined and "youtube-nocookie.com" not in normalized_joined:
         raise AssertionError(f"{pdf_path}: missing opt-in youtube-nocookie.com notice in extracted text")
     print(f"PDF Text Hygiene Check PASSED ({len(reader.pages)} pages scanned, 0 artifacts)")
 
