@@ -12,10 +12,6 @@
   "theme_color": "#dc2626",
   "prefer_related_applications": false,
   "categories": ["entertainment", "utilities"],
-  "launch_handler": {
-    "client_mode": "auto"
-  },
-  "handle_links": "preferred",
   "icons": [
     {
       "src": "/assets/icons/icon-192.png",

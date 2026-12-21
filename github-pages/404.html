@@ -26,11 +26,10 @@
                 <div id="code-box" class="invite-code-box">Prüfe …</div>
             </div>
             <div class="btn-row">
-                <a id="open-app-btn" class="btn btn-primary" href="https://filmsammlung.github.io/app/" data-i18n="openAppBtn">In der App öffnen</a>
+                <a id="open-app-btn" class="btn btn-primary" href="filmsammlung://join" data-i18n="openAppBtn">In der App öffnen</a>
                 <a id="open-web-btn" class="btn btn-secondary" href="https://filmsammlung.github.io/app/" data-i18n="openWebBtn">In der Web-App öffnen</a>
                 <button type="button" id="copy-code-btn" class="btn btn-secondary" data-i18n="copyCodeBtn">Code kopieren</button>
             </div>
-            <p class="invite-hint" style="font-size:0.88rem;color:var(--muted);margin-top:14px;line-height:1.5;" data-i18n-html="inviteHint">Tipp: <strong>In der App öffnen</strong> startet die installierte App oder PWA. Ist keine App installiert, öffnet sich die Filmsammlung direkt und ohne Installation im Browser.</p>
             <div id="invite-status" class="status" role="status" aria-live="polite"></div>
             <nav class="nav-links" aria-label="Weiterführende Links" data-i18n-aria-label="moreLinksLabel">
                 <a href="/" data-i18n="linkHome">Zur Übersicht</a>
@@ -63,7 +62,6 @@
                 openAppBtn: 'In der App öffnen',
                 openWebBtn: 'In der Web-App öffnen',
                 copyCodeBtn: 'Code kopieren',
-                inviteHint: 'Tipp: <strong>In der App öffnen</strong> startet die installierte App oder PWA. Ist keine App installiert, öffnet sich die Filmsammlung direkt und ohne Installation im Browser.',
                 codeCopied: '✓ Code kopiert: {code}',
                 copyFailed: 'Kopieren fehlgeschlagen – bitte manuell markieren.',
                 notFoundHeading: 'Seite nicht gefunden',
@@ -85,7 +83,6 @@
                 openAppBtn: 'Open in app',
                 openWebBtn: 'Open in web app',
                 copyCodeBtn: 'Copy code',
-                inviteHint: 'Tip: <strong>Open in app</strong> launches the installed app or PWA. If no app is installed, Filmsammlung opens directly in your browser without any installation needed.',
                 codeCopied: '✓ Code copied: {code}',
                 copyFailed: 'Copy failed – please select it manually.',
                 notFoundHeading: 'Page not found',
@@ -120,20 +117,12 @@
                 const openWebBtn = document.getElementById('open-web-btn');
                 const copyBtn = document.getElementById('copy-code-btn');
                 const status = document.getElementById('invite-status');
-                const isAndroid = /android/i.test(navigator.userAgent || '');
-                const targetWebUrl = window.FSite.buildWebAppUrl(code);
+                const webAppUrl = 'https://filmsammlung.github.io/app/';
 
                 if (code) {
                     if (box) box.textContent = code;
-                    if (openBtn) {
-                        openBtn.href = isAndroid ? window.FSite.buildAndroidIntentUrl(code) : targetWebUrl;
-                        openBtn.addEventListener('click', (event) => {
-                            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                            event.preventDefault();
-                            window.FSite.openAppWithFallback(code);
-                        });
-                    }
-                    if (openWebBtn) openWebBtn.href = targetWebUrl;
+                    if (openBtn) openBtn.href = 'filmsammlung://join?code=' + encodeURIComponent(code);
+                    if (openWebBtn) openWebBtn.href = webAppUrl + '?code=' + encodeURIComponent(code);
                     if (copyBtn) {
                         copyBtn.addEventListener('click', async () => {
                             const ok = await window.FSite.copyText(code);
@@ -147,8 +136,7 @@
                     }
                 } else {
                     if (box) box.textContent = window.FSite.t('invalidCode', 'Fehlender oder ungültiger Code');
-                    if (openBtn) openBtn.href = isAndroid ? window.FSite.buildAndroidIntentUrl('') : window.FSite.WEB_APP_ORIGIN;
-                    if (openWebBtn) openWebBtn.href = window.FSite.WEB_APP_ORIGIN;
+                    if (openWebBtn) openWebBtn.href = webAppUrl;
                     if (copyBtn) copyBtn.disabled = true;
                 }
             } else {

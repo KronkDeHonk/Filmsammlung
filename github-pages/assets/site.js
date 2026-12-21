@@ -294,54 +294,6 @@
         return sanitizeCode(params.get('code') || params.get('invite') || fromPath || '');
     }
 
-    const WEB_APP_ORIGIN = 'https://filmsammlung.github.io/app/';
-
-    function buildWebAppUrl(code) {
-        const clean = sanitizeCode(code);
-        return WEB_APP_ORIGIN + (clean ? '?code=' + encodeURIComponent(clean) : '');
-    }
-
-    function buildAndroidIntentUrl(code) {
-        const clean = sanitizeCode(code);
-        const fallback = buildWebAppUrl(clean);
-        const query = clean ? '?code=' + encodeURIComponent(clean) : '';
-        return 'intent://join' + query +
-            '#Intent;scheme=filmsammlung;package=' + PACKAGE_NAME +
-            ';S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end;';
-    }
-
-    function openAppWithFallback(code) {
-        const clean = sanitizeCode(code);
-        const targetUrl = buildWebAppUrl(clean);
-        const isAndroid = /android/i.test(navigator.userAgent || '');
-
-        if (isAndroid) {
-            const intentUri = buildAndroidIntentUrl(clean);
-            let fallbackTriggered = false;
-
-            const doFallback = () => {
-                if (!fallbackTriggered && !document.hidden) {
-                    fallbackTriggered = true;
-                    window.location.href = targetUrl;
-                }
-            };
-
-            const fallbackTimer = setTimeout(doFallback, 1500);
-
-            const onVisibilityChange = () => {
-                if (document.hidden) {
-                    clearTimeout(fallbackTimer);
-                    document.removeEventListener('visibilitychange', onVisibilityChange);
-                }
-            };
-            document.addEventListener('visibilitychange', onVisibilityChange);
-
-            window.location.href = intentUri;
-        } else {
-            window.location.href = targetUrl;
-        }
-    }
-
     async function copyText(text) {
         const value = String(text || '');
         if (!value) return false;
@@ -796,11 +748,7 @@
         parseInviteCode,
         getInviteCodeFromLocation,
         copyText,
-        checkWorkerHealth,
-        WEB_APP_ORIGIN,
-        buildWebAppUrl,
-        buildAndroidIntentUrl,
-        openAppWithFallback
+        checkWorkerHealth
     };
 
     if (document.readyState === 'loading') {
