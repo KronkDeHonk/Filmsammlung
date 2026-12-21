@@ -923,6 +923,9 @@ function translateDtddTopic(...candidates) {
 
 // Anzeige-Label eines Triggers: folgt der App-Sprache (de-CH oder en) inkl. konsolidierter Eltern-Kategorie
 function getTriggerDisplay(t) {
+    if (!t || typeof t !== 'object') {
+        return { de: '', deLabel: '', en: '', parent: '', parentDe: '', translated: false };
+    }
     const lang = typeof getAppLanguage === 'function' ? getAppLanguage() : 'de-CH';
     const hit = translateDtddTopic(t.enShort, t.enName, t.enQuestion);
     const deLabel = hit.translated
@@ -1402,7 +1405,11 @@ function initModalOverlays() {
             overlay.setAttribute('aria-hidden', 'false');
             overlay.scrollTop = 0;
             document.body.style.overflow = 'hidden';
-            overlay.focus({ preventScroll: true });
+            try {
+                overlay.focus({ preventScroll: true });
+            } catch (e) {
+                try { overlay.focus(); } catch (_) {}
+            }
         };
 
         overlay.close = function() {
@@ -1424,6 +1431,7 @@ function initModalOverlays() {
     });
 }
 
+window.initModalOverlays = initModalOverlays;
 initModalOverlays();
 document.addEventListener('DOMContentLoaded', initModalOverlays);
 document.addEventListener('keydown', (e) => {

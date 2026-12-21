@@ -1176,7 +1176,8 @@ function renderMovieDescriptionDialog(movie, state = {}) {
         ? `<span class="shelf-badge">📁 ${escapeHtml(toSwissGerman(movie.shelfCategory))}</span>`
         : `<span class="hint">${escapeHtml(shelfNoneLabel)}</span>`;
 
-    const genresHtml = (movie.genres || []).map(g =>
+    const genresList = Array.isArray(movie.genres) ? movie.genres : [];
+    const genresHtml = genresList.map(g =>
         `<span class="genre-tag">${escapeHtml(toSwissGerman(g))}</span>`
     ).join('');
 
@@ -1242,7 +1243,7 @@ function renderMovieDescriptionDialog(movie, state = {}) {
 
     const triggersLabel = typeof t === 'function' ? t('movie_desc_triggers_label', 'Triggerwarnungen') : 'Triggerwarnungen';
     const consolidated = typeof getConsolidatedTriggers === 'function' ? getConsolidatedTriggers(movie) : [];
-    const customTriggers = movie.customTriggers || [];
+    const customTriggers = Array.isArray(movie.customTriggers) ? movie.customTriggers : [];
     let triggersHtml = '';
     if (consolidated.length > 0 || customTriggers.length > 0) {
         triggersHtml = `
@@ -1325,6 +1326,22 @@ function removeTrailerFromDetails() {
     }
 }
 
+function openModalOverlay(dialog) {
+    if (!dialog) return false;
+    if (typeof dialog.showModal !== 'function' && typeof initModalOverlays === 'function') {
+        initModalOverlays();
+    }
+    if (typeof dialog.showModal === 'function') {
+        dialog.showModal();
+        return true;
+    }
+    dialog.classList.add('open');
+    dialog.setAttribute('aria-hidden', 'false');
+    dialog.scrollTop = 0;
+    if (document.body) document.body.style.overflow = 'hidden';
+    return true;
+}
+
 async function openMovieDescriptionDialog(index, options = {}) {
     const movie = movies[index];
     if (!movie) return;
@@ -1356,10 +1373,18 @@ async function openMovieDescriptionDialog(index, options = {}) {
     };
 
     const dialog = document.getElementById('movie-description-dialog');
-    renderMovieDescriptionDialog(movie, state);
+    try {
+        renderMovieDescriptionDialog(movie, state);
+    } catch (err) {
+        console.error('Fehler beim Rendern der Filmbeschreibung:', err);
+        const container = document.getElementById('movie-desc-content');
+        if (container) {
+            container.innerHTML = `<div class="movie-desc-empty">${escapeHtml(movie.title || '')}</div>`;
+        }
+    }
 
-    if (dialog && !dialog.classList.contains('open') && typeof dialog.showModal === 'function') {
-        dialog.showModal();
+    if (dialog && !dialog.classList.contains('open')) {
+        openModalOverlay(dialog);
     }
 
     const tasks = [];
@@ -1386,13 +1411,13 @@ async function openMovieDescriptionDialog(index, options = {}) {
                 state.langUsed = result ? result.langUsed : lang;
                 state.fallbackFromLang = result ? result.fallbackFromLang : null;
                 state.source = result ? result.source : 'none';
-                renderMovieDescriptionDialog(movie, { ...state, trailerPlaying: currentDescriptionState.trailerPlaying });
+                renderMovieDescriptionDialog(movie, { ...state, trailerPlaying: !!(currentDescriptionState && currentDescriptionState.trailerPlaying) });
             } catch (e) {
                 if (requestSeq !== descriptionDialogRequestSeq || currentDescriptionMovie !== movie) return;
                 state.loading = false;
                 state.text = '';
                 state.source = 'none';
-                renderMovieDescriptionDialog(movie, { ...state, trailerPlaying: currentDescriptionState.trailerPlaying });
+                renderMovieDescriptionDialog(movie, { ...state, trailerPlaying: !!(currentDescriptionState && currentDescriptionState.trailerPlaying) });
             }
         })());
     }
@@ -1417,12 +1442,12 @@ async function openMovieDescriptionDialog(index, options = {}) {
                 state.trailerName = tr ? tr.name : '';
                 state.trailerLangUsed = tr ? tr.langUsed : lang;
                 state.trailerFallbackFromLang = tr ? tr.fallbackFromLang : null;
-                renderMovieDescriptionDialog(movie, { ...state, trailerPlaying: currentDescriptionState.trailerPlaying });
+                renderMovieDescriptionDialog(movie, { ...state, trailerPlaying: !!(currentDescriptionState && currentDescriptionState.trailerPlaying) });
             } catch (e) {
                 if (requestSeq !== descriptionDialogRequestSeq || currentDescriptionMovie !== movie) return;
                 state.trailerLoading = false;
                 state.trailerKey = '';
-                renderMovieDescriptionDialog(movie, { ...state, trailerPlaying: currentDescriptionState.trailerPlaying });
+                renderMovieDescriptionDialog(movie, { ...state, trailerPlaying: !!(currentDescriptionState && currentDescriptionState.trailerPlaying) });
             }
         })());
     }
@@ -2119,7 +2144,8 @@ function getDtddStatusText(code) {
 }
 
 function getActiveTriggers(movie) {
-    return (movie.dtddTriggers || []).filter(t => t.enabled !== false);
+    if (!movie || !Array.isArray(movie.dtddTriggers)) return [];
+    return movie.dtddTriggers.filter(t => t && typeof t === 'object' && t.enabled !== false);
 }
 
 // Gruppiert aktive Trigger eines Films ausschliesslich in die 6 Hauptkategorien
@@ -2253,7 +2279,7 @@ function openTriggerDialog(index) {
     const titleWithYear = `${movie.title}${movie.year ? ` (${movie.year})` : ''}`;
     document.getElementById('trigger-dialog-title').textContent = tr('trigger_dialog_heading_movie', 'Triggerwarnungen: {title}', { title: titleWithYear });
 
-    const all = movie.dtddTriggers || [];
+    const all = Array.isArray(movie.dtddTriggers) ? movie.dtddTriggers : [];
     const meta = [];
     meta.push(getDtddStatusText(movie.dtddStatus) || tr('trigger_not_fetched_dtdd', 'Noch nicht von DoesTheDogDie abgerufen'));
     if (movie.dtddFetchedAt) {
@@ -2269,6 +2295,7 @@ function openTriggerDialog(index) {
     // Alle Trigger (aktiv + ausgeblendet) ausschliesslich in die 6 Hauptkategorien gruppieren
     const grouped = new Map();
     for (const trItem of all) {
+        if (!trItem || typeof trItem !== 'object') continue;
         const disp = getTriggerDisplay(trItem);
         const parent = disp.parent;
         if (!parent) continue;
@@ -2277,24 +2304,26 @@ function openTriggerDialog(index) {
     }
 
     const sortedGroups = [...grouped.entries()].sort((a, b) => {
-        const sumA = a[1].reduce((acc, x) => acc + (x.t.enabled !== false ? x.t.yesVotes : 0), 0);
-        const sumB = b[1].reduce((acc, x) => acc + (x.t.enabled !== false ? x.t.yesVotes : 0), 0);
+        const sumA = a[1].reduce((acc, x) => acc + (x.t.enabled !== false ? Number(x.t.yesVotes || 0) : 0), 0);
+        const sumB = b[1].reduce((acc, x) => acc + (x.t.enabled !== false ? Number(x.t.yesVotes || 0) : 0), 0);
         return sumB - sumA || a[0].localeCompare(b[0], langLocale);
     });
 
     const items = [];
     for (const [parent, entries] of sortedGroups) {
         const sortedEntries = entries.slice().sort((a, b) =>
-            (b.t.enabled !== false) - (a.t.enabled !== false) || b.t.yesVotes - a.t.yesVotes
+            (b.t.enabled !== false) - (a.t.enabled !== false) || Number(b.t.yesVotes || 0) - Number(a.t.yesVotes || 0)
         );
         const activeCount = sortedEntries.filter(e => e.t.enabled !== false).length;
         const yesSum = sortedEntries.reduce((s, e) => s + Number(e.t.yesVotes || 0), 0);
         const noSum = sortedEntries.reduce((s, e) => s + Number(e.t.noVotes || 0), 0);
 
         items.push(`
-            <li style="background:rgba(217,119,6,0.08); border-color:rgba(217,119,6,0.28);">
-                <span class="td-votes" title="${escapeHtml(tr('trigger_dialog_total_votes_title', 'Gesamtstimmen dieser Kategorie'))}">👍 ${yesSum} · 👎 ${noSum}</span>
-                <div class="td-name">⚠ ${escapeHtml(parent)} <span class="td-en">${escapeHtml(tr('trigger_dialog_active_count', '({active} von {total} aktiv)', { active: activeCount, total: sortedEntries.length }))}</span></div>
+            <li class="trigger-group-header">
+                <div class="td-row">
+                    <div class="td-name">⚠ ${escapeHtml(parent)} <span class="td-en">${escapeHtml(tr('trigger_dialog_active_count', '({active} von {total} aktiv)', { active: activeCount, total: sortedEntries.length }))}</span></div>
+                    <span class="td-votes" title="${escapeHtml(tr('trigger_dialog_total_votes_title', 'Gesamtstimmen dieser Kategorie'))}">👍 ${yesSum} · 👎 ${noSum}</span>
+                </div>
             </li>`);
 
         for (const { t: trItem } of sortedEntries) {
@@ -2302,16 +2331,20 @@ function openTriggerDialog(index) {
                 ? `<div class="td-en">DoesTheDogDie: „${escapeHtml(trItem.enName)}“</div>`
                 : '';
             items.push(`
-                <li class="${trItem.enabled === false ? 'disabled' : ''}" style="margin-left:14px;">
-                    <span class="td-votes" title="${escapeHtml(tr('trigger_dialog_community_votes_title', 'Community-Stimmen'))}">👍 ${trItem.yesVotes} · 👎 ${trItem.noVotes}</span>
-                    <div class="td-name">${triggerLabelHtml(trItem)}${trItem.enabled === false ? ` <span class="hint">${escapeHtml(tr('trigger_dialog_hidden_tag', '(ausgeblendet)'))}</span>` : ''}</div>
+                <li class="trigger-sub-item${trItem.enabled === false ? ' disabled' : ''}">
+                    <div class="td-row">
+                        <div class="td-name">${triggerLabelHtml(trItem)}${trItem.enabled === false ? ` <span class="hint">${escapeHtml(tr('trigger_dialog_hidden_tag', '(ausgeblendet)'))}</span>` : ''}</div>
+                        <span class="td-votes" title="${escapeHtml(tr('trigger_dialog_community_votes_title', 'Community-Stimmen'))}">👍 ${Number(trItem.yesVotes || 0)} · 👎 ${Number(trItem.noVotes || 0)}</span>
+                    </div>
                     ${enSubtitle}
                     ${trItem.comment ? `<div class="td-comment">„${escapeHtml(trItem.comment)}“</div>` : ''}
                 </li>`);
         }
     }
 
-    for (const c of movie.customTriggers || []) {
+    const customList = Array.isArray(movie.customTriggers) ? movie.customTriggers : [];
+    for (const c of customList) {
+        if (!c) continue;
         items.push(`<li><div class="td-name">✎ ${escapeHtml(toSwissGerman(c))}</div><div class="td-en">${escapeHtml(tr('trigger_dialog_team_note', 'Eigener Hinweis des Teams'))}</div></li>`);
     }
 
@@ -2325,7 +2358,7 @@ function openTriggerDialog(index) {
         ? tr('trigger_open_movie_page', 'Filmseite auf DoesTheDogDie öffnen ↗')
         : tr('trigger_search_on_dtdd', 'Auf DoesTheDogDie suchen ↗');
 
-    document.getElementById('trigger-dialog').showModal();
+    openModalOverlay(document.getElementById('trigger-dialog'));
 }
 
 function toggleTriggerFilter() {
