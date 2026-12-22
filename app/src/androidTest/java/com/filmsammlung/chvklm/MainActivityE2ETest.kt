@@ -125,10 +125,11 @@ class MainActivityE2ETest {
       }
       assertTrue("Timed out waiting for WebView JS check", jsLatch.await(5, TimeUnit.SECONDS))
       val payload = jsResult.get()
-      assertTrue("Expected youtube-nocookie embed: $payload", payload.contains("\"usesNoCookie\":true"))
-      assertTrue("Expected allowfullscreen attribute: $payload", payload.contains("\"hasAllowFullscreen\":true"))
-      assertTrue("Expected playsinline attribute: $payload", payload.contains("\"hasPlaysInline\":true"))
-      assertTrue("Expected fullscreen permission in allow: $payload", payload.contains("fullscreen"))
+      val jsonObj = org.json.JSONObject(payload)
+      assertTrue("Expected usesNoCookie: true", jsonObj.getBoolean("usesNoCookie"))
+      assertTrue("Expected hasAllowFullscreen: true", jsonObj.getBoolean("hasAllowFullscreen"))
+      assertTrue("Expected hasPlaysInline: true", jsonObj.getBoolean("hasPlaysInline"))
+      assertTrue("Expected fullscreen permission in allow", jsonObj.getString("allow").contains("fullscreen"))
 
       // Verify onShowCustomView / onHideCustomView lifecycle & cleanup
       val hiddenCalled = AtomicBoolean(false)

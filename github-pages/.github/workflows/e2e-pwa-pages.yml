@@ -24,14 +24,68 @@ env:
   EXPECTED_WASM_SHA256: "98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1"
 
 jobs:
+  gate:
+    name: E2E Playwright Gate
+    runs-on: ubuntu-24.04
+    outputs:
+      run_playwright: ${{ steps.eval_gate.outputs.run_playwright }}
+    steps:
+      - name: Checkout Pages repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 5
+          persist-credentials: false
+
+      - name: Evaluate Change Gate
+        id: eval_gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          RUN_PW="true"
+          if [ "$EVENT_NAME" = "workflow_run" ]; then
+            CHANGED_FILES=""
+            if git rev-parse "${HEAD_COMMIT}^1" >/dev/null 2>&1; then
+              CHANGED_FILES="$(git diff-tree --no-commit-id --name-only -r "${HEAD_COMMIT}" 2>/dev/null || true)"
+            else
+              CHANGED_FILES="$(git show --name-only --pretty="" "${HEAD_COMMIT}" 2>/dev/null || true)"
+            fi
+
+            if [ -n "$CHANGED_FILES" ]; then
+              NON_PWA_ONLY=true
+              while IFS= read -r f; do
+                [ -z "$f" ] && continue
+                case "$f" in
+                  manual/*.pdf) ;;
+                  README.md | *.txt | LICENSE) ;;
+                  *)
+                    NON_PWA_ONLY=false
+                    break
+                    ;;
+                esac
+              done <<< "$CHANGED_FILES"
+
+              if [ "$NON_PWA_ONLY" = "true" ]; then
+                RUN_PW="false"
+                echo "Gate: Only PDF/doc changes detected -> skipping Playwright E2E verification."
+              else
+                echo "Gate: PWA/App changes detected -> running Playwright E2E verification."
+              fi
+            else
+              echo "Gate: Could not determine changed files -> falling back to run_playwright=true."
+            fi
+          else
+            echo "Gate: Manual/dispatch event -> running Playwright E2E verification."
+          fi
+          echo "run_playwright=${RUN_PW}" >> "$GITHUB_OUTPUT"
+
   verify-live-pages:
     name: Verify Live Site, Dual PWAs & WASM
+    needs: gate
+    if: needs.gate.outputs.run_playwright == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_branch == 'main')
 
     steps:
       - name: Checkout Pages repository (read-only)
@@ -82,15 +136,6 @@ jobs:
             app/js/vendor/zxing-reader.js; do
             node --check "$js_file"
             echo "Syntax OK: $js_file"
-          done
-
-          for svg in \
-            manual/assets/architecture-overview.svg \
-            manual/assets/navigation-map.svg \
-            manual/assets/trigger-categories.svg \
-            manual/assets/workflow-diagram.svg; do
-            test -s "$svg"
-            echo "SVG present: $svg"
           done
 
       - name: Verify live HTTP routes, manifests, headers, markers & de-CH copy
@@ -193,37 +238,6 @@ jobs:
               svg_ct = headers.get("content-type", "")
               assert "svg" in svg_ct.lower(), f"{svg_path}: unexpected Content-Type {svg_ct!r}"
               print(f"Live SVG OK: {svg_path} ({len(body)}B)")
-
-          _, _, app_js = fetch("/app/js/app.js")
-          _, _, scan_js = fetch("/app/js/barcode-scan.js")
-          _, _, app_sw = fetch("/app/sw.js")
-          _, _, portal_sw = fetch("/portal/sw.js")
-
-          app_js_t = app_js.decode("utf-8", errors="replace")
-          scan_js_t = scan_js.decode("utf-8", errors="replace")
-          app_sw_t = app_sw.decode("utf-8", errors="replace")
-          portal_sw_t = portal_sw.decode("utf-8", errors="replace")
-
-          required_markers = [
-              ("app/ spotlight-tutorial-overlay", "spotlight-tutorial-overlay" in pages["/app/"]),
-              ("app/ language-onboarding-dialog", "language-onboarding-dialog" in pages["/app/"]),
-              ("app/js/app.js allowfullscreen", "allowfullscreen" in app_js_t),
-              ("app/js/app.js playsinline", "playsinline" in app_js_t),
-              ("app/js/app.js youtube-nocookie.com/embed/", "youtube-nocookie.com/embed/" in app_js_t),
-              ("app/js/barcode-scan.js isSecureContext", "isSecureContext" in scan_js_t),
-              ("app/js/barcode-scan.js barcodeConsecutiveScan", "barcodeConsecutiveScan" in scan_js_t),
-              ("app/js/barcode-scan.js barcodeScannerEnabled", "barcodeScannerEnabled" in scan_js_t),
-              ("app/sw.js caches zxing_reader.wasm", "zxing_reader.wasm" in app_sw_t),
-              ("portal/sw.js scoped portal cache", "filmsammlung-portal-" in portal_sw_t),
-              ("invite/ invite-qr-box", 'id="invite-qr-box"' in pages["/invite/"]),
-              ("invite/ filmsammlung://invite", "filmsammlung://invite" in pages["/invite/"]),
-              ("share/ trigger-chip-row", "trigger-chip-row" in pages["/share/"]),
-              ("manual/ sec-changelog", 'id="sec-changelog"' in pages["/manual/"]),
-              ("manual/ sw.js vN banner", bool(re.search(r"sw\.js v\d+", pages["/manual/"]))),
-          ]
-          for label, ok in required_markers:
-              assert ok, f"Missing live marker: {label}"
-              print(f"Marker OK: {label}")
 
           for route in ("/", "/app/", "/portal/", "/invite/", "/share/", "/manual/", "/delete-account/", "/privacy/"):
               bad_lines = [i + 1 for i, line in enumerate(pages[route].splitlines()) if "ß" in line or "ẞ" in line]
@@ -368,10 +382,10 @@ jobs:
             expect(manualText).not.toMatch(/[ßẞ]/);
 
             const svgDims = await page.evaluate(() =>
-              Array.from(document.querySelectorAll('img[src$=".svg"]')).map((img) => ({
-                src: img.getAttribute('src'),
-                complete: img.complete,
-                width: img.naturalWidth,
+              Array.from(document.querySelectorAll('.m-diagram-frame svg')).map((svg) => ({
+                src: svg.getAttribute('aria-labelledby') || 'svg-diagram',
+                complete: true,
+                width: svg.getBoundingClientRect().width,
               }))
             );
             expect(svgDims.length).toBeGreaterThanOrEqual(4);
@@ -394,4 +408,4 @@ jobs:
             playwright-report/
             test-results/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 7

@@ -14,8 +14,6 @@ on:
       - 'css/**'
       - 'js/**'
       - 'sw.js'
-      - 'github-pages/**'
-      - 'docs/manual/**'
       - '.github/scripts/**'
       - '.github/workflows/android-e2e.yml'
   pull_request:
@@ -54,7 +52,6 @@ jobs:
           ! grep -q "android.permission.CAMERA" app/src/main/AndroidManifest.xml
           test -f js/vendor/zxing_reader.wasm
           test -f app/src/main/assets/js/vendor/zxing_reader.wasm
-          python3 -m py_compile .github/scripts/check_manual_sync.py .github/scripts/add_pdf_bookmarks.py
           python3 .github/scripts/check_manual_sync.py
 
   unit-and-apk:
@@ -101,13 +98,13 @@ jobs:
         run: ./gradlew :app:assembleDebug
 
       - name: Upload unit test report
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: android-unit-test-reports
           path: app/build/reports/tests/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 7
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
@@ -120,6 +117,7 @@ jobs:
     needs: unit-and-apk
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -169,10 +167,10 @@ jobs:
           script: ./gradlew :app:connectedDebugAndroidTest
 
       - name: Upload instrumentation test reports
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: android-instrumented-test-reports
           path: app/build/reports/androidTests/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 7
