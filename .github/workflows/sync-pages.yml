@@ -17,12 +17,26 @@ on:
       - '.github/scripts/**'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-github-pages-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  EXPECTED_WASM_SIZE: '958792'
+  EXPECTED_WASM_SHA256: '98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1'
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout App Repo
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Checkout Pages Repo
         uses: actions/checkout@v4
@@ -34,15 +48,69 @@ jobs:
       - name: Setup Node.js for Manual PDF Build
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Setup Python for PWA/Manual Verification & PDF Bookmarks
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
-      - name: Copy & Sync Site and Web App Files
+      - name: Decide Whether Manual PDFs Need Regeneration
+        id: pdf_gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
+          set -euo pipefail
+
+          # Snapshot existing PDFs from pages-repo so unchanged runs never cause binary churn.
+          rm -rf /tmp/existing-pdfs
+          mkdir -p /tmp/existing-pdfs
+          HAS_ALL_PDFS=true
+          for pdf in \
+            filmsammlung-user-manual-de-en.pdf \
+            filmsammlung-user-manual-de.pdf \
+            filmsammlung-user-manual-en.pdf; do
+            if [ -f "pages-repo/manual/${pdf}" ]; then
+              cp -p "pages-repo/manual/${pdf}" "/tmp/existing-pdfs/${pdf}"
+            else
+              HAS_ALL_PDFS=false
+            fi
+          done
+
+          REBUILD=false
+          REASON=""
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            REBUILD=true
+            REASON="workflow_dispatch"
+          elif [ "$HAS_ALL_PDFS" != "true" ]; then
+            REBUILD=true
+            REASON="missing existing PDF in pages-repo/manual/"
+          elif [ -z "$BEFORE_SHA" ] || [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            REBUILD=true
+            REASON="initial push or unavailable before SHA"
+          else
+            CHANGED="$(git diff --name-only "$BEFORE_SHA" "$HEAD_SHA")"
+            if printf '%s\n' "$CHANGED" | grep -qE '^(github-pages/manual/|docs/manual/|sw\.js$|\.github/scripts/(build-manual-pdf\.mjs|add_pdf_bookmarks\.py|check_manual_sync\.py)$|\.github/workflows/sync-pages\.yml$)'; then
+              REBUILD=true
+              REASON="manual, sw.js, or PDF build input changed"
+            else
+              REASON="no manual or PDF input changes detected"
+            fi
+          fi
+
+          echo "rebuild=${REBUILD}" >> "$GITHUB_OUTPUT"
+          echo "PDF rebuild=${REBUILD} (${REASON})"
+
+      - name: Copy & Sync Site and Web App Files
+        id: sync_files
+        run: |
+          set -euo pipefail
+
+          # Keep pages-repo/.github/ untouched so workflows inside Filmsammlung/filmsammlung.github.io
+          # (including managed pages build and deployment) are preserved and PAGES_DEPLOY_TOKEN
+          # does not require workflow scope.
           find pages-repo -mindepth 1 -maxdepth 1 ! -name '.git' ! -name '.github' -exec rm -rf {} +
           cp -a github-pages/. pages-repo/
           touch pages-repo/.nojekyll
@@ -53,13 +121,11 @@ jobs:
           # Ensure root has no manifest or sw.js claiming scope: /
           rm -f pages-repo/manifest.webmanifest pages-repo/portal-manifest.webmanifest pages-repo/sw.js pages-repo/portal-sw.js
 
-          # Note: Keep pages-repo/.github/ untouched so Filmsammlung/filmsammlung.github.io's
-          # own Pages deploy workflow is preserved and PAGES_DEPLOY_TOKEN does not need workflow scope.
-
           # 1. /portal/ PWA folder setup
           mkdir -p pages-repo/portal
           cp github-pages/portal-manifest.webmanifest pages-repo/portal/manifest.webmanifest
           cp github-pages/portal-sw.js pages-repo/portal/sw.js
+          rm -rf pages-repo/portal/assets
           mkdir -p pages-repo/portal/assets
           if [ -d github-pages/assets/icons ]; then
             cp -r github-pages/assets/icons pages-repo/portal/assets/icons
@@ -90,11 +156,14 @@ jobs:
                   <section class="card">
                       <div class="hero-eyebrow" data-i18n="eyebrow">Portal PWA</div>
                       <h1 data-i18n="heading">Filmsammlung Portal</h1>
-                      <p class="lead" data-i18n="lead">Benutzerhandbuch, Gruppen-Einladungen, Cloud-Status und Datenschutz für Filmsammlung.</p>
+                      <p class="lead" data-i18n="lead">Benutzerhandbuch, Gruppen-Einladungen, geteilte Listen, Cloud-Status, Kontolöschung und Datenschutz für Filmsammlung.</p>
                       <div class="btn-row">
                           <a class="btn btn-primary" href="../manual/" data-i18n="ctaManual">Benutzerhandbuch</a>
                           <a class="btn btn-secondary" href="../invite/" data-i18n="ctaInvite">Einladung öffnen</a>
+                          <a class="btn btn-secondary" href="../share/" data-i18n="ctaShare">Geteilte Listen</a>
                           <a class="btn btn-secondary" href="../app/" data-i18n="ctaApp">Web-App öffnen</a>
+                          <a class="btn btn-secondary" href="../#status" data-i18n="ctaStatus">Cloud-Status</a>
+                          <a class="btn btn-secondary" href="../delete-account/" data-i18n="ctaDelete">Konto löschen</a>
                           <a class="btn btn-secondary" href="../privacy/" data-i18n="ctaPrivacy">Datenschutz</a>
                       </div>
                   </section>
@@ -105,20 +174,26 @@ jobs:
                           pageTitle: 'Filmsammlung Portal',
                           eyebrow: 'Portal PWA',
                           heading: 'Filmsammlung Portal',
-                          lead: 'Benutzerhandbuch, Gruppen-Einladungen, Cloud-Status und Datenschutz für Filmsammlung.',
+                          lead: 'Benutzerhandbuch, Gruppen-Einladungen, geteilte Listen, Cloud-Status, Kontolöschung und Datenschutz für Filmsammlung.',
                           ctaManual: 'Benutzerhandbuch',
                           ctaInvite: 'Einladung öffnen',
+                          ctaShare: 'Geteilte Listen',
                           ctaApp: 'Web-App öffnen',
+                          ctaStatus: 'Cloud-Status',
+                          ctaDelete: 'Konto löschen',
                           ctaPrivacy: 'Datenschutz'
                       },
                       en: {
                           pageTitle: 'Filmsammlung Portal',
                           eyebrow: 'Portal PWA',
                           heading: 'Filmsammlung Portal',
-                          lead: 'User manual, group invites, cloud status, and privacy for Filmsammlung.',
+                          lead: 'User manual, group invites, shared lists, cloud status, account deletion, and privacy for Filmsammlung.',
                           ctaManual: 'User Manual',
                           ctaInvite: 'Open Invite',
+                          ctaShare: 'Shared Lists',
                           ctaApp: 'Open Web App',
+                          ctaStatus: 'Cloud Status',
+                          ctaDelete: 'Delete Account',
                           ctaPrivacy: 'Privacy'
                       }
                   };
@@ -128,8 +203,9 @@ jobs:
           HTML
           fi
 
-          # 2. /app/ Main PWA folder setup
+          # 2. /app/ Main PWA folder setup (clean existing dirs first so deleted/renamed files do not linger)
           mkdir -p pages-repo/app
+          rm -rf pages-repo/app/icons pages-repo/app/css pages-repo/app/js
           cp filmsammlung.html pages-repo/app/index.html
           cp filmsammlung.html pages-repo/app/filmsammlung.html
           cp manifest.webmanifest pages-repo/app/manifest.webmanifest
@@ -138,12 +214,58 @@ jobs:
           cp -r js pages-repo/app/js
           cp sw.js pages-repo/app/sw.js
 
-      - name: Verify Dual PWAs & Auto-Sync Manual Version/Date
+          # Record manual HTML hash before check_manual_sync.py runs
+          echo "manual_sha_before=$(sha256sum pages-repo/manual/index.html | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+
+      - name: Verify Dual PWAs, WASM Integrity & Auto-Sync Manual Version/Date
+        id: verify
+        env:
+          MANUAL_SHA_BEFORE: ${{ steps.sync_files.outputs.manual_sha_before }}
+          INITIAL_REBUILD: ${{ steps.pdf_gate.outputs.rebuild }}
         run: |
+          set -euo pipefail
+
+          # Confirm root isolation invariants
+          test -f pages-repo/.nojekyll
+          for forbidden in manifest.webmanifest portal-manifest.webmanifest sw.js portal-sw.js; do
+            if [ -e "pages-repo/${forbidden}" ]; then
+              echo "ERROR: Root-level ${forbidden} must not exist in pages-repo."
+              exit 1
+            fi
+          done
+
           diff -qr docs/manual/assets pages-repo/manual/assets
           python3 .github/scripts/check_manual_sync.py pages-repo
+
+          # Force PDF rebuild if check_manual_sync.py mutated manual/index.html
+          MANUAL_SHA_AFTER="$(sha256sum pages-repo/manual/index.html | awk '{print $1}')"
+          REBUILD="$INITIAL_REBUILD"
+          if [ "$MANUAL_SHA_AFTER" != "$MANUAL_SHA_BEFORE" ]; then
+            REBUILD=true
+            echo "manual/index.html updated by check_manual_sync.py -> forcing PDF rebuild"
+          fi
+          echo "rebuild=${REBUILD}" >> "$GITHUB_OUTPUT"
+
+          # Verify all 3 zxing_reader.wasm copies remain intact (size & SHA-256)
           test -f pages-repo/app/js/vendor/zxing-reader.js
-          test -f pages-repo/app/js/vendor/zxing_reader.wasm
+          for wasm_path in \
+            js/vendor/zxing_reader.wasm \
+            app/src/main/assets/js/vendor/zxing_reader.wasm \
+            pages-repo/app/js/vendor/zxing_reader.wasm; do
+            test -f "$wasm_path"
+            ACTUAL_SIZE="$(stat -c '%s' "$wasm_path")"
+            ACTUAL_SHA="$(sha256sum "$wasm_path" | awk '{print $1}')"
+            test "$ACTUAL_SIZE" = "$EXPECTED_WASM_SIZE" || {
+              echo "ERROR: ${wasm_path} size ${ACTUAL_SIZE} != ${EXPECTED_WASM_SIZE}"
+              exit 1
+            }
+            test "$ACTUAL_SHA" = "$EXPECTED_WASM_SHA256" || {
+              echo "ERROR: ${wasm_path} sha256 ${ACTUAL_SHA} != ${EXPECTED_WASM_SHA256}"
+              exit 1
+            }
+            echo "WASM OK: ${wasm_path} (${ACTUAL_SIZE} bytes)"
+          done
+
           node --check pages-repo/portal/sw.js
           node --check pages-repo/app/sw.js
           node --check pages-repo/assets/site.js
@@ -151,10 +273,55 @@ jobs:
           node --check pages-repo/app/js/barcode-scan.js
           node --check pages-repo/app/js/vendor/zxing-reader.js
 
-      - name: Build Searchable PDFs (DE+EN, DE, EN) & Embedded Bookmarks (/Outlines)
+      - name: Restore Existing PDFs (when PDF rebuild is skipped)
+        if: steps.verify.outputs.rebuild != 'true'
         run: |
-          npm install --no-save --no-package-lock playwright
-          npx playwright install --with-deps chromium
+          set -euo pipefail
+          for pdf in \
+            filmsammlung-user-manual-de-en.pdf \
+            filmsammlung-user-manual-de.pdf \
+            filmsammlung-user-manual-en.pdf; do
+            cp -p "/tmp/existing-pdfs/${pdf}" "pages-repo/manual/${pdf}"
+          done
+          echo "Preserved existing PDFs (avoiding unnecessary binary churn)."
+
+      - name: Install Playwright (ephemeral) & Resolve Cache Key
+        id: pw_setup
+        if: steps.verify.outputs.rebuild == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/pw-pdf
+          cd /tmp/pw-pdf
+          npm init -y >/dev/null 2>&1
+          npm install --no-save --no-audit --no-fund --no-package-lock playwright
+          echo "version=$(node -p "require('/tmp/pw-pdf/node_modules/playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright Browsers
+        id: pw_cache
+        if: steps.verify.outputs.rebuild == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-pdf-${{ runner.os }}-${{ steps.pw_setup.outputs.version }}
+
+      - name: Cache pip Packages
+        if: steps.verify.outputs.rebuild == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-pypdf-${{ runner.os }}-py312
+
+      - name: Build Searchable PDFs (DE+EN, DE, EN) & Embedded Bookmarks (/Outlines)
+        if: steps.verify.outputs.rebuild == 'true'
+        env:
+          NODE_PATH: /tmp/pw-pdf/node_modules
+        run: |
+          set -euo pipefail
+          if [ "${{ steps.pw_cache.outputs.cache-hit }}" = "true" ]; then
+            /tmp/pw-pdf/node_modules/.bin/playwright install-deps chromium
+          else
+            /tmp/pw-pdf/node_modules/.bin/playwright install --with-deps chromium
+          fi
           pip install --quiet pypdf
           node .github/scripts/build-manual-pdf.mjs pages-repo pages-repo/manual/filmsammlung-user-manual-de-en.pdf /tmp/manual-headings-both.json --lang both
           python3 .github/scripts/add_pdf_bookmarks.py pages-repo/manual/filmsammlung-user-manual-de-en.pdf /tmp/manual-headings-both.json pages-repo/manual/filmsammlung-user-manual-de-en.pdf --open-mode first
@@ -165,9 +332,10 @@ jobs:
 
       - name: Commit and Push to Pages Repo
         run: |
+          set -euo pipefail
           cd pages-repo
           git config user.name "GitHub Actions Bot"
           git config user.email "actions@github.com"
           git add -A
-          git diff --cached --quiet || git commit -m "Auto-sync website, manual PDF & /app/ web app from KronkDeHonk/Filmsammlung"
+          git diff --cached --quiet || git commit -m "Auto-sync website, manual PDF & /app/ web app from KronkDeHonk/Filmsammlung [skip-reverse-sync]"
           git push origin main

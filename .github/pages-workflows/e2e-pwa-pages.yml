@@ -1,0 +1,411 @@
+# Place this file at `.github/workflows/e2e-pwa-pages.yml` in `Filmsammlung/filmsammlung.github.io`.
+# Kept under `.github/pages-workflows/` in `KronkDeHonk/Filmsammlung` so it never runs on the app repo
+# and does not interfere with `sync-pages.yml` (which preserves `pages-repo/.github/` untouched).
+name: E2E Live Site & Dual-PWA Verification
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows:
+      - "pages build and deployment"
+    types:
+      - completed
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-pwa-pages-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SITE_URL: "https://filmsammlung.github.io"
+  EXPECTED_WASM_SIZE: "958792"
+  EXPECTED_WASM_SHA256: "98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1"
+
+jobs:
+  verify-live-pages:
+    name: Verify Live Site, Dual PWAs & WASM
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Guard against failed/non-main runs and never write back to the repo (loop-safe).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main')
+
+    steps:
+      - name: Checkout Pages repository (read-only)
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Static repo, JS syntax & WASM integrity checks
+        run: |
+          set -euo pipefail
+
+          test -f .nojekyll
+          for forbidden in manifest.webmanifest portal-manifest.webmanifest sw.js portal-sw.js; do
+            if [ -e "$forbidden" ]; then
+              echo "ERROR: Root-level $forbidden would hijack scope '/'."
+              exit 1
+            fi
+          done
+
+          ACTUAL_SIZE="$(stat -c '%s' app/js/vendor/zxing_reader.wasm)"
+          ACTUAL_SHA="$(sha256sum app/js/vendor/zxing_reader.wasm | awk '{print $1}')"
+          test "$ACTUAL_SIZE" = "$EXPECTED_WASM_SIZE" || {
+            echo "ERROR: WASM size mismatch: $ACTUAL_SIZE != $EXPECTED_WASM_SIZE"
+            exit 1
+          }
+          test "$ACTUAL_SHA" = "$EXPECTED_WASM_SHA256" || {
+            echo "ERROR: WASM SHA-256 mismatch: $ACTUAL_SHA != $EXPECTED_WASM_SHA256"
+            exit 1
+          }
+          echo "Repo WASM OK: ${ACTUAL_SIZE} bytes, sha256=${ACTUAL_SHA}"
+
+          for js_file in \
+            app/sw.js \
+            portal/sw.js \
+            assets/site.js \
+            app/js/pwa.js \
+            app/js/barcode-scan.js \
+            app/js/vendor/zxing-reader.js; do
+            node --check "$js_file"
+            echo "Syntax OK: $js_file"
+          done
+
+          for svg in \
+            manual/assets/architecture-overview.svg \
+            manual/assets/navigation-map.svg \
+            manual/assets/trigger-categories.svg \
+            manual/assets/workflow-diagram.svg; do
+            test -s "$svg"
+            echo "SVG present: $svg"
+          done
+
+      - name: Verify live HTTP routes, manifests, headers, markers & de-CH copy
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+          import time
+          import urllib.error
+          import urllib.request
+
+          base = os.environ["SITE_URL"].rstrip("/")
+          expected_size = int(os.environ["EXPECTED_WASM_SIZE"])
+          expected_sha = os.environ["EXPECTED_WASM_SHA256"]
+
+          def fetch(path, retries=5):
+              url = base + path
+              last_err = None
+              for attempt in range(1, retries + 1):
+                  try:
+                      req = urllib.request.Request(url, headers={"User-Agent": "filmsammlung-pages-e2e"})
+                      with urllib.request.urlopen(req, timeout=20) as resp:
+                          return resp.status, {k.lower(): v for k, v in resp.headers.items()}, resp.read()
+                  except (urllib.error.URLError, urllib.error.HTTPError) as err:
+                      last_err = err
+                      if attempt < retries:
+                          time.sleep(3 * attempt)
+              raise RuntimeError(f"Failed fetching {url}: {last_err}")
+
+          # 1. Key live routes return HTTP 200
+          routes = [
+              "/",
+              "/app/",
+              "/portal/",
+              "/invite/",
+              "/share/",
+              "/manual/",
+              "/delete-account/",
+              "/privacy/",
+              "/offline.html",
+              "/404.html",
+          ]
+          pages = {}
+          for route in routes:
+              status, headers, body = fetch(route)
+              assert status == 200, f"{route}: expected 200, got {status}"
+              assert len(body) > 0, f"{route}: empty body"
+              pages[route] = body.decode("utf-8", errors="replace")
+              print(f"OK {status} {len(body):>7}B {route}")
+
+          # 2. Ensure no root manifest or SW hijack exists live
+          for forbidden in ["/manifest.webmanifest", "/portal-manifest.webmanifest", "/sw.js", "/portal-sw.js"]:
+              req = urllib.request.Request(base + forbidden, headers={"User-Agent": "filmsammlung-pages-e2e"})
+              try:
+                  with urllib.request.urlopen(req, timeout=15) as resp:
+                      raise AssertionError(f"Forbidden root asset reachable: {forbidden} (HTTP {resp.status})")
+              except urllib.error.HTTPError as err:
+                  assert err.code == 404, f"Expected 404 for {forbidden}, got {err.code}"
+                  print(f"OK 404 (isolated) {forbidden}")
+
+          # 3. Manifest scope isolation (/app/ and /portal/)
+          for manifest_path, expected_scope in [
+              ("/app/manifest.webmanifest", "/app/"),
+              ("/portal/manifest.webmanifest", "/portal/"),
+          ]:
+              status, _, body = fetch(manifest_path)
+              assert status == 200, f"{manifest_path}: HTTP {status}"
+              manifest = json.loads(body.decode("utf-8"))
+              for key in ("id", "scope", "start_url"):
+                  assert manifest.get(key) == expected_scope, (
+                      f"{manifest_path}: {key}={manifest.get(key)!r} != {expected_scope!r}"
+                  )
+              icons = manifest.get("icons", [])
+              assert len(icons) >= 4, f"{manifest_path}: expected >=4 icons, got {len(icons)}"
+              for icon in icons:
+                  assert icon.get("src", "").startswith(expected_scope), (
+                      f"{manifest_path}: icon src {icon.get('src')!r} escapes {expected_scope!r}"
+                  )
+              print(f"Manifest OK: {manifest_path} (scope={expected_scope}, icons={len(icons)})")
+
+          # 4. Live WASM reachability, Content-Type, size & SHA-256
+          status, headers, wasm_bytes = fetch("/app/js/vendor/zxing_reader.wasm")
+          assert status == 200, f"WASM HTTP {status}"
+          ct = headers.get("content-type", "")
+          assert ("application/wasm" in ct) or ("application/octet-stream" in ct), (
+              f"Unexpected WASM Content-Type: {ct!r}"
+          )
+          if "application/wasm" not in ct:
+              print(f"::warning::WASM served with {ct!r} instead of application/wasm")
+          actual_sha = hashlib.sha256(wasm_bytes).hexdigest()
+          assert len(wasm_bytes) == expected_size, f"Live WASM size {len(wasm_bytes)} != {expected_size}"
+          assert actual_sha == expected_sha, f"Live WASM SHA-256 {actual_sha} != {expected_sha}"
+          print(f"Live WASM OK: {len(wasm_bytes)}B, content-type={ct!r}, sha256={actual_sha}")
+
+          # 5. Live manual SVGs
+          for name in (
+              "architecture-overview.svg",
+              "navigation-map.svg",
+              "trigger-categories.svg",
+              "workflow-diagram.svg",
+          ):
+              svg_path = f"/manual/assets/{name}"
+              status, headers, body = fetch(svg_path)
+              assert status == 200 and len(body) > 0, f"{svg_path}: HTTP {status}"
+              svg_ct = headers.get("content-type", "")
+              assert "svg" in svg_ct.lower(), f"{svg_path}: unexpected Content-Type {svg_ct!r}"
+              print(f"Live SVG OK: {svg_path} ({len(body)}B)")
+
+          # 6. Feature & SW scope markers
+          _, _, app_js = fetch("/app/js/app.js")
+          _, _, scan_js = fetch("/app/js/barcode-scan.js")
+          _, _, app_sw = fetch("/app/sw.js")
+          _, _, portal_sw = fetch("/portal/sw.js")
+
+          app_js_t = app_js.decode("utf-8", errors="replace")
+          scan_js_t = scan_js.decode("utf-8", errors="replace")
+          app_sw_t = app_sw.decode("utf-8", errors="replace")
+          portal_sw_t = portal_sw.decode("utf-8", errors="replace")
+
+          required_markers = [
+              ("app/ spotlight-tutorial-overlay", "spotlight-tutorial-overlay" in pages["/app/"]),
+              ("app/ language-onboarding-dialog", "language-onboarding-dialog" in pages["/app/"]),
+              ("app/js/app.js allowfullscreen", "allowfullscreen" in app_js_t),
+              ("app/js/app.js playsinline", "playsinline" in app_js_t),
+              ("app/js/app.js youtube-nocookie.com/embed/", "youtube-nocookie.com/embed/" in app_js_t),
+              ("app/js/barcode-scan.js isSecureContext", "isSecureContext" in scan_js_t),
+              ("app/js/barcode-scan.js barcodeConsecutiveScan", "barcodeConsecutiveScan" in scan_js_t),
+              ("app/js/barcode-scan.js barcodeScannerEnabled", "barcodeScannerEnabled" in scan_js_t),
+              ("app/sw.js caches zxing_reader.wasm", "zxing_reader.wasm" in app_sw_t),
+              ("portal/sw.js scoped portal cache", "filmsammlung-portal-" in portal_sw_t),
+              ("invite/ invite-qr-box", 'id="invite-qr-box"' in pages["/invite/"]),
+              ("invite/ filmsammlung://invite", "filmsammlung://invite" in pages["/invite/"]),
+              ("share/ trigger-chip-row", "trigger-chip-row" in pages["/share/"]),
+              ("manual/ sec-changelog", 'id="sec-changelog"' in pages["/manual/"]),
+              ("manual/ sw.js vN banner", bool(re.search(r"sw\.js v\d+", pages["/manual/"]))),
+          ]
+          for label, ok in required_markers:
+              assert ok, f"Missing live marker: {label}"
+              print(f"Marker OK: {label}")
+
+          # 7. Strict de-CH (no Eszett ß / ẞ) on HTML pages
+          for route in ("/", "/app/", "/portal/", "/invite/", "/share/", "/manual/", "/delete-account/", "/privacy/"):
+              bad_lines = [i + 1 for i, line in enumerate(pages[route].splitlines()) if "ß" in line or "ẞ" in line]
+              assert not bad_lines, f"{route}: found Eszett (ß/ẞ) on lines {bad_lines[:10]}"
+          print("de-CH Eszett check OK across all HTML routes")
+          PY
+
+      - name: Install Playwright test runner (ephemeral /tmp)
+        run: |
+          mkdir -p /tmp/pw-pages
+          cd /tmp/pw-pages
+          npm init -y >/dev/null 2>&1
+          npm install --no-audit --no-fund --no-package-lock @playwright/test@1.51.1
+
+      - name: Resolve Playwright version for browser cache key
+        id: pw_ver
+        run: echo "version=$(node -p "require('/tmp/pw-pages/node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: pw_cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw_ver.outputs.version }}
+
+      - name: Install Chromium (Playwright)
+        run: |
+          cd /tmp/pw-pages
+          if [ "${{ steps.pw_cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
+
+      - name: Run live-site Playwright dual-PWA verification
+        env:
+          SITE_URL: ${{ env.SITE_URL }}
+        run: |
+          cat <<'EOF' > /tmp/pw-pages/playwright.config.mjs
+          import { defineConfig } from '@playwright/test';
+          export default defineConfig({
+            testDir: '/tmp/pw-pages',
+            timeout: 45_000,
+            retries: 1,
+            reporter: [
+              ['list'],
+              ['html', { outputFolder: process.env.GITHUB_WORKSPACE + '/playwright-report', open: 'never' }],
+            ],
+            use: {
+              baseURL: process.env.SITE_URL,
+              headless: true,
+              trace: 'retain-on-failure',
+              screenshot: 'only-on-failure',
+            },
+            outputDir: process.env.GITHUB_WORKSPACE + '/test-results',
+          });
+          EOF
+
+          cat <<'EOF' > /tmp/pw-pages/live-pages.spec.mjs
+          import { test, expect } from '@playwright/test';
+
+          test('dual-PWA scope isolation, serviceWorker.ready & offline reload', async ({ context, page }) => {
+            // /app/ PWA scope and offline reload
+            await page.goto('/app/', { waitUntil: 'domcontentloaded' });
+            const appScope = await page.evaluate(async () => {
+              const reg = await navigator.serviceWorker.ready;
+              return new URL(reg.scope).pathname;
+            });
+            expect(appScope).toBe('/app/');
+            await expect(page.locator('#spotlight-tutorial-overlay')).toBeAttached();
+
+            await context.setOffline(true);
+            try {
+              await page.reload({ waitUntil: 'domcontentloaded' });
+              await expect(page.locator('body')).toBeVisible();
+              await expect(page.locator('#spotlight-tutorial-overlay')).toBeAttached();
+            } finally {
+              await context.setOffline(false);
+            }
+
+            // /portal/ PWA scope and offline reload
+            await page.goto('/portal/', { waitUntil: 'domcontentloaded' });
+            const portalScope = await page.evaluate(async () => {
+              const reg = await navigator.serviceWorker.ready;
+              return new URL(reg.scope).pathname;
+            });
+            expect(portalScope).toBe('/portal/');
+
+            await context.setOffline(true);
+            try {
+              await page.reload({ waitUntil: 'domcontentloaded' });
+              await expect(page.locator('body')).toBeVisible();
+            } finally {
+              await context.setOffline(false);
+            }
+
+            // Ensure no root '/' SW registration hijacks the site
+            const registrations = await page.evaluate(async () => {
+              const regs = await navigator.serviceWorker.getRegistrations();
+              return regs.map((r) => new URL(r.scope).pathname);
+            });
+            expect(registrations).not.toContain('/');
+          });
+
+          test('/invite/ offline SVG QR, deep link & unlimited pill', async ({ page }) => {
+            await page.goto('/invite/?code=AB12CD34&expires=unlimited', { waitUntil: 'domcontentloaded' });
+            await expect(page.locator('#code-box')).toHaveText('AB12CD34');
+            await expect(page.locator('#invite-duration-pill')).toContainText('Unbegrenzter Zeitraum');
+            await expect(page.locator('#invite-qr-box svg')).toBeVisible();
+            await expect(page.locator('#open-scheme-btn')).toHaveAttribute('href', 'filmsammlung://invite?code=AB12CD34');
+          });
+
+          test('/share/ renders trigger chips with mocked public share API', async ({ page }) => {
+            await page.route('https://filmsammlung-db.luca-mathias.workers.dev/public/share/demo-token', async (route) => {
+              await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({
+                  label: 'Familienliste',
+                  movies: [{
+                    title: 'Geteilter Film',
+                    year: 2021,
+                    fsk: 12,
+                    genres: ['Drama'],
+                    director: 'Regie Beispiel',
+                    hasTriggers: true,
+                    triggersChecked: true,
+                    triggerCount: 3,
+                    triggerCategoryCounts: { Violence: 2, Blood: 1 },
+                  }],
+                }),
+              });
+            });
+            await page.goto('/share/?token=demo-token', { waitUntil: 'domcontentloaded' });
+            await expect(page.locator('#share-title')).toHaveText('Familienliste');
+            await expect(page.locator('.trigger-chip-row .trigger-chip')).toHaveCount(2);
+            await expect(page.locator('.trigger-chip-row')).toContainText('Violence: 2');
+          });
+
+          test('/manual/ sync banner, loaded SVGs & de-CH copy', async ({ page }) => {
+            await page.goto('/manual/', { waitUntil: 'domcontentloaded' });
+            await expect(page.locator('#sec-changelog .m-summary-meta')).toContainText(/sw\.js v\d+/);
+            const manualText = await page.locator('body').innerText();
+            expect(manualText).not.toMatch(/[ßẞ]/);
+
+            const svgDims = await page.evaluate(() =>
+              Array.from(document.querySelectorAll('img[src$=".svg"]')).map((img) => ({
+                src: img.getAttribute('src'),
+                complete: img.complete,
+                width: img.naturalWidth,
+              }))
+            );
+            expect(svgDims.length).toBeGreaterThanOrEqual(4);
+            for (const img of svgDims) {
+              expect(img.complete, `SVG did not load: ${img.src}`).toBe(true);
+              expect(img.width, `SVG has zero width: ${img.src}`).toBeGreaterThan(0);
+            }
+          });
+          EOF
+
+          cd /tmp/pw-pages
+          npx playwright test --config=/tmp/pw-pages/playwright.config.mjs
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
+          retention-days: 14

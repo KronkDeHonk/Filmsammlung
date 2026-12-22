@@ -1,0 +1,225 @@
+# Place this file at `.github/workflows/reverse-sync-to-source.yml` in `Filmsammlung/filmsammlung.github.io`.
+# GitHub creates `.github/workflows/` automatically when this file is committed.
+# `sync-pages.yml` in `KronkDeHonk/Filmsammlung` preserves `pages-repo/.github/` untouched.
+name: Reverse-Sync Web Edits to Source Repo
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '.github/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reverse-sync-to-source-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  SOURCE_REPO: 'KronkDeHonk/Filmsammlung'
+  EXPECTED_WASM_SIZE: '958792'
+  EXPECTED_WASM_SHA256: '98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1'
+
+jobs:
+  reverse-sync:
+    name: Reverse-Sync Changed Files via Branch/PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Loop guards: ignore forward-sync commits from KronkDeHonk/Filmsammlung and bot actors.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.actor != 'github-actions[bot]' &&
+        github.event.head_commit.author.name != 'GitHub Actions Bot' &&
+        !contains(github.event.head_commit.message, '[skip-reverse-sync]') &&
+        !contains(github.event.head_commit.message, 'Auto-sync website')
+      )
+
+    steps:
+      - name: Checkout Pages Repo (read-only)
+        uses: actions/checkout@v4
+        with:
+          path: pages-repo
+          persist-credentials: false
+
+      - name: Verify SOURCE_REPO_TOKEN Secret Exists
+        env:
+          SOURCE_REPO_TOKEN: ${{ secrets.SOURCE_REPO_TOKEN }}
+        run: |
+          if [ -z "$SOURCE_REPO_TOKEN" ]; then
+            echo "::error::Missing SOURCE_REPO_TOKEN secret on Filmsammlung/filmsammlung.github.io (GITHUB_TOKEN cannot push to another repository)."
+            exit 1
+          fi
+
+      - name: Generate Pages Repository File Tree Snapshot
+        run: |
+          set -euo pipefail
+          (cd pages-repo && find . -maxdepth 4 -not -path './.git/*' -not -path './.git' | sort) > /tmp/pages-file-tree.txt
+          echo "Captured $(wc -l < /tmp/pages-file-tree.txt) entries in /tmp/pages-file-tree.txt"
+          head -n 60 /tmp/pages-file-tree.txt
+
+      - name: Upload File Tree Snapshot Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pages-file-tree
+          path: /tmp/pages-file-tree.txt
+          retention-days: 7
+
+      - name: Guard Pages zxing_reader.wasm Integrity
+        run: |
+          set -euo pipefail
+          WASM="pages-repo/app/js/vendor/zxing_reader.wasm"
+          test -f "$WASM"
+          ACTUAL_SIZE="$(stat -c '%s' "$WASM")"
+          ACTUAL_SHA="$(sha256sum "$WASM" | awk '{print $1}')"
+          if [ "$ACTUAL_SIZE" != "$EXPECTED_WASM_SIZE" ] || [ "$ACTUAL_SHA" != "$EXPECTED_WASM_SHA256" ]; then
+            echo "::error::Refusing reverse-sync: zxing_reader.wasm changed (${ACTUAL_SIZE} bytes, sha256=${ACTUAL_SHA})."
+            exit 1
+          fi
+          echo "Pages WASM OK: ${ACTUAL_SIZE} bytes, sha256=${ACTUAL_SHA}"
+
+      - name: Checkout Source Repo (KronkDeHonk/Filmsammlung)
+        uses: actions/checkout@v4
+        with:
+          repository: KronkDeHonk/Filmsammlung
+          ref: main
+          token: ${{ secrets.SOURCE_REPO_TOKEN }}
+          path: source-repo
+
+      - name: Sync Changed Web, Manual & Mirror Files into Source Repo
+        run: |
+          set -euo pipefail
+
+          # 1. Website files -> source-repo/github-pages/
+          for item in index.html 404.html offline.html assets invite manual privacy share delete-account; do
+            if [ -e "pages-repo/${item}" ]; then
+              rm -rf "source-repo/github-pages/${item}"
+              cp -a "pages-repo/${item}" "source-repo/github-pages/${item}"
+            fi
+          done
+          if [ -f pages-repo/portal/manifest.webmanifest ]; then
+            cp -f pages-repo/portal/manifest.webmanifest source-repo/github-pages/portal-manifest.webmanifest
+          fi
+          if [ -f pages-repo/portal/sw.js ]; then
+            cp -f pages-repo/portal/sw.js source-repo/github-pages/portal-sw.js
+          fi
+          if [ -d pages-repo/manual/assets ]; then
+            rm -rf source-repo/docs/manual/assets
+            cp -a pages-repo/manual/assets source-repo/docs/manual/assets
+          fi
+
+          # 2. /app/ PWA -> root web files + app/src/main/assets/ mirrors (NEVER overwriting altered WASM)
+          if [ -f pages-repo/app/filmsammlung.html ]; then
+            cp -f pages-repo/app/filmsammlung.html source-repo/filmsammlung.html
+            cp -f pages-repo/app/filmsammlung.html source-repo/app/src/main/assets/filmsammlung.html
+          fi
+          if [ -f pages-repo/app/manifest.webmanifest ]; then
+            cp -f pages-repo/app/manifest.webmanifest source-repo/manifest.webmanifest
+          fi
+          if [ -f pages-repo/app/sw.js ]; then
+            cp -f pages-repo/app/sw.js source-repo/sw.js
+            cp -f pages-repo/app/sw.js source-repo/app/src/main/assets/sw.js
+          fi
+          for dir in icons css js; do
+            if [ -d "pages-repo/app/${dir}" ]; then
+              # Backup existing verified WASM before mirroring js/
+              if [ "$dir" = "js" ]; then
+                cp -p source-repo/js/vendor/zxing_reader.wasm /tmp/source_zxing_reader.wasm
+                cp -p source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm /tmp/assets_zxing_reader.wasm
+              fi
+              rm -rf "source-repo/${dir}" "source-repo/app/src/main/assets/${dir}"
+              cp -a "pages-repo/app/${dir}" "source-repo/${dir}"
+              cp -a "pages-repo/app/${dir}" "source-repo/app/src/main/assets/${dir}"
+              if [ "$dir" = "js" ]; then
+                for target_wasm in source-repo/js/vendor/zxing_reader.wasm source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm; do
+                  T_SIZE="$(stat -c '%s' "$target_wasm")"
+                  T_SHA="$(sha256sum "$target_wasm" | awk '{print $1}')"
+                  if [ "$T_SIZE" != "$EXPECTED_WASM_SIZE" ] || [ "$T_SHA" != "$EXPECTED_WASM_SHA256" ]; then
+                    echo "::error::Refusing to overwrite ${target_wasm} with altered binary."
+                    cp -p /tmp/source_zxing_reader.wasm source-repo/js/vendor/zxing_reader.wasm
+                    cp -p /tmp/assets_zxing_reader.wasm source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm
+                    exit 1
+                  fi
+                done
+              fi
+            fi
+          done
+
+      - name: de-CH (ss, no Eszett) Hygiene Check on Modified Text/Manual Files
+        run: |
+          python3 - <<'PY'
+          import pathlib, subprocess, sys
+
+          changed = subprocess.check_output(
+              ["git", "-C", "source-repo", "status", "--porcelain"],
+              text=True,
+          ).splitlines()
+
+          text_exts = {".html", ".md", ".css", ".svg", ".webmanifest", ".txt"}
+          failures = []
+          for line in changed:
+              rel = line[3:].strip().strip('"')
+              p = pathlib.Path("source-repo") / rel
+              if not p.is_file() or p.suffix.lower() not in text_exts:
+                  continue
+              for idx, text_line in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                  if "ß" in text_line or "ẞ" in text_line:
+                      failures.append(f"{rel}:{idx}: {text_line.strip()[:100]}")
+
+          if failures:
+              print("ERROR: Found non-de-CH Eszett (ß/ẞ) in modified files:")
+              print("\n".join(failures[:30]))
+              sys.exit(1)
+          print("de-CH hygiene check OK (0 Eszett in modified text/manual files).")
+          PY
+
+      - name: Check Diff & Open Sync Branch / PR (Never Force-Push main)
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.SOURCE_REPO_TOKEN }}
+          PAGES_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          cd source-repo
+
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No changes to reverse-sync."
+            exit 0
+          fi
+
+          SHORT_SHA="${PAGES_SHA:0:8}"
+          BRANCH="sync/pages-${SHORT_SHA}"
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            BRANCH="sync/pages-${SHORT_SHA}-${GITHUB_RUN_ID}"
+          fi
+          git config user.name "GitHub Actions Bot"
+          git config user.email "actions@github.com"
+          git checkout -b "$BRANCH"
+          git add -A
+          git commit -m "chore(pages): reverse-sync changes from filmsammlung.github.io@${SHORT_SHA} [skip-reverse-sync]"
+          git push origin "$BRANCH"
+
+          PR_BODY="$(cat <<EOF
+          Automated reverse-sync from \`Filmsammlung/filmsammlung.github.io@${SHORT_SHA}\`.
+
+          - Targets \`github-pages/\`, \`docs/manual/assets/\`, root web files, and \`app/src/main/assets/\` mirrors.
+          - Verified \`zxing_reader.wasm\` unchanged (\`${EXPECTED_WASM_SIZE}\` bytes) and \`de-CH\` (no \`ß\`) hygiene passed.
+          - Review and merge into \`main\` when ready; this workflow never pushes or force-pushes \`main\`.
+          EOF
+          )"
+
+          if gh pr view "$BRANCH" --repo "$SOURCE_REPO" >/dev/null 2>&1; then
+            echo "PR already exists for $BRANCH."
+          elif gh pr create \
+            --repo "$SOURCE_REPO" \
+            --base main \
+            --head "$BRANCH" \
+            --title "Reverse-sync web/manual edits from filmsammlung.github.io (${SHORT_SHA})" \
+            --body "$PR_BODY"; then
+            echo "Opened PR for $BRANCH."
+          else
+            echo "::warning::Branch ${BRANCH} pushed, but PR creation failed. Grant 'Pull requests: Read and write' on SOURCE_REPO_TOKEN or open the PR manually."
+          fi
