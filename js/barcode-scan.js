@@ -43,6 +43,389 @@ let webScannerIsDecodingFrame = false;
 let webScannerLockedResult = false;
 let webScannerResizeOrDeviceListenerBound = false;
 
+// Kamera-Faehigkeitspruefung & Fortlaufend-Scan Zustand
+const CONSECUTIVE_DUPLICATE_COOLDOWN_MS = 2200;
+let cachedCameraCapability = null; // { available: boolean, reason: string, message: string, retryable: boolean, deviceCount: number, checkedAt: number }
+let consecutiveScanItems = []; // [{ code, format, label, status: 'new'|'in_library'|'missing_series', timestamp }]
+let consecutiveLastSeenMap = new Map(); // normalizedCode -> timestamp ms
+let consecutiveResumeTimerId = 0;
+
+function isBarcodeScannerEnabledInSettings() {
+    if (typeof settings !== 'undefined' && settings && typeof settings.barcodeScannerEnabled === 'boolean') {
+        return settings.barcodeScannerEnabled;
+    }
+    try {
+        const raw = localStorage.getItem('filmsammlung_settings_v1');
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (typeof parsed.barcodeScannerEnabled === 'boolean') return parsed.barcodeScannerEnabled;
+        }
+    } catch (e) {}
+    return true;
+}
+
+function isBarcodeConsecutiveEnabledInSettings() {
+    if (!isBarcodeScannerEnabledInSettings()) return false;
+    if (typeof settings !== 'undefined' && settings && typeof settings.barcodeConsecutiveScan === 'boolean') {
+        return settings.barcodeConsecutiveScan;
+    }
+    try {
+        const raw = localStorage.getItem('filmsammlung_settings_v1');
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (typeof parsed.barcodeConsecutiveScan === 'boolean') return parsed.barcodeConsecutiveScan;
+        }
+    } catch (e) {}
+    return false;
+}
+
+function applyBarcodeScannerSettingUI() {
+    const enabled = isBarcodeScannerEnabledInSettings();
+    const scanBtn = document.getElementById('btn-scan-barcode');
+    if (scanBtn) {
+        scanBtn.style.display = enabled ? '' : 'none';
+        scanBtn.hidden = !enabled;
+    }
+    const rescanBtn = document.getElementById('barcode-btn-rescan');
+    if (rescanBtn) {
+        rescanBtn.style.display = enabled ? '' : 'none';
+        rescanBtn.hidden = !enabled;
+    }
+    const consecWrap = document.getElementById('barcode-consecutive-setting-wrap');
+    if (consecWrap) {
+        consecWrap.style.display = enabled ? '' : 'none';
+    }
+    const consecCheck = document.getElementById('barcode-consecutive-scan-check');
+    if (consecCheck) {
+        consecCheck.disabled = !enabled;
+        consecCheck.checked = enabled && isBarcodeConsecutiveEnabledInSettings();
+    }
+    if (!enabled) {
+        cachedCameraCapability = null;
+        stopWebCameraStream();
+        const webDlg = document.getElementById('web-scanner-dialog');
+        if (webDlg && (webDlg.classList.contains('open') || webDlg.getAttribute('aria-hidden') === 'false')) {
+            closeWebScannerDialog({ silent: true });
+        }
+        const barDlg = document.getElementById('barcode-dialog');
+        if (barDlg && (barDlg.classList.contains('open') || barDlg.getAttribute('aria-hidden') === 'false')) {
+            closeBarcodeDialog();
+        }
+    }
+}
+
+function syncConsecutiveScanSettingUI(enabled) {
+    isBatchModeEnabled = !!enabled;
+    try {
+        localStorage.setItem(STORAGE_KEY_BATCH_MODE, isBatchModeEnabled ? 'true' : 'false');
+    } catch (e) {}
+    const webToggle = document.getElementById('web-scanner-consecutive-toggle');
+    if (webToggle) webToggle.checked = isBatchModeEnabled;
+    const settingsToggle = document.getElementById('barcode-consecutive-scan-check');
+    if (settingsToggle) settingsToggle.checked = isBatchModeEnabled;
+    updateBatchModeUI();
+    renderConsecutiveSessionUI();
+}
+
+function toggleBarcodeConsecutiveMode(enabled) {
+    const next = !!enabled;
+    if (typeof settings !== 'undefined' && settings) {
+        settings.barcodeConsecutiveScan = next;
+        if (typeof saveSettings === 'function') saveSettings();
+    }
+    syncConsecutiveScanSettingUI(next);
+}
+
+function lookupLocalStatusForCode(rawCode, resolvedTitle) {
+    const raw = String(rawCode || '').trim();
+    const digits = raw.replace(/\D/g, '');
+    const map = loadEanMap();
+    const mappedTitle = resolvedTitle || (digits && map[digits]) || map[raw] || '';
+    const normTitle = (str) => String(str || '').toLowerCase().replace(/[^a-z0-9äöüß]+/g, ' ').trim();
+    const candNorm = normTitle(mappedTitle || raw);
+
+    if (typeof movies !== 'undefined' && Array.isArray(movies)) {
+        for (const m of movies) {
+            if (!m) continue;
+            const mCode = String(m.barcode || m.ean || '').replace(/\D/g, '');
+            if (digits && digits.length >= 8 && mCode && mCode === digits) {
+                return { status: 'in_library', label: m.title || mappedTitle || raw };
+            }
+            if (raw && m.barcode && String(m.barcode).trim() === raw) {
+                return { status: 'in_library', label: m.title || mappedTitle || raw };
+            }
+            if (mappedTitle) {
+                const mt = normTitle(m.title);
+                const mo = normTitle(m.originalTitle);
+                if (mt && (mt === normTitle(mappedTitle) || mo === normTitle(mappedTitle))) {
+                    return { status: 'in_library', label: m.title || mappedTitle };
+                }
+            }
+        }
+    }
+
+    // Fehlenden Reihenteil aus gespeichertem TMDB-Collection-Cache erkennen
+    if (mappedTitle && typeof collectionCache !== 'undefined' && collectionCache && typeof collectionCache === 'object') {
+        const ownedIds = new Set(
+            (typeof movies !== 'undefined' && Array.isArray(movies) ? movies : [])
+                .filter(m => m && m.id != null)
+                .map(m => String(m.id))
+        );
+        for (const col of Object.values(collectionCache)) {
+            if (!col || !Array.isArray(col.parts)) continue;
+            for (const part of col.parts) {
+                if (!part || !part.title) continue;
+                const pt = normTitle(part.title);
+                const po = normTitle(part.original_title || '');
+                if (candNorm && (pt === candNorm || po === candNorm) && !ownedIds.has(String(part.id))) {
+                    return { status: 'missing_series', label: part.title || mappedTitle };
+                }
+            }
+        }
+    }
+
+    return { status: 'new', label: mappedTitle || raw };
+}
+
+function renderConsecutiveSessionUI() {
+    const panel = document.getElementById('web-scanner-session-panel');
+    const titleEl = document.getElementById('web-scanner-session-title');
+    const listEl = document.getElementById('web-scanner-session-list');
+    const pillEl = document.getElementById('web-scanner-session-pill');
+    const undoBtn = document.getElementById('web-scanner-undo-last-btn');
+    const finishBtn = document.getElementById('web-scanner-finish-btn');
+    const consecRow = document.getElementById('web-scanner-consecutive-row');
+    const webToggle = document.getElementById('web-scanner-consecutive-toggle');
+
+    const scannerOn = isBarcodeScannerEnabledInSettings();
+    const consecOn = isBatchModeEnabled && scannerOn;
+    const count = consecutiveScanItems.length;
+
+    if (consecRow) consecRow.hidden = !scannerOn;
+    if (webToggle) webToggle.checked = consecOn;
+
+    if (pillEl) {
+        pillEl.hidden = count === 0;
+        pillEl.textContent = String(count);
+    }
+    if (finishBtn) {
+        finishBtn.hidden = !consecOn || count === 0;
+    }
+    if (undoBtn) {
+        undoBtn.disabled = count === 0;
+    }
+    if (titleEl) {
+        titleEl.textContent = scannerTr('scanner_session_title', `Erfasste Codes (${count})`, { count });
+    }
+    if (panel) {
+        panel.hidden = count === 0;
+    }
+    if (listEl) {
+        listEl.innerHTML = '';
+        consecutiveScanItems.slice().reverse().forEach((item) => {
+            const li = document.createElement('li');
+            li.className = 'web-scanner-session-item';
+
+            const codeSpan = document.createElement('span');
+            codeSpan.className = 'web-scanner-session-code';
+            codeSpan.textContent = item.code;
+
+            const labelSpan = document.createElement('span');
+            labelSpan.className = 'web-scanner-session-label';
+            labelSpan.textContent = item.label && item.label !== item.code ? item.label : item.format || 'Barcode';
+
+            const badge = document.createElement('span');
+            badge.className = `web-scanner-badge ${
+                item.status === 'in_library'
+                    ? 'is-in-library'
+                    : (item.status === 'missing_series' ? 'is-missing-series' : 'is-new')
+            }`;
+            badge.textContent = item.status === 'in_library'
+                ? scannerTr('scanner_badge_in_library', 'Bereits in Sammlung')
+                : (item.status === 'missing_series'
+                    ? scannerTr('scanner_badge_missing_series', 'Fehlender Reihenteil')
+                    : scannerTr('scanner_badge_new', 'Neu'));
+
+            li.appendChild(codeSpan);
+            li.appendChild(labelSpan);
+            li.appendChild(badge);
+            listEl.appendChild(li);
+        });
+    }
+}
+
+function undoLastConsecutiveScan() {
+    if (!consecutiveScanItems.length) return;
+    const removed = consecutiveScanItems.pop();
+    if (removed && removed.code) {
+        consecutiveLastSeenMap.delete(String(removed.code).trim().toLowerCase());
+    }
+    batchScanSessionCount = consecutiveScanItems.length;
+    renderConsecutiveSessionUI();
+    updateBatchModeUI();
+    setWebScannerUiState({
+        statusText: scannerTr('scanner_status_undone', `Letzter Scan (${removed.code}) entfernt.`, { code: removed.code }),
+        showVideo: Boolean(activeCameraStream),
+        showRetry: !activeCameraStream && Boolean(cachedCameraCapability && cachedCameraCapability.available)
+    });
+}
+
+async function finishConsecutiveScanSession() {
+    const items = consecutiveScanItems.slice();
+    consecutiveScanItems = [];
+    consecutiveLastSeenMap.clear();
+    batchScanSessionCount = 0;
+    renderConsecutiveSessionUI();
+    closeWebScannerDialog({ fromSuccess: true });
+
+    if (!items.length) return;
+    if (typeof guardWriteAction === 'function' && !guardWriteAction()) return;
+
+    const titlesArea = document.getElementById('titles-input');
+    const lines = [];
+    for (const item of items) {
+        const candidate = (item.label && item.label !== item.code) ? item.label : item.code;
+        if (candidate) lines.push(candidate);
+    }
+    if (titlesArea && lines.length) {
+        const existing = titlesArea.value.trim();
+        titlesArea.value = existing ? `${existing}\n${lines.join('\n')}` : lines.join('\n');
+    }
+    if (typeof addMovies === 'function') {
+        await addMovies();
+    } else if (typeof showToast === 'function') {
+        showToast(`${lines.length} Filme eingetragen.`);
+    }
+}
+
+function submitWebScannerManualInput() {
+    const input = document.getElementById('web-scanner-manual-input');
+    const value = String(input ? input.value : '').trim();
+    if (!value) {
+        setWebScannerUiState({
+            statusText: scannerTr('scanner_status_manual_empty', 'Bitte einen Code oder Filmtitel eingeben.'),
+            statusTone: 'error',
+            showVideo: Boolean(activeCameraStream),
+            showRetry: false
+        });
+        if (input) input.focus();
+        return;
+    }
+    if (input) input.value = '';
+
+    const isCodeLike = /^\d{8,14}$/.test(value.replace(/\s+/g, '')) || /^https?:\/\//i.test(value) || /^tt\d+/i.test(value);
+    if (isBatchModeEnabled) {
+        handleConsecutiveHit({ code: value, format: isCodeLike ? 'Manueller Code' : 'Titel' });
+    } else {
+        closeWebScannerDialog({ toManual: true });
+        openBarcodeDialog(isCodeLike ? value : '', isCodeLike ? 'Manueller Code' : 'Titel');
+        if (!isCodeLike) {
+            const titleEl = document.getElementById('barcode-title-input');
+            if (titleEl) titleEl.value = value;
+        }
+    }
+}
+
+async function checkCameraCapability({ force = false } = {}) {
+    if (!isBarcodeScannerEnabledInSettings()) {
+        cachedCameraCapability = {
+            available: false,
+            reason: 'disabled',
+            message: scannerTr('scanner_status_disabled', 'Barcode- & QR-Scanner ist in den Einstellungen deaktiviert.'),
+            retryable: false,
+            deviceCount: 0,
+            checkedAt: Date.now()
+        };
+        return cachedCameraCapability;
+    }
+    if (!force && cachedCameraCapability && (Date.now() - cachedCameraCapability.checkedAt) < 15000) {
+        return cachedCameraCapability;
+    }
+
+    if (!window.isSecureContext) {
+        cachedCameraCapability = {
+            available: false,
+            reason: 'insecure',
+            message: scannerTr('scanner_status_https_required', 'Live-Kamera erfordert eine sichere HTTPS-Verbindung. Nutze stattdessen den Foto-Upload oder die manuelle Eingabe.'),
+            retryable: false,
+            deviceCount: 0,
+            checkedAt: Date.now()
+        };
+        return cachedCameraCapability;
+    }
+
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+        cachedCameraCapability = {
+            available: false,
+            reason: 'missing_api',
+            message: scannerTr('scanner_status_no_camera', 'Keine Kamera gefunden oder in diesem Browser nicht verfügbar. Nutze Foto / Bild wählen oder manuelle Eingabe.'),
+            retryable: false,
+            deviceCount: 0,
+            checkedAt: Date.now()
+        };
+        return cachedCameraCapability;
+    }
+
+    let deviceCount = -1;
+    if (typeof navigator.mediaDevices.enumerateDevices === 'function') {
+        try {
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            const videoInputs = devices.filter((d) => d && d.kind === 'videoinput');
+            deviceCount = videoInputs.length;
+            if (videoInputs.length === 0) {
+                cachedCameraCapability = {
+                    available: false,
+                    reason: 'no_videoinput',
+                    message: scannerTr('scanner_status_device_list_empty', 'Keine Kamera gefunden (Live-Streaming deaktiviert). Foto-Upload und manuelle Eingabe bleiben verfügbar.'),
+                    retryable: true,
+                    deviceCount: 0,
+                    checkedAt: Date.now()
+                };
+                return cachedCameraCapability;
+            }
+        } catch (err) {
+            const errName = String((err && err.name) || '');
+            if (errName === 'SecurityError' || errName === 'NotAllowedError') {
+                cachedCameraCapability = {
+                    available: false,
+                    reason: errName,
+                    message: scannerTr('scanner_status_permission_denied', 'Kamerazugriff verweigert. Bitte erlaube die Kamera in den Browser-/System-Einstellungen oder nutze den Foto-Upload.'),
+                    retryable: true,
+                    deviceCount: 0,
+                    checkedAt: Date.now()
+                };
+                return cachedCameraCapability;
+            }
+        }
+    }
+
+    cachedCameraCapability = {
+        available: true,
+        reason: 'ok',
+        message: '',
+        retryable: true,
+        deviceCount,
+        checkedAt: Date.now()
+    };
+    return cachedCameraCapability;
+}
+
+function applyCameraFallbackVisibility(isUnavailable, detailText, showRetry) {
+    const notice = document.getElementById('web-scanner-capability-notice');
+    const detailEl = document.getElementById('web-scanner-capability-detail');
+    const stage = document.getElementById('web-scanner-stage');
+    const controls = document.getElementById('web-scanner-camera-controls');
+    const cameraWrap = document.getElementById('web-scanner-camera-wrap');
+    const retryCapBtn = document.getElementById('web-scanner-capability-retry-btn');
+
+    if (notice) notice.hidden = !isUnavailable;
+    if (detailEl && isUnavailable) detailEl.textContent = detailText || '';
+    if (retryCapBtn) retryCapBtn.hidden = !showRetry;
+    if (stage) stage.hidden = !!isUnavailable;
+    if (controls) controls.hidden = !!isUnavailable;
+    if (cameraWrap && isUnavailable) cameraWrap.hidden = true;
+}
+
 const WANTED_NATIVE_FORMATS = [
     'ean_13', 'ean_8', 'upc_a', 'upc_e',
     'qr_code', 'code_128', 'code_39', 'code_93',
@@ -151,6 +534,7 @@ function importEanMap(incoming) {
 }
 
 function loadBatchModePref() {
+    if (isBarcodeConsecutiveEnabledInSettings()) return true;
     try {
         return localStorage.getItem(STORAGE_KEY_BATCH_MODE) === 'true';
     } catch (e) {
@@ -159,11 +543,7 @@ function loadBatchModePref() {
 }
 
 function toggleBarcodeBatchMode(enabled) {
-    isBatchModeEnabled = !!enabled;
-    try {
-        localStorage.setItem(STORAGE_KEY_BATCH_MODE, isBatchModeEnabled ? 'true' : 'false');
-    } catch (e) {}
-    updateBatchModeUI();
+    toggleBarcodeConsecutiveMode(enabled);
 }
 
 function updateBatchModeUI() {
@@ -481,6 +861,10 @@ function stopWebCameraStream() {
         clearTimeout(activeScanTimerId);
         activeScanTimerId = 0;
     }
+    if (consecutiveResumeTimerId) {
+        clearTimeout(consecutiveResumeTimerId);
+        consecutiveResumeTimerId = 0;
+    }
     webScannerIsDecodingFrame = false;
 
     const video = document.getElementById('web-scanner-video');
@@ -599,8 +983,94 @@ async function decodeWithNativeDetector(detector, source) {
     return null;
 }
 
+function handleConsecutiveHit(hit) {
+    if (!hit || !hit.code) return;
+    const rawCode = String(hit.code).trim();
+    const normKey = rawCode.toLowerCase();
+    const now = Date.now();
+    const lastSeen = consecutiveLastSeenMap.get(normKey) || 0;
+    if (now - lastSeen < CONSECUTIVE_DUPLICATE_COOLDOWN_MS) {
+        setWebScannerUiState({
+            statusText: scannerTr('scanner_status_duplicate_cooldown', `Code ${rawCode} wurde gerade erst erfasst (Doppel-Scan übersprungen).`, { code: rawCode }),
+            showVideo: Boolean(activeCameraStream),
+            showRetry: false
+        });
+        return;
+    }
+    consecutiveLastSeenMap.set(normKey, now);
+
+    const statusInfo = lookupLocalStatusForCode(rawCode, '');
+    const entry = {
+        code: rawCode,
+        format: hit.format || 'Barcode',
+        label: statusInfo.label,
+        status: statusInfo.status,
+        timestamp: now
+    };
+    consecutiveScanItems.push(entry);
+    batchScanSessionCount = consecutiveScanItems.length;
+
+    const stage = document.getElementById('web-scanner-stage');
+    if (stage) {
+        stage.classList.add('is-detected');
+        setTimeout(() => stage.classList.remove('is-detected'), 450);
+    }
+    try {
+        if (navigator.vibrate) navigator.vibrate(40);
+    } catch (e) {}
+
+    renderConsecutiveSessionUI();
+    updateBatchModeUI();
+    setWebScannerUiState({
+        statusText: scannerTr('scanner_status_added_consecutive', `Erfasst: ${entry.label} (${consecutiveScanItems.length} in dieser Sitzung)`, {
+            label: entry.label,
+            count: consecutiveScanItems.length
+        }),
+        statusTone: 'success',
+        showVideo: Boolean(activeCameraStream),
+        showRetry: false
+    });
+
+    // Asynchron nach lokalem/online Filmtitel suchen, ohne den Stream zu stoppen
+    if (entry.label === entry.code) {
+        const digits = rawCode.replace(/\D/g, '');
+        (async () => {
+            let found = null;
+            if (entry.format.toLowerCase().includes('qr') || /^https?:\/\//i.test(rawCode) || /^tt\d+/i.test(rawCode)) {
+                found = await resolveQrOrTextContent(rawCode);
+            }
+            if (!found && digits.length >= 8) {
+                found = await lookupBarcodeOnline(digits);
+            }
+            if (found) {
+                entry.label = found;
+                const updatedStatus = lookupLocalStatusForCode(rawCode, found);
+                entry.status = updatedStatus.status;
+                renderConsecutiveSessionUI();
+            }
+        })();
+    }
+}
+
 function finishWebScannerWithHit(hit) {
-    if (!hit || !hit.code || webScannerLockedResult) return;
+    if (!hit || !hit.code) return;
+
+    if (isBatchModeEnabled) {
+        handleConsecutiveHit(hit);
+        if (activeCameraStream) {
+            const resumeToken = webScannerOpenToken;
+            if (consecutiveResumeTimerId) clearTimeout(consecutiveResumeTimerId);
+            consecutiveResumeTimerId = setTimeout(() => {
+                consecutiveResumeTimerId = 0;
+                if (resumeToken === webScannerOpenToken && activeCameraStream) {
+                    scheduleNextVideoFrame(resumeToken);
+                }
+            }, 520);
+        }
+        return;
+    }
+
+    if (webScannerLockedResult) return;
     webScannerLockedResult = true;
 
     const stage = document.getElementById('web-scanner-stage');
@@ -669,6 +1139,12 @@ function classifyCameraError(err) {
             showRetry: true
         };
     }
+    if (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError') {
+        return {
+            status: scannerTr('scanner_status_overconstrained', 'Die gewählte Kamera erfüllt die Anforderungen nicht. Nutze Foto-Upload oder manuelle Eingabe.'),
+            showRetry: true
+        };
+    }
     if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
         return {
             status: scannerTr('scanner_status_no_camera', 'Keine Kamera gefunden oder in diesem Browser nicht verfügbar. Nutze Foto / Bild wählen oder manuelle Eingabe.'),
@@ -687,12 +1163,13 @@ function classifyCameraError(err) {
     };
 }
 
-async function startWebCameraStream(preferredDeviceId) {
+async function startWebCameraStream(preferredDeviceId, { forceCapabilityCheck = false } = {}) {
     stopWebCameraStream();
     const token = webScannerOpenToken;
 
-    if (!window.isSecureContext) {
-        const msg = scannerTr('scanner_status_https_required', 'Live-Kamera erfordert eine sichere HTTPS-Verbindung. Nutze stattdessen den Foto-Upload oder die manuelle Eingabe.');
+    if (!isBarcodeScannerEnabledInSettings()) {
+        const msg = scannerTr('scanner_status_disabled', 'Barcode- & QR-Scanner ist in den Einstellungen deaktiviert.');
+        applyCameraFallbackVisibility(true, msg, false);
         setWebScannerUiState({
             statusText: msg,
             statusTone: 'error',
@@ -704,18 +1181,23 @@ async function startWebCameraStream(preferredDeviceId) {
         return;
     }
 
-    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
-        const msg = scannerTr('scanner_status_no_camera', 'Keine Kamera gefunden oder in diesem Browser nicht verfügbar. Nutze Foto / Bild wählen oder manuelle Eingabe.');
+    const cap = await checkCameraCapability({ force: forceCapabilityCheck });
+    if (token !== webScannerOpenToken) return;
+
+    if (!cap.available) {
+        applyCameraFallbackVisibility(true, cap.message, cap.retryable);
         setWebScannerUiState({
-            statusText: msg,
+            statusText: cap.message,
             statusTone: 'error',
             engineText: scannerTr('scanner_engine_photo', 'Foto-Scan'),
             showVideo: false,
-            placeholderText: msg,
-            showRetry: false
+            placeholderText: cap.message,
+            showRetry: cap.retryable
         });
         return;
     }
+
+    applyCameraFallbackVisibility(false, '', false);
 
     setWebScannerUiState({
         statusText: scannerTr('scanner_status_starting', 'Starte Kamera…'),
@@ -760,6 +1242,15 @@ async function startWebCameraStream(preferredDeviceId) {
 
     if (!stream) {
         const info = classifyCameraError(lastErr);
+        cachedCameraCapability = {
+            available: false,
+            reason: String((lastErr && lastErr.name) || 'error'),
+            message: info.status,
+            retryable: info.showRetry,
+            deviceCount: 0,
+            checkedAt: Date.now()
+        };
+        applyCameraFallbackVisibility(true, info.status, info.showRetry);
         setWebScannerUiState({
             statusText: info.status,
             statusTone: 'error',
@@ -838,20 +1329,45 @@ function bindWebScannerLifecycleListeners() {
     });
 
     if (navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === 'function') {
-        navigator.mediaDevices.addEventListener('devicechange', () => {
+        navigator.mediaDevices.addEventListener('devicechange', async () => {
+            if (!isBarcodeScannerEnabledInSettings()) return;
+            const cap = await checkCameraCapability({ force: true });
             const dlg = document.getElementById('web-scanner-dialog');
             if (dlg && dlg.classList.contains('open')) {
-                populateWebCameraList(lastSelectedCameraId);
+                if (cap.available && activeCameraStream) {
+                    populateWebCameraList(lastSelectedCameraId);
+                } else if (cap.available && !activeCameraStream) {
+                    applyCameraFallbackVisibility(false, '', false);
+                    startWebCameraStream(lastSelectedCameraId, { forceCapabilityCheck: false });
+                } else {
+                    stopWebCameraStream();
+                    applyCameraFallbackVisibility(true, cap.message, cap.retryable);
+                    setWebScannerUiState({
+                        statusText: cap.message,
+                        statusTone: 'error',
+                        engineText: scannerTr('scanner_engine_photo', 'Foto-Scan'),
+                        showVideo: false,
+                        placeholderText: cap.message,
+                        showRetry: cap.retryable
+                    });
+                }
             }
         });
     }
 }
 
 function openWebScannerDialog() {
+    if (!isBarcodeScannerEnabledInSettings()) {
+        if (typeof showToast === 'function') {
+            showToast(scannerTr('scanner_status_disabled', 'Barcode- & QR-Scanner ist in den Einstellungen deaktiviert.'));
+        }
+        return;
+    }
     bindWebScannerLifecycleListeners();
     isBatchModeEnabled = loadBatchModePref();
     webScannerOpenToken++;
     webScannerLockedResult = false;
+    renderConsecutiveSessionUI();
 
     const dialog = document.getElementById('web-scanner-dialog');
     const batchHint = document.getElementById('web-scanner-batch-hint');
@@ -905,7 +1421,8 @@ function switchWebScannerCamera(deviceId) {
 }
 
 function retryWebScannerCamera() {
-    startWebCameraStream(lastSelectedCameraId);
+    cachedCameraCapability = null;
+    startWebCameraStream(lastSelectedCameraId, { forceCapabilityCheck: true });
 }
 
 function switchWebScannerToManual() {
@@ -1019,6 +1536,12 @@ function isBarcodeScannerAvailable() {
 }
 
 function startBarcodeScan() {
+    if (!isBarcodeScannerEnabledInSettings()) {
+        if (typeof showToast === 'function') {
+            showToast(scannerTr('scanner_status_disabled', 'Barcode- & QR-Scanner ist in den Einstellungen deaktiviert.'));
+        }
+        return;
+    }
     if (typeof guardWriteAction === 'function' && !guardWriteAction()) return;
 
     if (isBarcodeScannerAvailable()) {
@@ -1342,6 +1865,13 @@ window.switchWebScannerCamera = switchWebScannerCamera;
 window.retryWebScannerCamera = retryWebScannerCamera;
 window.switchWebScannerToManual = switchWebScannerToManual;
 window.handleWebScannerFile = handleWebScannerFile;
+window.applyBarcodeScannerSettingUI = applyBarcodeScannerSettingUI;
+window.syncConsecutiveScanSettingUI = syncConsecutiveScanSettingUI;
+window.toggleBarcodeConsecutiveMode = toggleBarcodeConsecutiveMode;
+window.undoLastConsecutiveScan = undoLastConsecutiveScan;
+window.finishConsecutiveScanSession = finishConsecutiveScanSession;
+window.submitWebScannerManualInput = submitWebScannerManualInput;
+window.checkCameraCapability = checkCameraCapability;
 window.searchBarcodeOnGoogle = searchBarcodeOnGoogle;
 window.searchBarcodeOnAmazon = searchBarcodeOnAmazon;
 window.copyBarcodeResultCode = copyBarcodeResultCode;
@@ -1351,6 +1881,7 @@ window.confirmBarcodeMovie = confirmBarcodeMovie;
 document.addEventListener('DOMContentLoaded', () => {
     isBatchModeEnabled = loadBatchModePref();
     mountBarcodeScanButton();
+    applyBarcodeScannerSettingUI();
 
     const titleInput = document.getElementById('barcode-title-input');
     if (titleInput) {

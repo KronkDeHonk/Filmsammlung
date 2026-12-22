@@ -338,9 +338,132 @@
             .catch((err) => console.warn('Service Worker unavailable:', err));
     }
 
+    // Hidden read-only PWA diagnostics drawer (?diag=1 or 5x tap on header title)
+    async function collectDiagnosticsData() {
+        let siteBase = '/';
+        try {
+            const p = new URL('./', window.location.href).pathname;
+            siteBase = p.endsWith('/app/') ? p.slice(0, -4) : p;
+        } catch (e) {}
+
+        let swScope = 'none';
+        let swState = 'unavailable';
+        if ('serviceWorker' in navigator) {
+            try {
+                const regs = await navigator.serviceWorker.getRegistrations();
+                if (regs.length) {
+                    const active = regs.find((r) => window.location.href.startsWith(r.scope)) || regs[0];
+                    swScope = active.scope || 'unknown';
+                    swState = active.active ? active.active.state : (active.installing ? 'installing' : (active.waiting ? 'waiting' : 'registered'));
+                } else {
+                    swState = 'not registered';
+                }
+            } catch (e) {
+                swState = 'error';
+            }
+        }
+
+        let cacheNames = 'unavailable';
+        let wasmCached = 'no';
+        if ('caches' in window) {
+            try {
+                const keys = await caches.keys();
+                cacheNames = keys.length ? keys.join(', ') : '(empty)';
+                const hit = await caches.match('./js/vendor/zxing_reader.wasm');
+                wasmCached = hit ? 'yes (cached)' : 'no';
+            } catch (e) {
+                cacheNames = 'error';
+            }
+        }
+
+        let wasmReachable = 'unchecked';
+        try {
+            const res = await fetch('./js/vendor/zxing_reader.wasm', { method: 'HEAD', cache: 'no-store' });
+            wasmReachable = res.ok ? `yes (HTTP ${res.status})` : `no (HTTP ${res.status})`;
+        } catch (e) {
+            wasmReachable = 'offline / error';
+        }
+
+        return [
+            ['SITE_BASE', siteBase || '/'],
+            ['SW Scope', swScope],
+            ['SW State', swState],
+            ['Cache Version(s)', cacheNames],
+            ['zxing_reader.wasm (cache)', wasmCached],
+            ['zxing_reader.wasm (network)', wasmReachable]
+        ];
+    }
+
+    async function showPwaDiagnosticsDrawer() {
+        let drawer = document.getElementById('pwa-diag-drawer');
+        if (!drawer) {
+            drawer = document.createElement('aside');
+            drawer.id = 'pwa-diag-drawer';
+            drawer.className = 'pwa-diag-drawer';
+            drawer.setAttribute('role', 'region');
+            drawer.setAttribute('aria-label', 'PWA Diagnostics');
+            document.body.appendChild(drawer);
+        }
+        drawer.hidden = false;
+        drawer.innerHTML = '';
+
+        const header = document.createElement('div');
+        header.className = 'pwa-diag-header';
+        const title = document.createElement('strong');
+        title.textContent = 'PWA Diagnostics (read-only)';
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'btn btn-small btn-outline';
+        closeBtn.textContent = '×';
+        closeBtn.setAttribute('aria-label', 'Close diagnostics');
+        closeBtn.addEventListener('click', () => { drawer.hidden = true; });
+        header.appendChild(title);
+        header.appendChild(closeBtn);
+        drawer.appendChild(header);
+
+        const dl = document.createElement('dl');
+        dl.className = 'pwa-diag-grid';
+        const rows = await collectDiagnosticsData();
+        rows.forEach(([k, v]) => {
+            const dt = document.createElement('dt');
+            dt.textContent = k;
+            const dd = document.createElement('dd');
+            dd.textContent = String(v);
+            dl.appendChild(dt);
+            dl.appendChild(dd);
+        });
+        drawer.appendChild(dl);
+    }
+
+    function bindDiagnosticsTrigger() {
+        try {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('diag') === '1') {
+                showPwaDiagnosticsDrawer();
+            }
+        } catch (e) {}
+
+        const tapTarget = document.querySelector('header h1') || document.querySelector('.brand');
+        if (tapTarget) {
+            let taps = 0;
+            let timer = 0;
+            tapTarget.addEventListener('click', () => {
+                taps++;
+                clearTimeout(timer);
+                timer = setTimeout(() => { taps = 0; }, 1600);
+                if (taps >= 5) {
+                    taps = 0;
+                    showPwaDiagnosticsDrawer();
+                }
+            });
+        }
+        window.showPwaDiagnosticsDrawer = showPwaDiagnosticsDrawer;
+    }
+
     function init() {
         refreshAllUi();
         registerAppServiceWorker();
+        bindDiagnosticsTrigger();
     }
 
     if (document.readyState === 'loading') {

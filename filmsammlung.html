@@ -390,6 +390,25 @@
                         </label>
                     </div>
                 </div>
+
+                <!-- Barcode & QR Scanner -->
+                <h3 style="margin-top:20px;" data-i18n="scanner_settings_title">Barcode- &amp; QR-Scanner</h3>
+                <div class="settings-grid">
+                    <div class="setting-item checkbox-setting">
+                        <label>
+                            <input type="checkbox" id="barcode-scanner-enabled-check" checked onchange="saveSetting('barcodeScannerEnabled', this.checked)">
+                            <span data-i18n="settings_barcode_enabled">Barcode- &amp; QR-Scanner aktivieren</span>
+                        </label>
+                        <p class="hint" style="margin-top:4px;" data-i18n="settings_barcode_enabled_hint">Wenn deaktiviert, werden alle Scanner-Buttons, Kamera-Prüfungen und Stapel-Optionen ausgeblendet. Titel-Suche und manuelle Eingabe bleiben aktiv.</p>
+                    </div>
+                    <div class="setting-item checkbox-setting" id="barcode-consecutive-setting-wrap">
+                        <label>
+                            <input type="checkbox" id="barcode-consecutive-scan-check" onchange="saveSetting('barcodeConsecutiveScan', this.checked)">
+                            <span data-i18n="settings_barcode_consecutive">Fortlaufend scannen (mehrere Codes hintereinander)</span>
+                        </label>
+                        <p class="hint" style="margin-top:4px;" data-i18n="settings_barcode_consecutive_hint">Lässt den Scanner nach einem Treffer geöffnet, verhindert Doppel-Scans kurzzeitig und zeigt eine Liste mit Rückgängig-Funktion.</p>
+                    </div>
+                </div>
                 
                 <!-- Terminal -->
                 <h3 style="margin-top:20px;" data-i18n="settings_dev_log">Entwickler-Protokoll</h3>
@@ -759,6 +778,7 @@
             <form class="dialog-body" onsubmit="event.preventDefault(); runConfirmedImport();">
                 <h2 data-i18n="import_dialog_title">📁 Import-Vorschau (Smart-Import)</h2>
                 <p class="hint" id="import-preview-summary" style="margin-top:-6px;"></p>
+                <p class="hint" id="import-preview-extra-summary" style="margin-top:-6px;"></p>
                 <p class="hint" id="import-preview-quota" style="margin-top:-6px;"></p>
 
                 <fieldset>
@@ -802,6 +822,29 @@
                 <div class="dialog-actions">
                     <button type="button" onclick="pendingImportPreview = null; document.getElementById('import-preview-dialog').close()" class="btn btn-secondary" data-i18n="btn_cancel">Abbrechen</button>
                     <button type="submit" class="btn btn-primary" data-i18n="btn_start_import">⬇️ Import starten</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- JSON Import / Restore Dry-Run Preview Dialog -->
+    <div id="json-import-preview-dialog" class="modal-overlay" role="dialog" aria-modal="true" aria-hidden="true" tabindex="-1">
+        <div class="modal-card">
+            <form class="dialog-body" onsubmit="event.preventDefault(); applyPendingJsonImport();">
+                <h2 data-i18n="json_import_title">📦 JSON-Import / Wiederherstellung prüfen (Dry-Run)</h2>
+                <p class="hint" style="margin-top:-6px;" data-i18n="json_import_hint">Vorschau vor dem Anwenden. Es werden erst Daten verändert, wenn du den Import bestätigst.</p>
+                <div class="dialog-field" style="margin-top:8px;">
+                    <label for="json-import-mode-select" data-i18n="json_import_mode_label">Import-Modus:</label>
+                    <select id="json-import-mode-select" onchange="renderJsonImportPreview()">
+                        <option value="replace" data-i18n="json_import_mode_replace">Bestehende Sammlung ersetzen (Standard-Wiederherstellung)</option>
+                        <option value="merge" data-i18n="json_import_mode_merge">Mit bestehender Sammlung zusammenführen (Duplikate überspringen)</option>
+                    </select>
+                </div>
+                <div id="json-import-preview-stats" class="json-import-stats-grid"></div>
+                <p class="hint" id="json-import-preview-note" style="margin-top:8px;"></p>
+                <div class="dialog-actions">
+                    <button type="button" onclick="cancelPendingJsonImport()" class="btn btn-secondary" data-i18n="btn_cancel">Abbrechen</button>
+                    <button type="submit" class="btn btn-primary" data-i18n="json_import_confirm_btn">✓ Import anwenden</button>
                 </div>
             </form>
         </div>
@@ -924,6 +967,14 @@
                     <button type="button" id="web-scanner-close-btn" class="btn btn-small btn-outline web-scanner-close-btn" onclick="closeWebScannerDialog()" data-i18n-title="btn_close" data-i18n-aria-label="btn_close" title="Schliessen" aria-label="Schliessen">✕</button>
                 </div>
 
+                <div class="web-scanner-capability-notice" id="web-scanner-capability-notice" role="status" aria-live="polite" hidden>
+                    <div class="web-scanner-capability-notice-body">
+                        <strong data-i18n="scanner_fallback_notice_title">Live-Kamera nicht verfügbar – Fallback-Modus aktiv</strong>
+                        <p id="web-scanner-capability-detail"></p>
+                    </div>
+                    <button type="button" id="web-scanner-capability-retry-btn" class="btn btn-small btn-outline" onclick="retryWebScannerCamera()" data-i18n="scanner_retry_check">🔄 Kamera erneut prüfen</button>
+                </div>
+
                 <div class="web-scanner-stage" id="web-scanner-stage">
                     <video id="web-scanner-video" autoplay playsinline muted webkit-playsinline="true"></video>
                     <div class="web-scanner-reticle" aria-hidden="true">
@@ -946,6 +997,27 @@
 
                 <p class="hint web-scanner-status" id="web-scanner-status" role="status" aria-live="polite" data-i18n="scanner_status_init">Initialisiere Scanner…</p>
 
+                <div class="web-scanner-consecutive-row" id="web-scanner-consecutive-row">
+                    <label for="web-scanner-consecutive-toggle">
+                        <input type="checkbox" id="web-scanner-consecutive-toggle" onchange="toggleBarcodeConsecutiveMode(this.checked)">
+                        <span data-i18n="scanner_consecutive_label">🔁 Fortlaufend scannen</span>
+                    </label>
+                    <span class="web-scanner-session-count-pill" id="web-scanner-session-pill" hidden>0</span>
+                </div>
+
+                <div class="web-scanner-session-panel" id="web-scanner-session-panel" hidden>
+                    <div class="web-scanner-session-header">
+                        <strong id="web-scanner-session-title">Erfasste Codes (0)</strong>
+                        <button type="button" id="web-scanner-undo-last-btn" class="btn btn-small btn-outline" onclick="undoLastConsecutiveScan()" data-i18n="scanner_session_undo">↶ Letzten entfernen</button>
+                    </div>
+                    <ul class="web-scanner-session-list" id="web-scanner-session-list"></ul>
+                </div>
+
+                <div class="web-scanner-manual-inline">
+                    <input type="text" id="web-scanner-manual-input" class="form-input" data-i18n-placeholder="scanner_fallback_manual_placeholder" placeholder="EAN-Barcode, QR-Code oder Filmtitel eingeben…" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault(); submitWebScannerManualInput();}">
+                    <button type="button" id="web-scanner-manual-submit-btn" class="btn btn-primary" onclick="submitWebScannerManualInput()" data-i18n="scanner_fallback_manual_submit">Übernehmen</button>
+                </div>
+
                 <div class="web-scanner-fallbacks">
                     <label for="web-scanner-file-input" class="btn btn-secondary web-scanner-file-btn" id="web-scanner-file-label">
                         <span data-i18n="scanner_btn_photo_capture">📸 Foto aufnehmen / Bild wählen</span>
@@ -956,6 +1028,7 @@
 
                 <div class="dialog-actions" style="margin-top:12px;">
                     <span class="hint web-scanner-batch-hint" id="web-scanner-batch-hint" hidden></span>
+                    <button type="button" id="web-scanner-finish-btn" class="btn btn-primary" onclick="finishConsecutiveScanSession()" data-i18n="scanner_session_finish" hidden>Fertig &amp; übernehmen</button>
                     <button type="button" id="web-scanner-cancel-btn" class="btn btn-outline" onclick="closeWebScannerDialog()" data-i18n="btn_cancel">Abbrechen</button>
                 </div>
             </div>

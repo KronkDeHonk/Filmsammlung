@@ -248,9 +248,12 @@ class TriggerCheckForegroundService : Service() {
                     var imdbId = movie.optString("imdbId", "").trim()
                     var englishTitle = initialEnglishTitle.trim()
                     val tmdbId = movie.optString("id", "").toIntOrNull() ?: 0
+                    val mediaType = movie.optString("mediaType", "movie").lowercase(Locale.US).let {
+                        if (it == "tv" || it == "series" || it == "show") "tv" else "movie"
+                    }
 
                     if (tmdbId > 0 && (imdbId.isBlank() || englishTitle.isBlank())) {
-                        val resolved = resolveEnglishIds(tmdbId)
+                        val resolved = resolveEnglishIds(tmdbId, mediaType)
                         if (stopRequested || !isActive) {
                             stopReason = "cancelled"
                             break
@@ -265,6 +268,7 @@ class TriggerCheckForegroundService : Service() {
                         englishTitle = englishTitle,
                         imdbId = imdbId,
                         year = year,
+                        mediaType = mediaType,
                         existingMediaId = movie.optString("dtddMediaId", "").trim(),
                         minIntervalMs = minIntervalMs,
                         lastRequestAtProvider = { lastDtddRequestAt },
@@ -492,8 +496,10 @@ class TriggerCheckForegroundService : Service() {
         }
     }
 
-    private fun resolveEnglishIds(tmdbId: Int): Pair<String, String> {
-        val path = "/3/movie/$tmdbId?language=en-US&append_to_response=external_ids"
+    private fun resolveEnglishIds(tmdbId: Int, mediaType: String = "movie"): Pair<String, String> {
+        val isTv = mediaType == "tv"
+        val endpoint = if (isTv) "tv" else "movie"
+        val path = "/3/$endpoint/$tmdbId?language=en-US&append_to_response=external_ids"
         val workerUrl = TMDB_WORKER_URL + urlEncode(path)
         val (code, body, _) = httpGet(workerUrl)
         if (code !in 200..299 || body.isNullOrBlank()) return "" to ""
@@ -501,7 +507,11 @@ class TriggerCheckForegroundService : Service() {
             val d = JSONObject(body)
             val ext = d.optJSONObject("external_ids")
             val imdb = d.optString("imdb_id", "").ifBlank { ext?.optString("imdb_id", "") ?: "" }
-            val enTitle = d.optString("title", "")
+            val enTitle = if (isTv) {
+                d.optString("name", "").ifBlank { d.optString("original_name", "") }.ifBlank { d.optString("title", "") }
+            } else {
+                d.optString("title", "").ifBlank { d.optString("original_title", "") }
+            }
             imdb to enTitle
         }.getOrElse { "" to "" }
     }
@@ -557,19 +567,24 @@ class TriggerCheckForegroundService : Service() {
         return DtddCallResult.Err("error")
     }
 
-    private fun dtddPickItem(items: JSONArray?, year: Int): JSONObject? {
+    private fun dtddPickItem(items: JSONArray?, year: Int, mediaType: String = "movie"): JSONObject? {
         if (items == null || items.length() == 0) return null
         val all = (0 until items.length()).mapNotNull { items.optJSONObject(it) }
         if (all.isEmpty()) return null
-        val movies = all.filter { item ->
+        val isTv = mediaType == "tv"
+        val matchingType = all.filter { item ->
             val typeStr = when (val t = item.opt("itemType")) {
                 is String -> t
                 is JSONObject -> t.optString("name", "")
                 else -> ""
             }.lowercase(Locale.US)
-            typeStr.contains("movie") || typeStr.contains("film")
+            if (isTv) {
+                typeStr.contains("tv") || typeStr.contains("show") || typeStr.contains("series")
+            } else {
+                typeStr.contains("movie") || typeStr.contains("film")
+            }
         }
-        val pool = movies.ifEmpty { all }
+        val pool = matchingType.ifEmpty { all }
         if (year > 0) {
             pool.firstOrNull { it.optInt("releaseYear", -1) == year }?.let { return it }
         }
@@ -582,6 +597,7 @@ class TriggerCheckForegroundService : Service() {
         englishTitle: String,
         imdbId: String,
         year: Int,
+        mediaType: String = "movie",
         existingMediaId: String,
         minIntervalMs: Long,
         lastRequestAtProvider: () -> Long,
@@ -605,7 +621,7 @@ class TriggerCheckForegroundService : Service() {
             var item: JSONObject? = null
             if (imdbId.isNotBlank()) {
                 when (val r = dtddGet("/dddsearch?imdb=${urlEncode(imdbId)}", minIntervalMs, lastRequestAtProvider, onRequestStart, canSendRequest)) {
-                    is DtddCallResult.Ok -> item = dtddPickItem(r.json.optJSONArray("items"), year)
+                    is DtddCallResult.Ok -> item = dtddPickItem(r.json.optJSONArray("items"), year, mediaType)
                     is DtddCallResult.Err -> if (r.reason in listOf("monthly_limit", "rate_limited", "invalid_api_key", "proxy_unavailable", "cancelled")) {
                         base.put("reason", r.reason)
                         return base
@@ -615,7 +631,7 @@ class TriggerCheckForegroundService : Service() {
             val enTitle = englishTitle.ifBlank { originalTitle }.ifBlank { title }
             if (item == null && enTitle.isNotBlank()) {
                 when (val r = dtddGet("/dddsearch?q=${urlEncode(enTitle)}", minIntervalMs, lastRequestAtProvider, onRequestStart, canSendRequest)) {
-                    is DtddCallResult.Ok -> item = dtddPickItem(r.json.optJSONArray("items"), year)
+                    is DtddCallResult.Ok -> item = dtddPickItem(r.json.optJSONArray("items"), year, mediaType)
                     is DtddCallResult.Err -> {
                         base.put("reason", r.reason)
                         return base
@@ -624,7 +640,7 @@ class TriggerCheckForegroundService : Service() {
             }
             if (item == null && originalTitle.isNotBlank() && originalTitle != enTitle) {
                 when (val r = dtddGet("/dddsearch?q=${urlEncode(originalTitle)}", minIntervalMs, lastRequestAtProvider, onRequestStart, canSendRequest)) {
-                    is DtddCallResult.Ok -> item = dtddPickItem(r.json.optJSONArray("items"), year)
+                    is DtddCallResult.Ok -> item = dtddPickItem(r.json.optJSONArray("items"), year, mediaType)
                     is DtddCallResult.Err -> {
                         base.put("reason", r.reason)
                         return base

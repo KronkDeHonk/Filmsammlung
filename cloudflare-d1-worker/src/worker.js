@@ -216,10 +216,11 @@ return res({invites:await Promise.all(results.map(async r=>({...r,defaultRole:aw
 async function mkInv(req,d,u,g,k,c){
 const ar=await reqR(d,g,u.id,ADMIN,k),b=await rj(req,2048),dr=ASSIGN.has(b.defaultRole)?b.defaultRole:'viewer';
 if(dr==='co_head'&&ar!=='head')H('Nur Group Head darf Co-Head-Einladungen erstellen.',403);
-const hrs=Math.min(Math.max(Number(b.expiresHours||168),1),2160),max=b.maxUses?Math.min(Math.max(parseInt(b.maxUses,10),1),100):null;
-const id=crypto.randomUUID(),cd=gCode(8,0),now=Date.now(),exp=now+hrs*36e5;
+const isUnlimited=b.unlimited===true||b.expiresHours===null||b.expiresHours==='unlimited';
+const hrs=isUnlimited?null:Math.min(Math.max(Number(b.expiresHours||168),1),2160),max=b.maxUses?Math.min(Math.max(parseInt(b.maxUses,10),1),100):null;
+const id=crypto.randomUUID(),cd=gCode(8,0),now=Date.now(),exp=isUnlimited?null:now+hrs*36e5;
 await run(d,'INSERT INTO group_invites(id,code_hash,group_id,default_role,created_by,created_at,expires_at,max_uses,uses)VALUES(?,?,?,?,?,?,?,?,0)',id,await hLook('inv:'+cd,k),g,await enc(dr,k),u.id,now,exp,max);
-return res({inviteId:id,inviteCode:cd,defaultRole:dr,expiresAt:exp,maxUses:max},201,c);
+return res({inviteId:id,inviteCode:cd,defaultRole:dr,expiresAt:exp,unlimited:isUnlimited,maxUses:max},201,c);
 }
 async function joinG(req,d,u,k,c){
 let raw=String((await rj(req,2048)).inviteCode||'').trim();
@@ -626,6 +627,26 @@ async function handleGetPublicShare(db, rawToken, decryptFn, corsHeaders = {}) {
         try {
             const plain = decryptFn ? await decryptFn(row.payload_json) : row.payload_json;
             const m = typeof plain === 'string' ? JSON.parse(plain) : plain;
+            const activeDtdd = Array.isArray(m.dtddTriggers)
+                ? m.dtddTriggers.filter(tr => tr && tr.enabled !== false)
+                : [];
+            const customList = Array.isArray(m.customTriggers)
+                ? m.customTriggers.filter(Boolean)
+                : [];
+            const catCounts = {};
+            for (const tr of activeDtdd) {
+                const cat = typeof tr.parentCategory === 'string' && tr.parentCategory.trim()
+                    ? tr.parentCategory.trim()
+                    : 'Sonstiges';
+                catCounts[cat] = (catCounts[cat] || 0) + 1;
+            }
+            if (customList.length > 0) {
+                catCounts['Eigene'] = (catCounts['Eigene'] || 0) + customList.length;
+            }
+            const triggerCount = activeDtdd.length + customList.length;
+            const triggersChecked = Boolean(m.triggersChecked || m.dtddFetchedAt);
+            const triggerCategoryKeys = Object.keys(catCounts);
+
             movies.push({
                 title: m.title || '',
                 mediaType: m.mediaType === 'tv' || m.mediaType === 'other' ? m.mediaType : 'movie',
@@ -638,6 +659,11 @@ async function handleGetPublicShare(db, rawToken, decryptFn, corsHeaders = {}) {
                 shelfCategory: m.shelfCategory || null,
                 posterUrl: typeof m.posterUrl === 'string' && m.posterUrl.startsWith('https://') ? m.posterUrl : null,
                 externalUrl: typeof m.externalUrl === 'string' && m.externalUrl.startsWith('https://') ? m.externalUrl : null,
+                triggersChecked,
+                hasTriggers: triggerCount > 0,
+                triggerCount,
+                triggerCategoryCount: triggerCategoryKeys.length,
+                triggerCategoryCounts: catCounts,
                 updatedAt: Number(row.updated_at)
             });
         } catch {

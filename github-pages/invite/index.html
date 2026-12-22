@@ -14,7 +14,56 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png">
     <link rel="stylesheet" href="/assets/site.css?v=3">
+    <script src="../assets/vendor/qrcode-svg.js" defer></script>
     <script src="/assets/site.js?v=4" defer></script>
+    <style>
+        .invite-qr-wrap {
+            display: none;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+            margin-top: 14px;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--surface-subtle);
+        }
+        .invite-qr-wrap.is-visible {
+            display: flex;
+        }
+        .invite-qr-box {
+            width: 132px;
+            height: 132px;
+            padding: 6px;
+            border-radius: 8px;
+            background: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex: 0 0 auto;
+        }
+        .invite-qr-box svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        .invite-qr-meta {
+            flex: 1 1 200px;
+            font-size: 0.88rem;
+            color: var(--muted);
+            line-height: 1.45;
+        }
+        .invite-duration-pill {
+            display: inline-block;
+            margin-top: 8px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            background: var(--primary-soft);
+            color: var(--primary);
+        }
+    </style>
 </head>
 <body data-page="invite">
     <main class="page-wrap">
@@ -25,12 +74,22 @@
             <div>
                 <div class="status-label" data-i18n="codeLabel">Erkannter Einladungscode</div>
                 <div id="code-box" class="invite-code-box">Prüfe …</div>
+                <div id="invite-duration-pill" class="invite-duration-pill" hidden></div>
             </div>
 
             <div class="btn-row">
                 <a id="open-app-btn" class="btn btn-primary" href="https://filmsammlung.github.io/app/" data-i18n="openAppBtn">In der App öffnen</a>
                 <a id="open-web-btn" class="btn btn-secondary" href="https://filmsammlung.github.io/app/" data-i18n="openWebBtn">In der Web-App öffnen</a>
+                <a id="open-scheme-btn" class="btn btn-secondary" href="filmsammlung://invite" data-i18n="openSchemeBtn">filmsammlung:// öffnen</a>
                 <button type="button" id="copy-code-btn" class="btn btn-secondary" data-i18n="copyCodeBtn">Code kopieren</button>
+            </div>
+
+            <div id="invite-qr-wrap" class="invite-qr-wrap">
+                <div id="invite-qr-box" class="invite-qr-box" aria-label="QR-Code für Einladungslink"></div>
+                <div class="invite-qr-meta">
+                    <strong style="color:var(--text);" data-i18n="qrTitle">Offline-QR-Code zum Einladen</strong>
+                    <div data-i18n="qrHint">Direkt im Browser erzeugt (ohne externen Dienst). Mit der Kamera oder der Filmsammlung-App scannen.</div>
+                </div>
             </div>
             <p class="invite-hint" style="font-size:0.88rem;color:var(--muted);margin-top:14px;line-height:1.5;" data-i18n-html="inviteHint">Tipp: <strong>In der App öffnen</strong> startet die installierte App oder PWA. Ist keine App installiert, öffnet sich die Filmsammlung direkt und ohne Installation im Browser.</p>
             <div id="invite-status" class="status" role="status" aria-live="polite"></div>
@@ -63,6 +122,10 @@
                 noCode: 'Kein Code erkannt',
                 openAppBtn: 'In der App öffnen',
                 openWebBtn: 'In der Web-App öffnen',
+                openSchemeBtn: 'filmsammlung:// öffnen',
+                qrTitle: 'Offline-QR-Code zum Einladen',
+                qrHint: 'Direkt im Browser erzeugt (ohne externen Dienst). Mit der Kamera oder der Filmsammlung-App scannen.',
+                unlimitedDuration: 'Unbegrenzter Zeitraum (jederzeit widerrufbar)',
                 copyCodeBtn: 'Code kopieren',
                 inviteHint: 'Tipp: <strong>In der App öffnen</strong> startet die installierte App oder PWA. Ist keine App installiert, öffnet sich die Filmsammlung direkt und ohne Installation im Browser.',
                 manualLabel: 'Anderen Einladungscode oder Link eingeben',
@@ -85,6 +148,10 @@
                 noCode: 'No code detected',
                 openAppBtn: 'Open in app',
                 openWebBtn: 'Open in web app',
+                openSchemeBtn: 'Open filmsammlung://',
+                qrTitle: 'Offline invite QR code',
+                qrHint: 'Generated locally in your browser (no external service). Scan with a camera or the Filmsammlung app.',
+                unlimitedDuration: 'Unlimited duration (revocable at any time)',
                 copyCodeBtn: 'Copy code',
                 inviteHint: 'Tip: <strong>Open in app</strong> launches the installed app or PWA. If no app is installed, Filmsammlung opens directly in your browser without any installation needed.',
                 manualLabel: 'Enter a different invite code or link',
@@ -107,26 +174,58 @@
             const box = document.getElementById('code-box');
             const openBtn = document.getElementById('open-app-btn');
             const openWebBtn = document.getElementById('open-web-btn');
+            const openSchemeBtn = document.getElementById('open-scheme-btn');
             const copyBtn = document.getElementById('copy-code-btn');
+            const qrWrap = document.getElementById('invite-qr-wrap');
+            const qrBox = document.getElementById('invite-qr-box');
+            const durPill = document.getElementById('invite-duration-pill');
             if (!box || !openBtn || !copyBtn) return;
 
             const isAndroid = /android/i.test(navigator.userAgent || '');
             const targetWebUrl = window.FSite.buildWebAppUrl(currentCode);
             const intentUrl = window.FSite.buildAndroidIntentUrl(currentCode);
+            const schemeUrl = currentCode
+                ? 'filmsammlung://invite?code=' + encodeURIComponent(currentCode)
+                : 'filmsammlung://invite';
+
+            const params = new URLSearchParams(window.location.search);
+            const isUnlimited = params.get('expires') === 'unlimited' || params.get('unlimited') === '1';
+            if (durPill) {
+                durPill.hidden = !isUnlimited;
+                durPill.textContent = isUnlimited
+                    ? window.FSite.t('unlimitedDuration', 'Unbegrenzter Zeitraum (jederzeit widerrufbar)')
+                    : '';
+            }
 
             if (currentCode) {
                 box.textContent = currentCode;
                 openBtn.href = isAndroid ? intentUrl : targetWebUrl;
                 openBtn.removeAttribute('aria-disabled');
                 if (openWebBtn) openWebBtn.href = targetWebUrl;
+                if (openSchemeBtn) openSchemeBtn.href = schemeUrl;
                 copyBtn.disabled = false;
                 copyBtn.dataset.code = currentCode;
+
+                const shareUrl = window.location.origin + window.location.pathname + '?code=' + encodeURIComponent(currentCode)
+                    + (isUnlimited ? '&expires=unlimited' : '');
+                if (qrWrap && qrBox && window.QrCodeSvg && typeof window.QrCodeSvg.generateSvg === 'function') {
+                    qrBox.innerHTML = window.QrCodeSvg.generateSvg(shareUrl, {
+                        quietZone: 2,
+                        ariaLabel: window.FSite.t('qrTitle', 'Offline-QR-Code zum Einladen')
+                    });
+                    qrWrap.classList.add('is-visible');
+                }
             } else {
                 box.textContent = window.FSite.t('noCode', 'Kein Code erkannt');
                 openBtn.href = isAndroid ? window.FSite.buildAndroidIntentUrl('') : window.FSite.WEB_APP_ORIGIN;
                 if (openWebBtn) openWebBtn.href = window.FSite.WEB_APP_ORIGIN;
+                if (openSchemeBtn) openSchemeBtn.href = schemeUrl;
                 copyBtn.disabled = true;
                 copyBtn.dataset.code = '';
+                if (qrWrap && qrBox) {
+                    qrBox.innerHTML = '';
+                    qrWrap.classList.remove('is-visible');
+                }
             }
         }
 
@@ -190,7 +289,7 @@
                         return;
                     }
                     applyCode(code);
-                    const nextUrl = '/invite/?code=' + encodeURIComponent(code);
+                    const nextUrl = window.location.pathname + '?code=' + encodeURIComponent(code);
                     window.history.replaceState(null, '', nextUrl);
                     if (status) {
                         status.textContent = window.FSite.t('codeUpdated', '✓ Einladungscode aktualisiert.');

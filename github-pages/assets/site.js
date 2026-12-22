@@ -803,6 +803,120 @@
         refreshPwaUi();
     }
 
+    // Hidden read-only PWA diagnostics drawer (?diag=1 or 5x tap on brand)
+    async function openSiteDiagnosticsDrawer() {
+        const base = typeof SITE_BASE !== 'undefined' ? SITE_BASE : '';
+        let swScope = 'none';
+        let swState = 'unavailable';
+        if ('serviceWorker' in navigator) {
+            try {
+                const regs = await navigator.serviceWorker.getRegistrations();
+                if (regs.length) {
+                    const active = regs.find((r) => window.location.href.startsWith(r.scope)) || regs[0];
+                    swScope = active.scope || 'unknown';
+                    swState = active.active ? active.active.state : (active.installing ? 'installing' : (active.waiting ? 'waiting' : 'registered'));
+                } else {
+                    swState = 'not registered';
+                }
+            } catch (e) {
+                swState = 'error';
+            }
+        }
+        let cacheNames = 'unavailable';
+        let wasmCached = 'no';
+        const wasmUrl = (base || '') + '/app/js/vendor/zxing_reader.wasm';
+        if ('caches' in window) {
+            try {
+                const keys = await caches.keys();
+                cacheNames = keys.length ? keys.join(', ') : '(empty)';
+                const hit = await caches.match(wasmUrl);
+                wasmCached = hit ? 'yes (cached)' : 'no';
+            } catch (e) {
+                cacheNames = 'error';
+            }
+        }
+        let wasmReachable = 'unchecked';
+        try {
+            const res = await fetch(wasmUrl, { method: 'HEAD', cache: 'no-store' });
+            wasmReachable = res.ok ? ('yes (HTTP ' + res.status + ')') : ('no (HTTP ' + res.status + ')');
+        } catch (e) {
+            wasmReachable = 'offline / error';
+        }
+
+        let drawer = document.getElementById('site-diag-drawer');
+        if (!drawer) {
+            drawer = document.createElement('aside');
+            drawer.id = 'site-diag-drawer';
+            drawer.setAttribute('role', 'region');
+            drawer.setAttribute('aria-label', 'PWA Diagnostics');
+            drawer.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;max-width:520px;margin:0 auto;padding:12px 14px;border-radius:12px;border:1px solid var(--border,#334155);background:var(--surface,#0f172a);color:var(--text,#f8fafc);box-shadow:0 12px 32px rgba(2,6,23,0.35);font-size:0.82rem;';
+            document.body.appendChild(drawer);
+        }
+        drawer.hidden = false;
+        drawer.innerHTML = '';
+
+        const header = document.createElement('div');
+        header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;';
+        const title = document.createElement('strong');
+        title.textContent = 'PWA Diagnostics (read-only)';
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.textContent = '×';
+        closeBtn.setAttribute('aria-label', 'Close diagnostics');
+        closeBtn.style.cssText = 'min-width:36px;min-height:36px;border-radius:8px;border:1px solid var(--border,#475569);background:transparent;color:inherit;cursor:pointer;';
+        closeBtn.addEventListener('click', () => { drawer.hidden = true; });
+        header.appendChild(title);
+        header.appendChild(closeBtn);
+        drawer.appendChild(header);
+
+        const dl = document.createElement('dl');
+        dl.style.cssText = 'display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0;';
+        const entries = [
+            ['SITE_BASE', base || '/'],
+            ['SW Scope', swScope],
+            ['SW State', swState],
+            ['Cache Version(s)', cacheNames],
+            ['zxing_reader.wasm (cache)', wasmCached],
+            ['zxing_reader.wasm (network)', wasmReachable]
+        ];
+        entries.forEach(([k, v]) => {
+            const dt = document.createElement('dt');
+            dt.style.cssText = 'font-weight:600;color:var(--muted,#94a3b8);';
+            dt.textContent = k;
+            const dd = document.createElement('dd');
+            dd.style.cssText = 'margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;word-break:break-all;';
+            dd.textContent = String(v);
+            dl.appendChild(dt);
+            dl.appendChild(dd);
+        });
+        drawer.appendChild(dl);
+    }
+
+    function initSiteDiagnostics() {
+        try {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('diag') === '1') {
+                openSiteDiagnosticsDrawer();
+            }
+        } catch (e) {}
+
+        const brand = document.querySelector('.site-brand, .brand, header h1');
+        if (brand) {
+            let taps = 0;
+            let timer = 0;
+            brand.addEventListener('click', (ev) => {
+                taps++;
+                clearTimeout(timer);
+                timer = setTimeout(() => { taps = 0; }, 1600);
+                if (taps >= 5) {
+                    ev.preventDefault();
+                    taps = 0;
+                    openSiteDiagnosticsDrawer();
+                }
+            });
+        }
+    }
+
     window.FSite = {
         WORKER_ORIGIN,
         CONTACT_EMAIL,
@@ -821,12 +935,17 @@
         WEB_APP_ORIGIN,
         buildWebAppUrl,
         buildAndroidIntentUrl,
-        openAppWithFallback
+        openAppWithFallback,
+        openDiagnostics: openSiteDiagnosticsDrawer
     };
 
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', buildShell);
+        document.addEventListener('DOMContentLoaded', () => {
+            buildShell();
+            initSiteDiagnostics();
+        });
     } else {
         buildShell();
+        initSiteDiagnostics();
     }
 })();

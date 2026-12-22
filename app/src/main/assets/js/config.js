@@ -1179,7 +1179,9 @@ const DEFAULT_SETTINGS = {
     exportGroupBy: '',
     exportIncludePosters: true,
     exportIncludeTmdbQr: false,
-    showTrailersInDetails: true
+    showTrailersInDetails: true,
+    barcodeScannerEnabled: true,
+    barcodeConsecutiveScan: false
 };
 
 let settings = { ...DEFAULT_SETTINGS };
@@ -1222,6 +1224,13 @@ function saveSetting(key, value) {
         case 'showTrailersInDetails':
             if (typeof stopMovieTrailerPlayback === 'function') stopMovieTrailerPlayback();
             if (typeof refreshOpenMovieDescriptionDialog === 'function') refreshOpenMovieDescriptionDialog();
+            break;
+        case 'barcodeScannerEnabled':
+            if (typeof applyBarcodeScannerSettingUI === 'function') applyBarcodeScannerSettingUI();
+            if (typeof applyRolePermissionsUI === 'function') applyRolePermissionsUI();
+            break;
+        case 'barcodeConsecutiveScan':
+            if (typeof syncConsecutiveScanSettingUI === 'function') syncConsecutiveScanSettingUI(!!value);
             break;
     }
 
@@ -1282,6 +1291,17 @@ function loadSettingsToUI() {
 
         const showTrailersCheck = document.getElementById('show-trailers-check');
         if (showTrailersCheck) showTrailersCheck.checked = settings.showTrailersInDetails !== false;
+
+        const barcodeEnabledCheck = document.getElementById('barcode-scanner-enabled-check');
+        if (barcodeEnabledCheck) barcodeEnabledCheck.checked = settings.barcodeScannerEnabled !== false;
+
+        const barcodeConsecCheck = document.getElementById('barcode-consecutive-scan-check');
+        if (barcodeConsecCheck) {
+            barcodeConsecCheck.checked = settings.barcodeConsecutiveScan === true;
+            barcodeConsecCheck.disabled = settings.barcodeScannerEnabled === false;
+        }
+
+        if (typeof applyBarcodeScannerSettingUI === 'function') applyBarcodeScannerSettingUI();
 
         updateTranslationCacheStatus();
     } catch (e) {

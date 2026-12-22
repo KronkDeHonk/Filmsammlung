@@ -2539,6 +2539,199 @@ function saveCollection() {
     }
 }
 
+let pendingJsonImport = null;
+
+function buildJsonImportKey(m) {
+    if (!m || typeof m !== 'object') return '';
+    if (typeof computeMovieSyncKey === 'function') {
+        const k = computeMovieSyncKey(m);
+        if (k) return k;
+    }
+    const mt = (m.mediaType === 'tv' || m.mediaType === 'other') ? m.mediaType : 'movie';
+    if (m.id != null && String(m.id).trim()) return `${mt}:id:${String(m.id).trim()}`;
+    const titleKey = String(m.title || '').toLowerCase().trim();
+    return `${mt}:t:${titleKey}:${m.year || ''}`;
+}
+
+function isMovieTriggerUnchecked(m) {
+    if (!m || typeof m !== 'object') return true;
+    const hasDtdd = Array.isArray(m.dtddTriggers) && m.dtddTriggers.length > 0;
+    const hasCustom = Array.isArray(m.customTriggers) && m.customTriggers.length > 0;
+    return !m.triggersChecked && !m.dtddFetchedAt && !hasDtdd && !hasCustom;
+}
+
+function computeJsonImportStats(loadedMovies, mode) {
+    const existingByKey = new Map();
+    for (const m of (Array.isArray(movies) ? movies : [])) {
+        const k = buildJsonImportKey(m);
+        if (k) existingByKey.set(k, m);
+    }
+
+    const incomingKeys = new Set();
+    let added = 0;
+    let updated = 0;
+    let skipped = 0;
+    let unchecked = 0;
+
+    for (const m of loadedMovies) {
+        if (!m || typeof m !== 'object') continue;
+        if (isMovieTriggerUnchecked(m)) unchecked++;
+        const k = buildJsonImportKey(m);
+        if (k) incomingKeys.add(k);
+        if (k && existingByKey.has(k)) {
+            if (mode === 'merge') {
+                skipped++;
+            } else {
+                updated++;
+            }
+        } else {
+            added++;
+        }
+    }
+
+    let removed = 0;
+    if (mode === 'replace') {
+        for (const k of existingByKey.keys()) {
+            if (!incomingKeys.has(k)) removed++;
+        }
+    }
+
+    return { total: loadedMovies.length, added, updated, skipped, unchecked, removed };
+}
+
+function renderJsonImportPreview() {
+    if (!pendingJsonImport) return;
+    const modeSelect = document.getElementById('json-import-mode-select');
+    const statsHost = document.getElementById('json-import-preview-stats');
+    const noteEl = document.getElementById('json-import-preview-note');
+    const mode = modeSelect ? modeSelect.value : 'replace';
+    const stats = computeJsonImportStats(pendingJsonImport.movies, mode);
+    const barcodeCount = pendingJsonImport.barcodeMap && typeof pendingJsonImport.barcodeMap === 'object'
+        ? Object.keys(pendingJsonImport.barcodeMap).length
+        : 0;
+    const shelfCount = Array.isArray(pendingJsonImport.shelfCategories)
+        ? pendingJsonImport.shelfCategories.length
+        : 0;
+
+    const trLabel = (k, fb, vars) => (typeof t === 'function' ? t(k, fb, vars) : fb);
+
+    if (statsHost) {
+        statsHost.innerHTML = '';
+        const cards = [
+            { value: stats.total, label: trLabel('json_import_stat_total', 'Einträge in Datei') },
+            { value: stats.added, label: trLabel('json_import_stat_added', 'Neu hinzugefügt') },
+            { value: stats.updated, label: trLabel('json_import_stat_updated', 'Aktualisiert / ersetzt') },
+            { value: stats.skipped, label: trLabel('json_import_stat_skipped', 'Übersprungene Duplikate') },
+            { value: stats.unchecked, label: trLabel('json_import_stat_unchecked', 'Ungeprüfte / fehlende Trigger') }
+        ];
+        if (barcodeCount > 0) {
+            cards.push({ value: barcodeCount, label: trLabel('json_import_stat_barcodes', 'Barcode-Zuordnungen') });
+        }
+        if (shelfCount > 0) {
+            cards.push({ value: shelfCount, label: trLabel('json_import_stat_shelves', 'Regal-Fächer') });
+        }
+        cards.forEach((c) => {
+            const card = document.createElement('div');
+            card.className = 'json-import-stat-card';
+            const val = document.createElement('span');
+            val.className = 'json-import-stat-value';
+            val.textContent = String(c.value);
+            const lbl = document.createElement('span');
+            lbl.className = 'json-import-stat-label';
+            lbl.textContent = c.label;
+            card.appendChild(val);
+            card.appendChild(lbl);
+            statsHost.appendChild(card);
+        });
+    }
+
+    if (noteEl) {
+        if (mode === 'replace' && stats.removed > 0) {
+            noteEl.textContent = trLabel(
+                'json_import_replaced_note',
+                `Hinweis: Im Ersetzen-Modus werden ${stats.removed} bisherige Einträge entfernt, die nicht in der Datei enthalten sind.`,
+                { removed: stats.removed }
+            );
+        } else {
+            noteEl.textContent = '';
+        }
+    }
+}
+
+function cancelPendingJsonImport() {
+    pendingJsonImport = null;
+    const dialog = document.getElementById('json-import-preview-dialog');
+    if (dialog && typeof dialog.close === 'function') dialog.close();
+}
+
+function applyPendingJsonImport() {
+    if (!pendingJsonImport) return;
+    if (typeof guardWriteAction === 'function' && !guardWriteAction()) {
+        cancelPendingJsonImport();
+        return;
+    }
+
+    const modeSelect = document.getElementById('json-import-mode-select');
+    const mode = modeSelect ? modeSelect.value : 'replace';
+    const { movies: loadedMovies, barcodeMap: importedBarcodeMap, shelfCategories: importedShelfCategories } = pendingJsonImport;
+    const prev = movies.slice();
+
+    if (mode === 'merge') {
+        const existingKeys = new Set(prev.map(m => buildJsonImportKey(m)).filter(Boolean));
+        const toAdd = loadedMovies.filter(m => {
+            const k = buildJsonImportKey(m);
+            if (k && existingKeys.has(k)) return false;
+            if (k) existingKeys.add(k);
+            return true;
+        });
+        movies = prev.concat(toAdd);
+    } else {
+        movies = loadedMovies;
+    }
+    saveMovies(movies);
+
+    // Barcode-Zuordnungen importieren und mit Filmen abgleichen
+    let importedBarcodes = 0;
+    if (importedBarcodeMap && typeof importEanMap === 'function') {
+        importedBarcodes = importEanMap(importedBarcodeMap);
+    }
+    if (typeof saveEanMapping === 'function') {
+        for (const m of movies) {
+            if (m && (m.barcode || m.ean)) {
+                const code = m.barcode || m.ean;
+                const label = m.title + (m.year ? ` (${m.year})` : '');
+                saveEanMapping(code, label);
+            }
+        }
+    }
+
+    // Regal-Fächer importieren
+    if (importedShelfCategories && Array.isArray(importedShelfCategories) && importedShelfCategories.length > 0) {
+        if (typeof customShelfCategories !== 'undefined') {
+            customShelfCategories = [...new Set([...customShelfCategories, ...importedShelfCategories])];
+            try {
+                localStorage.setItem('filmsammlung_shelf_categories', JSON.stringify(customShelfCategories));
+                if (typeof renderShelfCategoryManagement === 'function') renderShelfCategoryManagement();
+                if (typeof updateShelfFilterOptions === 'function') updateShelfFilterOptions();
+            } catch (e) {}
+        }
+    }
+
+    if (typeof syncOnCollectionReplaced === 'function' && typeof computeMovieSyncKey === 'function') {
+        const nextKeys = new Set(movies.map(m => computeMovieSyncKey(m)));
+        const removed = prev.filter(m => !nextKeys.has(computeMovieSyncKey(m)));
+        syncOnCollectionReplaced(removed, movies);
+    }
+
+    cancelPendingJsonImport();
+    applyFilters();
+    ensureCollectionsLoaded();
+    translateUntranslatedStoredTriggers();
+
+    const barcodeMsg = importedBarcodes > 0 ? ` und ${importedBarcodes} Barcodes` : '';
+    showToast(`${movies.length} Filme${barcodeMsg} aus Datei geladen.`);
+}
+
 async function loadCollection(event) {
     const fileInput = event.target;
     if (!fileInput.files || fileInput.files.length === 0) return;
@@ -2569,56 +2762,30 @@ async function loadCollection(event) {
             throw new Error('Ungültiges Dateiformat.');
         }
 
-        if (movies.length > 0) {
-            if (!confirm(`Sammlung mit ${loadedMovies.length} Filmen laden? Bestehende ${movies.length} Filme werden ersetzt.`)) {
+        pendingJsonImport = {
+            movies: loadedMovies,
+            barcodeMap: importedBarcodeMap,
+            shelfCategories: importedShelfCategories
+        };
+
+        const dialog = document.getElementById('json-import-preview-dialog');
+        if (dialog && typeof dialog.showModal === 'function') {
+            const modeSelect = document.getElementById('json-import-mode-select');
+            if (modeSelect) modeSelect.value = 'replace';
+            renderJsonImportPreview();
+            dialog.showModal();
+        } else {
+            // Fallback falls Dialog nicht vorhanden ist
+            const stats = computeJsonImportStats(loadedMovies, 'replace');
+            if (!confirm(`Sammlung mit ${stats.total} Filmen laden? (${stats.added} neu, ${stats.updated} ersetzt, ${stats.unchecked} ungeprüfte Trigger)`)) {
+                pendingJsonImport = null;
                 fileInput.value = '';
                 return;
             }
+            applyPendingJsonImport();
         }
-
-        const prev = movies.slice();
-        movies = loadedMovies;
-        saveMovies(movies);
-
-        // Barcode-Zuordnungen importieren und mit Filmen abgleichen
-        let importedBarcodes = 0;
-        if (importedBarcodeMap && typeof importEanMap === 'function') {
-            importedBarcodes = importEanMap(importedBarcodeMap);
-        }
-        if (typeof saveEanMapping === 'function') {
-            for (const m of movies) {
-                if (m && (m.barcode || m.ean)) {
-                    const code = m.barcode || m.ean;
-                    const label = m.title + (m.year ? ` (${m.year})` : '');
-                    saveEanMapping(code, label);
-                }
-            }
-        }
-
-        // Regal-Fächer importieren
-        if (importedShelfCategories && Array.isArray(importedShelfCategories) && importedShelfCategories.length > 0) {
-            if (typeof customShelfCategories !== 'undefined') {
-                customShelfCategories = [...new Set([...customShelfCategories, ...importedShelfCategories])];
-                try {
-                    localStorage.setItem('filmsammlung_shelf_categories', JSON.stringify(customShelfCategories));
-                    if (typeof renderShelfCategoryManagement === 'function') renderShelfCategoryManagement();
-                    if (typeof updateShelfFilterOptions === 'function') updateShelfFilterOptions();
-                } catch (e) {}
-            }
-        }
-
-        if (typeof syncOnCollectionReplaced === 'function' && typeof computeMovieSyncKey === 'function') {
-            const nextKeys = new Set(movies.map(m => computeMovieSyncKey(m)));
-            const removed = prev.filter(m => !nextKeys.has(computeMovieSyncKey(m)));
-            syncOnCollectionReplaced(removed, movies);
-        }
-        applyFilters();
-        ensureCollectionsLoaded();
-        translateUntranslatedStoredTriggers();
-
-        const barcodeMsg = importedBarcodes > 0 ? ` und ${importedBarcodes} Barcodes` : '';
-        showToast(`${movies.length} Filme${barcodeMsg} aus Datei geladen.`);
     } catch (error) {
+        pendingJsonImport = null;
         showToast(`Lade-Fehler: ${error.message}`);
     }
 
@@ -3918,6 +4085,7 @@ async function checkRemainingMoviesImpl() {
             todo: todo.map(m => ({
                 clientKey: buildTriggerClientKey(m),
                 id: m.id != null ? String(m.id) : '',
+                mediaType: typeof normalizeMediaType === 'function' ? normalizeMediaType(m.mediaType) : (m.mediaType || 'movie'),
                 title: m.title || '',
                 originalTitle: m.originalTitle || '',
                 englishTitle: m.englishTitle || '',

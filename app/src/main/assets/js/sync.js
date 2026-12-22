@@ -489,11 +489,17 @@ function applyRolePermissionsUI() {
         'bulk-fsk-select', 'bulk-note-mode', 'bulk-note-input', 'random-movie-edit-btn',
         'movie-desc-edit-btn'
     ];
+    const scannerDisabled = typeof settings !== 'undefined' && settings && settings.barcodeScannerEnabled === false;
     for (const id of writeIds) {
         const el = document.getElementById(id);
         if (!el) continue;
-        if ('disabled' in el) el.disabled = readOnly;
-        el.setAttribute('aria-disabled', readOnly ? 'true' : 'false');
+        const isDisabled = readOnly || (id === 'btn-scan-barcode' && scannerDisabled);
+        if ('disabled' in el) el.disabled = isDisabled;
+        el.setAttribute('aria-disabled', isDisabled ? 'true' : 'false');
+        if (id === 'btn-scan-barcode') {
+            el.hidden = scannerDisabled;
+            el.style.display = scannerDisabled ? 'none' : '';
+        }
     }
 
     document.querySelectorAll('#movie-tbody .action-btns button').forEach(btn => {
@@ -1127,18 +1133,26 @@ function renderGroupsDialogHtml(container, activeGroup, members, invites, option
                 </div>` : '';
 
             const openInvites = invites.length
-                ? invites.map(inv => `
+                ? invites.map(inv => {
+                    const metaText = inv.expiresAt
+                        ? syncTr('grp_invite_meta', ' · Genutzt: {uses}{max} · Gültig bis {date}', {
+                            uses: inv.uses,
+                            max: inv.maxUses ? `/${inv.maxUses}` : '',
+                            date: new Date(inv.expiresAt).toLocaleDateString(langLocale)
+                        })
+                        : syncTr('grp_invite_meta_unlimited', ' · Genutzt: {uses}{max} · Unbegrenzter Zeitraum', {
+                            uses: inv.uses,
+                            max: inv.maxUses ? `/${inv.maxUses}` : ''
+                        });
+                    return `
                     <div class="invite-row">
                         <div>
                             <span class="role-badge role-${escapeHtml(inv.defaultRole)}">${escapeHtml(syncRoleLabel(inv.defaultRole))}</span>
-                            <span class="hint">${escapeHtml(syncTr('grp_invite_meta', ' · Genutzt: {uses}{max} · Gültig bis {date}', {
-                                uses: inv.uses,
-                                max: inv.maxUses ? `/${inv.maxUses}` : '',
-                                date: new Date(inv.expiresAt).toLocaleDateString(langLocale)
-                            }))}</span>
+                            <span class="hint">${escapeHtml(metaText)}</span>
                         </div>
                         <button type="button" onclick="revokeGroupInvite('${escapeHtml(activeGroup.id)}', '${escapeHtml(inv.id)}')" class="btn btn-small btn-outline">${escapeHtml(syncTr('grp_btn_revoke', 'Widerrufen'))}</button>
-                    </div>`).join('')
+                    </div>`;
+                }).join('')
                 : `<p class="hint">${escapeHtml(syncTr('grp_no_open_invites', 'Keine offenen Einladungen.'))}</p>`;
 
             const headActions = isHead ? `
@@ -1172,6 +1186,7 @@ function renderGroupsDialogHtml(container, activeGroup, members, invites, option
                                     <option value="336">14 Tage</option>
                                     <option value="720">30 Tage (1 Monat)</option>
                                     <option value="2160">90 Tage (3 Monate)</option>
+                                    <option value="unlimited">${escapeHtml(syncTr('grp_inv_unlimited_duration', 'Unbegrenzter Zeitraum'))}</option>
                                     <option value="custom">Eigene Stunden…</option>
                                 </select>
                             </div>
@@ -1413,11 +1428,14 @@ function switchToLocalMode() {
 async function createGroupInvite(groupId) {
     const defaultRole = document.getElementById('inv-role')?.value || 'viewer';
     const hoursSelectVal = document.getElementById('inv-hours')?.value || '168';
-    let expiresHours = 168;
-    if (hoursSelectVal === 'custom') {
-        expiresHours = parseInt(document.getElementById('inv-hours-custom')?.value || '48', 10);
-    } else {
-        expiresHours = parseInt(hoursSelectVal, 10);
+    const isUnlimited = hoursSelectVal === 'unlimited';
+    let expiresHours = null;
+    if (!isUnlimited) {
+        if (hoursSelectVal === 'custom') {
+            expiresHours = parseInt(document.getElementById('inv-hours-custom')?.value || '48', 10);
+        } else {
+            expiresHours = parseInt(hoursSelectVal, 10);
+        }
     }
     const maxRaw = document.getElementById('inv-max')?.value || '';
     const maxUses = maxRaw ? parseInt(maxRaw, 10) : null;
@@ -1425,7 +1443,7 @@ async function createGroupInvite(groupId) {
     try {
         const inv = await syncApi(`/groups/${encodeURIComponent(groupId)}/invites`, {
             method: 'POST',
-            body: { defaultRole, expiresHours, maxUses }
+            body: { defaultRole, expiresHours, unlimited: isUnlimited, maxUses }
         });
         lastCreatedInvite = { groupId, ...inv };
         showToast(syncTr('grp_toast_invite_created', 'Einladungscode erstellt.'));

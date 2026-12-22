@@ -447,6 +447,7 @@ function onImportPreviewOptionsChange() {
 
 function updateImportPreviewSummary() {
     const el = document.getElementById('import-preview-summary');
+    const extraEl = document.getElementById('import-preview-extra-summary');
     const quotaEl = document.getElementById('import-preview-quota');
     if (!el || !pendingImportPreview) return;
 
@@ -460,8 +461,24 @@ function updateImportPreviewSummary() {
     const tmdbFetchCount = selectedRows.length - localOnlyCount;
     const dtddFetchCount = fetchDtdd ? selectedRows.filter(r => !r.hasImportedTriggers).length : 0;
     const dupCount = rows.filter(r => r.isDuplicate).length;
+    const addedCount = selectedRows.filter(r => !r.isDuplicate).length;
+    const updatedCount = selectedRows.filter(r => r.isDuplicate).length;
+    const skippedCount = rows.length - selectedRows.length;
+    const uncheckedCount = selectedRows.filter(r => !r.hasImportedTriggers && !(r.movie && r.movie.triggersChecked)).length;
 
     el.textContent = `${rows.length} Zeilen erkannt · ${selectedRows.length} zum Import ausgewählt · ${dupCount} Duplikat(e)`;
+
+    if (extraEl) {
+        const extraMsg = typeof t === 'function'
+            ? t('import_summary_extra', '{unchecked} ohne geprüfte Trigger · {added} neu · {updated} aktualisiert · {skipped} übersprungen', {
+                unchecked: uncheckedCount,
+                added: addedCount,
+                updated: updatedCount,
+                skipped: skippedCount
+            })
+            : `${uncheckedCount} ohne geprüfte Trigger · ${addedCount} neu · ${updatedCount} aktualisiert · ${skippedCount} übersprungen`;
+        extraEl.textContent = extraMsg;
+    }
 
     if (quotaEl && typeof getDtddLimits === 'function' && typeof getDtddUsage === 'function') {
         const L = getDtddLimits();

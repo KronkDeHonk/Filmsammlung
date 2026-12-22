@@ -71,6 +71,12 @@
             color: var(--muted);
             font-size: 0.8rem;
         }
+        .badge-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            align-items: center;
+        }
         .fsk-pill {
             display: inline-block;
             padding: 2px 7px;
@@ -80,6 +86,41 @@
             background: var(--primary-soft);
             color: var(--primary);
             width: fit-content;
+        }
+        .trigger-pill {
+            display: inline-block;
+            padding: 2px 7px;
+            border-radius: 6px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            width: fit-content;
+        }
+        .trigger-pill.is-unverified {
+            background: rgba(148, 163, 184, 0.22);
+            color: var(--muted);
+        }
+        .trigger-pill.is-warn {
+            background: rgba(245, 158, 11, 0.2);
+            color: #b45309;
+        }
+        .trigger-pill.is-clear {
+            background: rgba(16, 185, 129, 0.16);
+            color: #047857;
+        }
+        .trigger-chip-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 2px;
+        }
+        .trigger-chip {
+            display: inline-block;
+            padding: 1px 6px;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            border: 1px solid var(--border);
+            color: var(--muted);
+            background: transparent;
         }
     </style>
 </head>
@@ -120,7 +161,10 @@
                 posterAltFallback: 'Film-Poster',
                 missingToken: 'Kein Freigabe-Token in der URL gefunden.',
                 loadError: 'Freigabelink konnte nicht geladen werden (HTTP {status}).',
-                connectionError: 'Verbindung fehlgeschlagen.'
+                connectionError: 'Verbindung fehlgeschlagen.',
+                triggerUnverified: 'Ungeprüft',
+                triggerHasWarnings: '{count} Warnung(en)',
+                triggerNoWarnings: 'Geprüft · keine Trigger'
             },
             en: {
                 defaultTitle: 'Shared Movie List',
@@ -134,7 +178,10 @@
                 posterAltFallback: 'Movie poster',
                 missingToken: 'No share token found in the URL.',
                 loadError: 'Could not load share link (HTTP {status}).',
-                connectionError: 'Connection failed.'
+                connectionError: 'Connection failed.',
+                triggerUnverified: 'Unverified',
+                triggerHasWarnings: '{count} warning(s)',
+                triggerNoWarnings: 'Verified · none'
             }
         };
 
@@ -212,11 +259,44 @@
                 title.textContent = m.title + (m.year ? ' (' + m.year + ')' : '');
                 info.appendChild(title);
 
+                const badgeRow = document.createElement('div');
+                badgeRow.className = 'badge-row';
+
                 if (m.fsk !== null && m.fsk !== undefined && m.fsk !== 'unknown') {
                     const pill = document.createElement('span');
                     pill.className = 'fsk-pill';
-                    pill.textContent = 'FSK ' + m.fsk;
-                    info.appendChild(pill);
+                    pill.textContent = m.fsk === 'none' ? 'Keine FSK' : ('FSK ' + m.fsk);
+                    badgeRow.appendChild(pill);
+                }
+
+                const triggerCount = Number(m.triggerCount) || 0;
+                const triggerPill = document.createElement('span');
+                if (m.hasTriggers || triggerCount > 0) {
+                    triggerPill.className = 'trigger-pill is-warn';
+                    triggerPill.textContent = window.FSite.t('triggerHasWarnings', '{count} Warnung(en)', { count: triggerCount });
+                } else if (m.triggersChecked) {
+                    triggerPill.className = 'trigger-pill is-clear';
+                    triggerPill.textContent = window.FSite.t('triggerNoWarnings', 'Geprüft · keine Trigger');
+                } else {
+                    triggerPill.className = 'trigger-pill is-unverified';
+                    triggerPill.textContent = window.FSite.t('triggerUnverified', 'Ungeprüft');
+                }
+                badgeRow.appendChild(triggerPill);
+                info.appendChild(badgeRow);
+
+                if (m.triggerCategoryCounts && typeof m.triggerCategoryCounts === 'object') {
+                    const entries = Object.entries(m.triggerCategoryCounts).filter(([, v]) => Number(v) > 0);
+                    if (entries.length > 0) {
+                        const chipRow = document.createElement('div');
+                        chipRow.className = 'trigger-chip-row';
+                        entries.slice(0, 4).forEach(([cat, cnt]) => {
+                            const chip = document.createElement('span');
+                            chip.className = 'trigger-chip';
+                            chip.textContent = `${cat}: ${cnt}`;
+                            chipRow.appendChild(chip);
+                        });
+                        info.appendChild(chipRow);
+                    }
                 }
 
                 const meta = document.createElement('div');
