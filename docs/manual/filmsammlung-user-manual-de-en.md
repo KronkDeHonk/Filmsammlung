@@ -392,5 +392,5 @@ This checklist maps 1:1 to **every `[SCREENSHOT: ...]` placeholder** in this man
 
 ---
 
-*Erstellt auf Basis des aktuellen Filmsammlung-Quellcodes (`sw.js v25`). Stand: 2026-12-21.*  
-*Generated from the current Filmsammlung source code (`sw.js v25`). Last updated: 2026-12-21.*
+*Erstellt auf Basis des aktuellen Filmsammlung-Quellcodes (`sw.js v25`). Stand: 2026-12-22.*  
+*Generated from the current Filmsammlung source code (`sw.js v25`). Last updated: 2026-12-22.*

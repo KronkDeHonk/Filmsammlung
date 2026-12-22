@@ -178,14 +178,26 @@ def main() -> int:
         sw_match = re.search(r"filmsammlung-app-v(\d+)", pathlib.Path("sw.js").read_text(encoding="utf-8"))
         if sw_match:
             ver_num = int(sw_match.group(1))
+            ver = f"v{ver_num}"
+            today = datetime.date.today().isoformat()
             for doc_path, is_html in (
                 (pathlib.Path("docs/manual/filmsammlung-user-manual-de-en.html"), True),
                 (pathlib.Path("docs/manual/filmsammlung-user-manual-de-en.md"), False),
                 (pathlib.Path("docs/manual/assets/architecture-overview.svg"), False),
             ):
                 if doc_path.exists():
+                    raw_text = doc_path.read_text(encoding="utf-8")
+                    synced_text = _apply_version_sync(
+                        raw_text,
+                        ver,
+                        today,
+                        sync_date=doc_path.suffix in (".html", ".md"),
+                    )
+                    if synced_text != raw_text:
+                        doc_path.write_text(synced_text, encoding="utf-8")
+                        print(f"Synced {doc_path} to sw.js {ver} ({today})")
                     check_manual_hygiene(
-                        doc_path.read_text(encoding="utf-8"),
+                        synced_text,
                         str(doc_path),
                         ver_num,
                         is_full_manual=doc_path.suffix in (".html", ".md"),
