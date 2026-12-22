@@ -25,14 +25,17 @@ def check_manifest(
     icon_fs_prefix: pathlib.Path,
     icon_url_prefix: str,
     expected_name: str,
+    expected_short_name: str | None = None,
 ) -> None:
     data = json.loads(manifest_path.read_text(encoding="utf-8"))
     for field in ("id", "start_url", "scope"):
         if data.get(field) != expected_scope:
             raise AssertionError(f"{manifest_path}: {field}={data.get(field)!r} != {expected_scope!r}")
-    for field in ("name", "short_name"):
-        if data.get(field) != expected_name:
-            raise AssertionError(f"{manifest_path}: {field}={data.get(field)!r} != {expected_name!r}")
+    if data.get("name") != expected_name:
+        raise AssertionError(f"{manifest_path}: name={data.get('name')!r} != {expected_name!r}")
+    short_expected = expected_short_name if expected_short_name is not None else expected_name
+    if data.get("short_name") != short_expected:
+        raise AssertionError(f"{manifest_path}: short_name={data.get('short_name')!r} != {short_expected!r}")
     if data.get("display") != "standalone":
         raise AssertionError(f"{manifest_path}: display must be 'standalone', got {data.get('display')!r}")
     if data.get("prefer_related_applications") is not False:
@@ -152,8 +155,22 @@ def main() -> int:
     pages_dir = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "pages-repo")
     if not pages_dir.exists():
         # Local workspace mode fallback
-        check_manifest(pathlib.Path("github-pages/manifest.webmanifest"), "/", pathlib.Path("github-pages/assets/icons"), "/assets/icons/", "Filmsammlung Portal")
-        check_manifest(pathlib.Path("manifest.webmanifest"), "/app/", pathlib.Path("icons"), "/app/icons/", "Filmsammlung")
+        check_manifest(
+            pathlib.Path("github-pages/portal-manifest.webmanifest"),
+            "/portal/",
+            pathlib.Path("github-pages/assets/icons"),
+            "/portal/assets/icons/",
+            "Filmsammlung Portal",
+            "FS Portal",
+        )
+        check_manifest(
+            pathlib.Path("manifest.webmanifest"),
+            "/app/",
+            pathlib.Path("icons"),
+            "/app/icons/",
+            "Filmsammlung",
+            "Filmsammlung",
+        )
         assert pathlib.Path("github-pages/assets/icons/icon-512.png").read_bytes() != pathlib.Path("icons/icon-512.png").read_bytes(), (
             "Portal and WebApp icons should be distinct"
         )
@@ -177,14 +194,32 @@ def main() -> int:
             print("Docs manual hygiene checks OK")
         return 0
 
-    check_manifest(pages_dir / "manifest.webmanifest", "/", pages_dir / "assets/icons", "/assets/icons/", "Filmsammlung Portal")
-    check_manifest(pages_dir / "app/manifest.webmanifest", "/app/", pages_dir / "app/icons", "/app/icons/", "Filmsammlung")
-    assert (pages_dir / "assets/icons/icon-512.png").read_bytes() != (pages_dir / "app/icons/icon-512.png").read_bytes(), (
+    for forbidden in ("manifest.webmanifest", "portal-manifest.webmanifest", "sw.js", "portal-sw.js"):
+        if (pages_dir / forbidden).exists():
+            raise AssertionError(f"Forbidden root-level PWA file present: {pages_dir / forbidden}")
+
+    check_manifest(
+        pages_dir / "portal/manifest.webmanifest",
+        "/portal/",
+        pages_dir / "portal/assets/icons",
+        "/portal/assets/icons/",
+        "Filmsammlung Portal",
+        "FS Portal",
+    )
+    check_manifest(
+        pages_dir / "app/manifest.webmanifest",
+        "/app/",
+        pages_dir / "app/icons",
+        "/app/icons/",
+        "Filmsammlung",
+        "Filmsammlung",
+    )
+    assert (pages_dir / "portal/assets/icons/icon-512.png").read_bytes() != (pages_dir / "app/icons/icon-512.png").read_bytes(), (
         "Portal and WebApp icons should be distinct"
     )
     sync_manual_metadata(pages_dir / "app/sw.js", pages_dir / "manual/index.html")
 
-    for sw in (pages_dir / "sw.js", pages_dir / "app/sw.js"):
+    for sw in (pages_dir / "portal/sw.js", pages_dir / "app/sw.js"):
         if not sw.exists():
             raise AssertionError(f"Missing Service Worker: {sw}")
     print("Both scoped Service Workers present OK")

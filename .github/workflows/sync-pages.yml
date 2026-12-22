@@ -49,6 +49,88 @@ jobs:
             cp README_GITHUB_PAGES.md pages-repo/README.md
           fi
 
+          # Ensure root has no manifest or sw.js claiming scope: /
+          rm -f pages-repo/manifest.webmanifest pages-repo/portal-manifest.webmanifest pages-repo/sw.js pages-repo/portal-sw.js
+
+          # Sync subpath-aware GitHub Pages deploy workflow
+          mkdir -p pages-repo/.github/workflows
+          if [ -f .github/workflows/pages.yml ]; then
+            cp .github/workflows/pages.yml pages-repo/.github/workflows/pages.yml
+          fi
+
+          # 1. /portal/ PWA folder setup
+          mkdir -p pages-repo/portal
+          cp github-pages/portal-manifest.webmanifest pages-repo/portal/manifest.webmanifest
+          cp github-pages/portal-sw.js pages-repo/portal/sw.js
+          mkdir -p pages-repo/portal/assets
+          if [ -d github-pages/assets/icons ]; then
+            cp -r github-pages/assets/icons pages-repo/portal/assets/icons
+          elif [ -d icons ]; then
+            cp -r icons pages-repo/portal/assets/icons
+          fi
+          if [ ! -f pages-repo/portal/index.html ]; then
+            cat <<'HTML' > pages-repo/portal/index.html
+          <!DOCTYPE html>
+          <html lang="de-CH">
+          <head>
+              <meta charset="UTF-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1.0">
+              <title>Filmsammlung Portal</title>
+              <meta name="theme-color" content="#dc2626">
+              <meta name="apple-mobile-web-app-capable" content="yes">
+              <meta name="mobile-web-app-capable" content="yes">
+              <meta name="apple-mobile-web-app-status-bar-style" content="default">
+              <meta name="apple-mobile-web-app-title" content="Filmsammlung Portal">
+              <link rel="manifest" href="./manifest.webmanifest">
+              <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
+              <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png">
+              <link rel="stylesheet" href="../assets/site.css?v=3">
+              <script src="../assets/site.js?v=4" defer></script>
+          </head>
+          <body data-page="home">
+              <main class="page-wrap">
+                  <section class="card">
+                      <div class="hero-eyebrow" data-i18n="eyebrow">Portal PWA</div>
+                      <h1 data-i18n="heading">Filmsammlung Portal</h1>
+                      <p class="lead" data-i18n="lead">Benutzerhandbuch, Gruppen-Einladungen, Cloud-Status und Datenschutz für Filmsammlung.</p>
+                      <div class="btn-row">
+                          <a class="btn btn-primary" href="../manual/" data-i18n="ctaManual">Benutzerhandbuch</a>
+                          <a class="btn btn-secondary" href="../invite/" data-i18n="ctaInvite">Einladung öffnen</a>
+                          <a class="btn btn-secondary" href="../app/" data-i18n="ctaApp">Web-App öffnen</a>
+                          <a class="btn btn-secondary" href="../privacy/" data-i18n="ctaPrivacy">Datenschutz</a>
+                      </div>
+                  </section>
+              </main>
+              <script>
+                  window.PAGE_I18N = {
+                      'de-CH': {
+                          pageTitle: 'Filmsammlung Portal',
+                          eyebrow: 'Portal PWA',
+                          heading: 'Filmsammlung Portal',
+                          lead: 'Benutzerhandbuch, Gruppen-Einladungen, Cloud-Status und Datenschutz für Filmsammlung.',
+                          ctaManual: 'Benutzerhandbuch',
+                          ctaInvite: 'Einladung öffnen',
+                          ctaApp: 'Web-App öffnen',
+                          ctaPrivacy: 'Datenschutz'
+                      },
+                      en: {
+                          pageTitle: 'Filmsammlung Portal',
+                          eyebrow: 'Portal PWA',
+                          heading: 'Filmsammlung Portal',
+                          lead: 'User manual, group invites, cloud status, and privacy for Filmsammlung.',
+                          ctaManual: 'User Manual',
+                          ctaInvite: 'Open Invite',
+                          ctaApp: 'Open Web App',
+                          ctaPrivacy: 'Privacy'
+                      }
+                  };
+              </script>
+          </body>
+          </html>
+          HTML
+          fi
+
+          # 2. /app/ Main PWA folder setup
           mkdir -p pages-repo/app
           cp filmsammlung.html pages-repo/app/index.html
           cp filmsammlung.html pages-repo/app/filmsammlung.html
@@ -65,7 +147,7 @@ jobs:
       - name: Verify Dual PWAs & Auto-Sync Manual Version/Date
         run: |
           python3 .github/scripts/check_manual_sync.py pages-repo
-          node --check pages-repo/sw.js
+          node --check pages-repo/portal/sw.js
           node --check pages-repo/app/sw.js
           node --check pages-repo/assets/site.js
           node --check pages-repo/app/js/pwa.js

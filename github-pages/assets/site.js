@@ -4,6 +4,25 @@
     const PACKAGE_NAME = 'com.filmsammlung.chvklm';
     const LANG_STORAGE_KEY = 'filmsammlung_lang';
 
+    function detectSiteBase() {
+        try {
+            const current = document.currentScript || document.querySelector('script[src*="/assets/site.js"], script[src*="assets/site.js"]');
+            if (current && current.src) {
+                const scriptUrl = new URL(current.src, window.location.href);
+                const idx = scriptUrl.pathname.indexOf('/assets/site.js');
+                if (idx >= 0) {
+                    return scriptUrl.pathname.slice(0, idx).replace(/\/+$/, '');
+                }
+            }
+        } catch (err) {
+            // Fall through to root
+        }
+        return '';
+    }
+
+    const SITE_BASE = detectSiteBase();
+    const PORTAL_SCOPE = SITE_BASE + '/portal/';
+
     const ICONS = {
         film: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="3"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="2" y1="7" x2="7" y2="7"/><line x1="2" y1="17" x2="7" y2="17"/><line x1="17" y1="17" x2="22" y2="17"/><line x1="17" y1="7" x2="22" y2="7"/></svg>',
         close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
@@ -76,14 +95,14 @@
 
     const MENU_ITEMS = [
         { sectionKey: 'navSection' },
-        { id: 'home', labelKey: 'navHome', href: '/', icon: ICONS.home },
-        { id: 'invite', labelKey: 'navInvite', href: '/invite/', icon: ICONS.invite },
-        { id: 'manual', labelKey: 'navManual', href: '/manual/', icon: ICONS.book },
-        { id: 'status', labelKey: 'navStatus', href: '/#status', icon: ICONS.status },
+        { id: 'home', labelKey: 'navHome', href: SITE_BASE + '/', icon: ICONS.home },
+        { id: 'invite', labelKey: 'navInvite', href: SITE_BASE + '/invite/', icon: ICONS.invite },
+        { id: 'manual', labelKey: 'navManual', href: SITE_BASE + '/manual/', icon: ICONS.book },
+        { id: 'status', labelKey: 'navStatus', href: SITE_BASE + '/#status', icon: ICONS.status },
         { sectionKey: 'legalSection' },
-        { id: 'delete', labelKey: 'navDelete', href: '/delete-account/', icon: ICONS.trash },
-        { id: 'privacy', labelKey: 'navPrivacy', href: '/privacy/', icon: ICONS.shield },
-        { id: 'contact', labelKey: 'navContact', href: '/#kontakt', icon: ICONS.mail }
+        { id: 'delete', labelKey: 'navDelete', href: SITE_BASE + '/delete-account/', icon: ICONS.trash },
+        { id: 'privacy', labelKey: 'navPrivacy', href: SITE_BASE + '/privacy/', icon: ICONS.shield },
+        { id: 'contact', labelKey: 'navContact', href: SITE_BASE + '/#kontakt', icon: ICONS.mail }
     ];
 
     const langListeners = [];
@@ -400,7 +419,7 @@
                 '<span class="menu-bar"></span>' +
                 '<span class="menu-bar"></span>' +
             '</button>' +
-            '<a class="topbar-brand" href="/">' +
+            '<a class="topbar-brand" href="' + SITE_BASE + '/">' +
                 '<span class="brand-mark">' + ICONS.film + '</span>' +
                 '<span>Filmsammlung Portal</span>' +
             '</a>' +
@@ -531,7 +550,7 @@
         applyPageTranslations();
     }
 
-    // ===== Root PWA (scope: /) — install prompt, Safari guide, offline/update banners =====
+    // ===== Portal PWA (scope: <BASE>/portal/) — install prompt, Safari guide, offline/update banners =====
     function initSitePwa(drawer, setDrawerOpen) {
         const DISMISS_KEY = 'filmsammlung_site_pwa_dismissed';
         let deferredPrompt = null;
@@ -750,7 +769,7 @@
         window.addEventListener('offline', refreshPwaUi);
         onLangChange(refreshPwaUi);
 
-        // Register root-scoped Service Worker (/sw.js -> scope: /)
+        // Register Portal-scoped Service Worker (<BASE>/portal/sw.js -> scope: <BASE>/portal/)
         if ('serviceWorker' in navigator && 'caches' in window && location.protocol.startsWith('http')) {
             const hadSwController = Boolean(navigator.serviceWorker.controller);
             navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -758,7 +777,7 @@
                 swRefreshing = true;
                 window.location.reload();
             });
-            navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })
+            navigator.serviceWorker.register(PORTAL_SCOPE + 'sw.js', { scope: PORTAL_SCOPE, updateViaCache: 'none' })
                 .then((reg) => {
                     if (reg.waiting && navigator.serviceWorker.controller) {
                         waitingWorker = reg.waiting;

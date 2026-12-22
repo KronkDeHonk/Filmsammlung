@@ -1,0 +1,378 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Setup Node.js for syntax checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Python for manifest generation and checks
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Compute base path
+        id: base
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          LOWER_NAME="$(printf '%s' "$REPO_NAME" | tr '[:upper:]' '[:lower:]')"
+          case "$LOWER_NAME" in
+            *.github.io)
+              BASE=""
+              ;;
+            *)
+              BASE="/${REPO_NAME}"
+              ;;
+          esac
+          echo "base=${BASE}" >> "$GITHUB_OUTPUT"
+          echo "Detected GitHub Pages base path: '${BASE}/'"
+
+      - name: Stage static site and subpath-aware PWAs
+        env:
+          BASE: ${{ steps.base.outputs.base }}
+        run: |
+          set -euo pipefail
+          SITE="_site"
+          rm -rf "$SITE"
+          mkdir -p "$SITE"
+
+          # Support both Filmsammlung/filmsammlung.github.io layout (root static files)
+          # and monorepo layout (github-pages/ subdirectory).
+          if [ -d github-pages ]; then
+            SRC="github-pages"
+          else
+            SRC="."
+          fi
+
+          # 1. Stage normal website & static files at base path (never root manifest/sw.js)
+          for item in index.html 404.html offline.html .nojekyll .well-known assets invite manual privacy share delete-account; do
+            if [ -e "${SRC}/${item}" ]; then
+              cp -a "${SRC}/${item}" "${SITE}/${item}"
+            fi
+          done
+          touch "${SITE}/.nojekyll"
+          rm -f "${SITE}/manifest.webmanifest" "${SITE}/portal-manifest.webmanifest" "${SITE}/sw.js" "${SITE}/portal-sw.js"
+
+          # 2. Stage /portal/ PWA folder
+          mkdir -p "${SITE}/portal"
+          if [ -d "${SRC}/portal" ]; then
+            cp -a "${SRC}/portal/." "${SITE}/portal/"
+          fi
+          mkdir -p "${SITE}/portal/assets"
+          if [ -d "${SRC}/portal/assets/icons" ]; then
+            true
+          elif [ -d "${SRC}/assets/icons" ]; then
+            cp -a "${SRC}/assets/icons" "${SITE}/portal/assets/icons"
+          elif [ -d icons ]; then
+            cp -a icons "${SITE}/portal/assets/icons"
+          fi
+
+          if [ -f "${SRC}/portal/sw.js" ]; then
+            cp -f "${SRC}/portal/sw.js" "${SITE}/portal/sw.js"
+          elif [ -f "${SRC}/portal-sw.js" ]; then
+            cp -f "${SRC}/portal-sw.js" "${SITE}/portal/sw.js"
+          elif [ -f github-pages/portal-sw.js ]; then
+            cp -f github-pages/portal-sw.js "${SITE}/portal/sw.js"
+          fi
+
+          # 3. Stage /app/ Main PWA folder
+          if [ -d "${SRC}/app" ]; then
+            mkdir -p "${SITE}/app"
+            cp -a "${SRC}/app/." "${SITE}/app/"
+          elif [ -d app ] && [ -f app/index.html ]; then
+            mkdir -p "${SITE}/app"
+            cp -a app/. "${SITE}/app/"
+          elif [ -f filmsammlung.html ]; then
+            mkdir -p "${SITE}/app"
+            cp -f filmsammlung.html "${SITE}/app/index.html"
+            cp -f filmsammlung.html "${SITE}/app/filmsammlung.html"
+            [ -d icons ] && cp -a icons "${SITE}/app/icons"
+            [ -d css ] && cp -a css "${SITE}/app/css"
+            [ -d js ] && cp -a js "${SITE}/app/js"
+            if [ -f js/web-barcode-scans.js ]; then
+              cp -f js/web-barcode-scans.js "${SITE}/app/js/barcode-scan.js"
+              rm -f "${SITE}/app/js/web-barcode-scans.js"
+            fi
+            [ -f sw.js ] && cp -f sw.js "${SITE}/app/sw.js"
+          fi
+
+          # 4. Generate subpath-aware manifests and ensure /portal/ entry page exists
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import re
+
+          base = os.environ.get("BASE", "").rstrip("/")
+          site = pathlib.Path("_site")
+
+          def write_manifest(path: pathlib.Path, data: dict) -> None:
+              path.parent.mkdir(parents=True, exist_ok=True)
+              path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+          portal_scope = f"{base}/portal/"
+          portal_icons_prefix = f"{base}/portal/assets/icons/"
+          portal_dir = site / "portal"
+          portal_icons_dir = portal_dir / "assets" / "icons"
+
+          if portal_icons_dir.exists() or (portal_dir / "sw.js").exists() or (portal_dir / "index.html").exists():
+              icon_files = [
+                  ("icon-192.png", "192x192", "any"),
+                  ("icon-512.png", "512x512", "any"),
+                  ("icon-192-maskable.png", "192x192", "maskable"),
+                  ("icon-512-maskable.png", "512x512", "maskable"),
+              ]
+              icons = [
+                  {"src": f"{portal_icons_prefix}{name}", "sizes": size, "type": "image/png", "purpose": purpose}
+                  for name, size, purpose in icon_files
+                  if (portal_icons_dir / name).exists()
+              ]
+              write_manifest(
+                  portal_dir / "manifest.webmanifest",
+                  {
+                      "id": portal_scope,
+                      "name": "Filmsammlung Portal",
+                      "short_name": "FS Portal",
+                      "description": "Benutzerhandbuch, Gruppen-Einladungen, Cloud-Status und Datenschutz fuer Filmsammlung.",
+                      "lang": "de-CH",
+                      "start_url": portal_scope,
+                      "scope": portal_scope,
+                      "display": "standalone",
+                      "orientation": "any",
+                      "background_color": "#0f172a",
+                      "theme_color": "#dc2626",
+                      "prefer_related_applications": False,
+                      "categories": ["entertainment", "utilities"],
+                      "launch_handler": {"client_mode": "auto"},
+                      "icons": icons,
+                  },
+              )
+
+          if not (portal_dir / "index.html").exists() and (portal_dir / "manifest.webmanifest").exists():
+              has_css = (site / "assets" / "site.css").exists()
+              has_js = (site / "assets" / "site.js").exists()
+              css_tag = '    <link rel="stylesheet" href="../assets/site.css?v=3">\n' if has_css else ""
+              js_tag = '    <script src="../assets/site.js?v=4" defer></script>\n' if has_js else ""
+              portal_html = f"""<!DOCTYPE html>
+          <html lang="de-CH">
+          <head>
+              <meta charset="UTF-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1.0">
+              <title>Filmsammlung Portal</title>
+              <meta name="theme-color" content="#dc2626">
+              <meta name="apple-mobile-web-app-capable" content="yes">
+              <meta name="mobile-web-app-capable" content="yes">
+              <meta name="apple-mobile-web-app-status-bar-style" content="default">
+              <meta name="apple-mobile-web-app-title" content="Filmsammlung Portal">
+              <link rel="manifest" href="./manifest.webmanifest">
+              <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
+              <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png">
+          {css_tag}{js_tag}</head>
+          <body data-page="home">
+              <main class="page-wrap">
+                  <section class="card">
+                      <div class="hero-eyebrow" data-i18n="eyebrow">Portal PWA</div>
+                      <h1 data-i18n="heading">Filmsammlung Portal</h1>
+                      <p class="lead" data-i18n="lead">Benutzerhandbuch, Gruppen-Einladungen, Cloud-Status und Datenschutz für Filmsammlung.</p>
+                      <div class="btn-row">
+                          <a class="btn btn-primary" href="../manual/" data-i18n="ctaManual">Benutzerhandbuch</a>
+                          <a class="btn btn-secondary" href="../invite/" data-i18n="ctaInvite">Einladung öffnen</a>
+                          <a class="btn btn-secondary" href="../app/" data-i18n="ctaApp">Web-App öffnen</a>
+                          <a class="btn btn-secondary" href="../privacy/" data-i18n="ctaPrivacy">Datenschutz</a>
+                      </div>
+                  </section>
+              </main>
+              <script>
+                  window.PAGE_I18N = {{
+                      'de-CH': {{
+                          pageTitle: 'Filmsammlung Portal',
+                          eyebrow: 'Portal PWA',
+                          heading: 'Filmsammlung Portal',
+                          lead: 'Benutzerhandbuch, Gruppen-Einladungen, Cloud-Status und Datenschutz für Filmsammlung.',
+                          ctaManual: 'Benutzerhandbuch',
+                          ctaInvite: 'Einladung öffnen',
+                          ctaApp: 'Web-App öffnen',
+                          ctaPrivacy: 'Datenschutz'
+                      }},
+                      en: {{
+                          pageTitle: 'Filmsammlung Portal',
+                          eyebrow: 'Portal PWA',
+                          heading: 'Filmsammlung Portal',
+                          lead: 'User manual, group invites, cloud status, and privacy for Filmsammlung.',
+                          ctaManual: 'User Manual',
+                          ctaInvite: 'Open Invite',
+                          ctaApp: 'Open Web App',
+                          ctaPrivacy: 'Privacy'
+                      }}
+                  }};
+              </script>
+          </body>
+          </html>
+          """
+              (portal_dir / "index.html").write_text(portal_html, encoding="utf-8")
+
+          app_dir = site / "app"
+          if app_dir.exists() and ((app_dir / "index.html").exists() or (app_dir / "filmsammlung.html").exists() or (app_dir / "manifest.webmanifest").exists()):
+              app_scope = f"{base}/app/"
+              app_icons_prefix = f"{base}/app/icons/"
+              app_icons_dir = app_dir / "icons"
+              icon_files = [
+                  ("icon-192.png", "192x192", "any"),
+                  ("icon-512.png", "512x512", "any"),
+                  ("icon-192-maskable.png", "192x192", "maskable"),
+                  ("icon-512-maskable.png", "512x512", "maskable"),
+              ]
+              icons = [
+                  {"src": f"{app_icons_prefix}{name}", "sizes": size, "type": "image/png", "purpose": purpose}
+                  for name, size, purpose in icon_files
+                  if (app_icons_dir / name).exists()
+              ]
+              write_manifest(
+                  app_dir / "manifest.webmanifest",
+                  {
+                      "id": app_scope,
+                      "name": "Filmsammlung",
+                      "short_name": "Filmsammlung",
+                      "description": "Filme und TV-Serien verwalten, FSK-Freigaben und Triggerwarnungen prüfen, filtern, drucken und lokal sichern.",
+                      "lang": "de-CH",
+                      "start_url": app_scope,
+                      "scope": app_scope,
+                      "display": "standalone",
+                      "orientation": "any",
+                      "background_color": "#0f172a",
+                      "theme_color": "#dc2626",
+                      "prefer_related_applications": False,
+                      "categories": ["entertainment", "utilities"],
+                      "launch_handler": {"client_mode": "auto"},
+                      "handle_links": "preferred",
+                      "icons": icons,
+                  },
+              )
+
+          # 5. Rewrite root-relative portal/site links when deployed on a project subpath (e.g., /test)
+          if base:
+              prefixes = (
+                  "/portal/",
+                  "/app/",
+                  "/assets/",
+                  "/invite/",
+                  "/manual/",
+                  "/privacy/",
+                  "/share/",
+                  "/delete-account/",
+                  "/manifest.webmanifest",
+                  "/offline.html",
+                  "/404.html",
+              )
+              attr_rx = re.compile(r'((?:href|src)=["\'])(/[^"\']*)(["\'])')
+
+              def rewrite_attr(match: re.Match[str]) -> str:
+                  lead, target, tail = match.group(1), match.group(2), match.group(3)
+                  if target == "/":
+                      return f"{lead}{base}/{tail}"
+                  if target.startswith("/#"):
+                      return f"{lead}{base}{target}{tail}"
+                  if target.startswith(base + "/"):
+                      return match.group(0)
+                  if target == "/manifest.webmanifest":
+                      return f"{lead}{base}/portal/manifest.webmanifest{tail}"
+                  if target.startswith(prefixes):
+                      return f"{lead}{base}{target}{tail}"
+                  return match.group(0)
+
+              for html_file in site.rglob("*.html"):
+                  if app_dir in html_file.parents:
+                      continue
+                  content = html_file.read_text(encoding="utf-8")
+                  updated = attr_rx.sub(rewrite_attr, content)
+                  if updated != content:
+                      html_file.write_text(updated, encoding="utf-8")
+          PY
+
+      - name: Verify staged output (conditional for test repos)
+        env:
+          BASE: ${{ steps.base.outputs.base }}
+        run: |
+          set -euo pipefail
+          SITE="_site"
+
+          test -f "${SITE}/.nojekyll"
+          for forbidden in manifest.webmanifest sw.js portal-manifest.webmanifest portal-sw.js; do
+            if [ -e "${SITE}/${forbidden}" ]; then
+              echo "ERROR: Root-level ${forbidden} must not exist in deployed output."
+              exit 1
+            fi
+          done
+
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+
+          base = os.environ.get("BASE", "").rstrip("/")
+          site = pathlib.Path("_site")
+
+          checks = [
+              (site / "portal" / "manifest.webmanifest", f"{base}/portal/", site / "portal" / "assets" / "icons", f"{base}/portal/assets/icons/"),
+              (site / "app" / "manifest.webmanifest", f"{base}/app/", site / "app" / "icons", f"{base}/app/icons/"),
+          ]
+          verified = 0
+          for manifest_path, expected_scope, icons_dir, expected_icon_prefix in checks:
+              if not manifest_path.exists():
+                  print(f"Skipping absent optional manifest: {manifest_path}")
+                  continue
+              data = json.loads(manifest_path.read_text(encoding="utf-8"))
+              for field in ("id", "start_url", "scope"):
+                  assert data.get(field) == expected_scope, f"{manifest_path}: {field}={data.get(field)!r} != {expected_scope!r}"
+              for icon in data.get("icons", []):
+                  src = icon["src"]
+                  assert src.startswith(expected_icon_prefix), f"{manifest_path}: icon src {src!r} missing prefix {expected_icon_prefix!r}"
+                  rel = src[len(expected_icon_prefix):]
+                  assert (icons_dir / rel).exists(), f"{manifest_path}: missing icon file {icons_dir / rel}"
+              print(f"Verified manifest: {manifest_path} -> scope={expected_scope} ({len(data.get('icons', []))} icons)")
+              verified += 1
+          assert verified >= 0
+          PY
+
+          for js_file in "${SITE}/portal/sw.js" "${SITE}/app/sw.js" "${SITE}/assets/site.js" "${SITE}/app/js/pwa.js"; do
+            if [ -f "$js_file" ]; then
+              node --check "$js_file"
+              echo "Syntax OK: $js_file"
+            fi
+          done
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -78,9 +78,21 @@ self.addEventListener('fetch', (event) => {
     if (req.method !== 'GET') return;
 
     const url = new URL(req.url);
-    // Never cache or intercept the Service Worker script itself
-    if (url.origin === self.location.origin && (url.pathname.endsWith('/sw.js') || url.pathname === '/sw.js')) {
-        return;
+    const scopePath = new URL(self.registration.scope).pathname;
+    if (url.origin === self.location.origin) {
+        // Never cache or intercept the Service Worker script itself or sibling /portal/ paths
+        if (url.pathname.endsWith('/sw.js') || url.pathname === '/sw.js') {
+            return;
+        }
+        if (scopePath.endsWith('/app/')) {
+            const base = scopePath.slice(0, -'/app/'.length);
+            if (url.pathname === base + '/portal' || url.pathname.startsWith(base + '/portal/')) {
+                return;
+            }
+        }
+        if (!url.pathname.startsWith(scopePath)) {
+            return;
+        }
     }
 
     const isSameOriginIcon = url.origin === self.location.origin && url.pathname.includes('/icons/');

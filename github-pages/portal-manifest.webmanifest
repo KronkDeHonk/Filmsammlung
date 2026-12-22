@@ -1,11 +1,11 @@
 {
-  "id": "/",
+  "id": "/portal/",
   "name": "Filmsammlung Portal",
-  "short_name": "Filmsammlung Portal",
-  "description": "Website, Benutzerhandbuch, Gruppen-Einladungen, Cloud-Status und Datenschutz für Filmsammlung.",
+  "short_name": "FS Portal",
+  "description": "Benutzerhandbuch, Gruppen-Einladungen, Cloud-Status und Datenschutz fuer Filmsammlung.",
   "lang": "de-CH",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "/portal/",
+  "scope": "/portal/",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#0f172a",
@@ -15,28 +15,27 @@
   "launch_handler": {
     "client_mode": "auto"
   },
-  "handle_links": "preferred",
   "icons": [
     {
-      "src": "/assets/icons/icon-192.png",
+      "src": "/portal/assets/icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/assets/icons/icon-512.png",
+      "src": "/portal/assets/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/assets/icons/icon-192-maskable.png",
+      "src": "/portal/assets/icons/icon-192-maskable.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/assets/icons/icon-512-maskable.png",
+      "src": "/portal/assets/icons/icon-512-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
