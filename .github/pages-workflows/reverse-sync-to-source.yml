@@ -1,6 +1,6 @@
-# Synced automatically from `github-pages/.github/workflows/reverse-sync-to-source.yml` in `KronkDeHonk/Filmsammlung`
-# to `.github/workflows/reverse-sync-to-source.yml` in `Filmsammlung/filmsammlung.github.io` by `sync-pages.yml`.
-# Requires `workflow` scope (or fine-grained `Workflows: Read and write`) on `PAGES_DEPLOY_TOKEN`.
+# Live GitHub Actions workflow belonging at `Filmsammlung/filmsammlung.github.io/.github/workflows/reverse-sync-to-source.yml`
+# (kept in `KronkDeHonk/Filmsammlung/.github/pages-workflows/` as a reference copy, NOT inside `github-pages/.github/workflows/`
+# so `sync-pages.yml` preserves target `.github/workflows/` without requiring `workflow` scope on `PAGES_DEPLOY_TOKEN`).
 name: Reverse-Sync Web Edits to Source Repo
 
 on:
@@ -93,33 +93,42 @@ jobs:
         run: |
           set -euo pipefail
 
-          # 1. Website files -> source-repo/github-pages/
-          for item in index.html 404.html offline.html assets invite manual privacy share delete-account; do
+          # 1. Website, Portal & staged script files -> source-repo/github-pages/
+          for item in index.html 404.html offline.html assets invite manual portal privacy share delete-account; do
             if [ -e "pages-repo/${item}" ]; then
               rm -rf "source-repo/github-pages/${item}"
               cp -a "pages-repo/${item}" "source-repo/github-pages/${item}"
             fi
           done
-          if [ -f pages-repo/portal/manifest.webmanifest ]; then
-            cp -f pages-repo/portal/manifest.webmanifest source-repo/github-pages/portal-manifest.webmanifest
+          if [ -f pages-repo/README.md ]; then
+            cp -f pages-repo/README.md source-repo/github-pages/README.md
           fi
-          if [ -f pages-repo/portal/sw.js ]; then
-            cp -f pages-repo/portal/sw.js source-repo/github-pages/portal-sw.js
+          if [ -d pages-repo/.github/scripts ]; then
+            rm -rf source-repo/github-pages/.github/scripts
+            mkdir -p source-repo/github-pages/.github
+            cp -a pages-repo/.github/scripts source-repo/github-pages/.github/scripts
           fi
           if [ -d pages-repo/manual/assets ]; then
             rm -rf source-repo/docs/manual/assets
             cp -a pages-repo/manual/assets source-repo/docs/manual/assets
           fi
 
-          # 2. /app/ PWA -> root web files + app/src/main/assets/ mirrors (NEVER overwriting altered WASM)
+          # 2. /app/ PWA -> github-pages/app/, root web files & app/src/main/assets/ mirrors (NEVER overwriting altered WASM)
           if [ -f pages-repo/app/filmsammlung.html ]; then
+            mkdir -p source-repo/github-pages/app
+            cp -f pages-repo/app/filmsammlung.html source-repo/github-pages/app/index.html
+            cp -f pages-repo/app/filmsammlung.html source-repo/github-pages/app/filmsammlung.html
             cp -f pages-repo/app/filmsammlung.html source-repo/filmsammlung.html
             cp -f pages-repo/app/filmsammlung.html source-repo/app/src/main/assets/filmsammlung.html
           fi
           if [ -f pages-repo/app/manifest.webmanifest ]; then
+            mkdir -p source-repo/github-pages/app
+            cp -f pages-repo/app/manifest.webmanifest source-repo/github-pages/app/manifest.webmanifest
             cp -f pages-repo/app/manifest.webmanifest source-repo/manifest.webmanifest
           fi
           if [ -f pages-repo/app/sw.js ]; then
+            mkdir -p source-repo/github-pages/app
+            cp -f pages-repo/app/sw.js source-repo/github-pages/app/sw.js
             cp -f pages-repo/app/sw.js source-repo/sw.js
             cp -f pages-repo/app/sw.js source-repo/app/src/main/assets/sw.js
           fi
@@ -130,17 +139,23 @@ jobs:
                 cp -p source-repo/js/vendor/zxing_reader.wasm /tmp/source_zxing_reader.wasm
                 cp -p source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm /tmp/assets_zxing_reader.wasm
               fi
-              rm -rf "source-repo/${dir}" "source-repo/app/src/main/assets/${dir}"
+              rm -rf "source-repo/${dir}" "source-repo/app/src/main/assets/${dir}" "source-repo/github-pages/app/${dir}"
+              mkdir -p "source-repo/github-pages/app"
               cp -a "pages-repo/app/${dir}" "source-repo/${dir}"
               cp -a "pages-repo/app/${dir}" "source-repo/app/src/main/assets/${dir}"
+              cp -a "pages-repo/app/${dir}" "source-repo/github-pages/app/${dir}"
               if [ "$dir" = "js" ]; then
-                for target_wasm in source-repo/js/vendor/zxing_reader.wasm source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm; do
+                for target_wasm in \
+                  source-repo/js/vendor/zxing_reader.wasm \
+                  source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm \
+                  source-repo/github-pages/app/js/vendor/zxing_reader.wasm; do
                   T_SIZE="$(stat -c '%s' "$target_wasm")"
                   T_SHA="$(sha256sum "$target_wasm" | awk '{print $1}')"
                   if [ "$T_SIZE" != "$EXPECTED_WASM_SIZE" ] || [ "$T_SHA" != "$EXPECTED_WASM_SHA256" ]; then
                     echo "::error::Refusing to overwrite ${target_wasm} with altered binary."
                     cp -p /tmp/source_zxing_reader.wasm source-repo/js/vendor/zxing_reader.wasm
                     cp -p /tmp/assets_zxing_reader.wasm source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm
+                    cp -p /tmp/source_zxing_reader.wasm source-repo/github-pages/app/js/vendor/zxing_reader.wasm
                     exit 1
                   fi
                 done

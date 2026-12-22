@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Filmsammlung Portal</title>
+    <meta name="theme-color" content="#dc2626">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Filmsammlung Portal">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png">
+    <link rel="stylesheet" href="../assets/site.css?v=3">
+    <script src="../assets/site.js?v=4" defer></script>
+</head>
+<body data-page="home">
+    <main class="page-wrap">
+        <section class="card">
+            <div class="hero-eyebrow" data-i18n="eyebrow">Portal PWA</div>
+            <h1 data-i18n="heading">Filmsammlung Portal</h1>
+            <p class="lead" data-i18n="lead">Benutzerhandbuch, Gruppen-Einladungen, geteilte Listen, Cloud-Status, Kontolöschung und Datenschutz für Filmsammlung.</p>
+            <div class="btn-row">
+                <a class="btn btn-primary" href="../manual/" data-i18n="ctaManual">Benutzerhandbuch</a>
+                <a class="btn btn-secondary" href="../invite/" data-i18n="ctaInvite">Einladung öffnen</a>
+                <a class="btn btn-secondary" href="../share/" data-i18n="ctaShare">Geteilte Listen</a>
+                <a class="btn btn-secondary" href="../app/" data-i18n="ctaApp">Web-App öffnen</a>
+                <a class="btn btn-secondary" href="../#status" data-i18n="ctaStatus">Cloud-Status</a>
+                <a class="btn btn-secondary" href="../delete-account/" data-i18n="ctaDelete">Konto löschen</a>
+                <a class="btn btn-secondary" href="../privacy/" data-i18n="ctaPrivacy">Datenschutz</a>
+            </div>
+        </section>
+    </main>
+    <script>
+        window.PAGE_I18N = {
+            'de-CH': {
+                pageTitle: 'Filmsammlung Portal',
+                eyebrow: 'Portal PWA',
+                heading: 'Filmsammlung Portal',
+                lead: 'Benutzerhandbuch, Gruppen-Einladungen, geteilte Listen, Cloud-Status, Kontolöschung und Datenschutz für Filmsammlung.',
+                ctaManual: 'Benutzerhandbuch',
+                ctaInvite: 'Einladung öffnen',
+                ctaShare: 'Geteilte Listen',
+                ctaApp: 'Web-App öffnen',
+                ctaStatus: 'Cloud-Status',
+                ctaDelete: 'Konto löschen',
+                ctaPrivacy: 'Datenschutz'
+            },
+            en: {
+                pageTitle: 'Filmsammlung Portal',
+                eyebrow: 'Portal PWA',
+                heading: 'Filmsammlung Portal',
+                lead: 'User manual, group invites, shared lists, cloud status, account deletion, and privacy for Filmsammlung.',
+                ctaManual: 'User Manual',
+                ctaInvite: 'Open Invite',
+                ctaShare: 'Shared Lists',
+                ctaApp: 'Open Web App',
+                ctaStatus: 'Cloud Status',
+                ctaDelete: 'Delete Account',
+                ctaPrivacy: 'Privacy'
+            }
+        };
+    </script>
+</body>
+</html>

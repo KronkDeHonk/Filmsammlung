@@ -110,15 +110,17 @@ export function stageSite(targetDir = DIST_DIR) {
     // 1. /portal/ PWA folder setup
     const portalDir = path.join(targetDir, 'portal');
     fs.mkdirSync(path.join(portalDir, 'assets'), { recursive: true });
-    fs.copyFileSync(
-        path.join(ghPagesDir, 'portal-manifest.webmanifest'),
-        path.join(portalDir, 'manifest.webmanifest')
-    );
-    fs.copyFileSync(
-        path.join(ghPagesDir, 'portal-sw.js'),
-        path.join(portalDir, 'sw.js')
-    );
-    const portalIconsSrc = path.join(ghPagesDir, 'assets', 'icons');
+    const portalManifestSrc = fs.existsSync(path.join(ghPagesDir, 'portal', 'manifest.webmanifest'))
+        ? path.join(ghPagesDir, 'portal', 'manifest.webmanifest')
+        : path.join(ghPagesDir, 'portal-manifest.webmanifest');
+    const portalSwSrc = fs.existsSync(path.join(ghPagesDir, 'portal', 'sw.js'))
+        ? path.join(ghPagesDir, 'portal', 'sw.js')
+        : path.join(ghPagesDir, 'portal-sw.js');
+    fs.copyFileSync(portalManifestSrc, path.join(portalDir, 'manifest.webmanifest'));
+    fs.copyFileSync(portalSwSrc, path.join(portalDir, 'sw.js'));
+    const portalIconsSrc = fs.existsSync(path.join(ghPagesDir, 'portal', 'assets', 'icons'))
+        ? path.join(ghPagesDir, 'portal', 'assets', 'icons')
+        : path.join(ghPagesDir, 'assets', 'icons');
     if (fs.existsSync(portalIconsSrc)) {
         copyDir(portalIconsSrc, path.join(portalDir, 'assets', 'icons'));
     } else {

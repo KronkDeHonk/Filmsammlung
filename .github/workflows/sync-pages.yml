@@ -12,7 +12,6 @@ on:
       - 'css/**'
       - 'js/**'
       - 'sw.js'
-      - 'README_GITHUB_PAGES.md'
       - '.github/workflows/sync-pages.yml'
       - '.github/scripts/**'
   workflow_dispatch:
@@ -108,19 +107,20 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Preserve any extra files under pages-repo/.github/, then overlay github-pages/
-          # (including github-pages/.github/workflows/*.yml -> pages-repo/.github/workflows/*.yml).
-          # NOTE: PAGES_DEPLOY_TOKEN must have `workflow` scope (or fine-grained `Workflows: Read and write`)
-          # so GitHub accepts pushes updating .github/workflows/* on Filmsammlung/filmsammlung.github.io.
+          # Preserve pages-repo/.github/workflows/ untouched so workflows at the target repo root
+          # (.github/workflows/reverse-sync-to-source.yml, e2e-pwa-pages.yml) are preserved
+          # and PAGES_DEPLOY_TOKEN does NOT require `workflow` scope.
+          # Only manual/local verification scripts under github-pages/.github/scripts/ are synced.
           find pages-repo -mindepth 1 -maxdepth 1 ! -name '.git' ! -name '.github' -exec rm -rf {} +
-          cp -a github-pages/. pages-repo/
-          if [ -d github-pages/.github/workflows ]; then
-            mkdir -p pages-repo/.github/workflows
-            cp -f github-pages/.github/workflows/*.yml pages-repo/.github/workflows/
+          (cd github-pages && find . -mindepth 1 -maxdepth 1 ! -name '.github' -exec cp -a {} ../pages-repo/ \;)
+          if [ -d github-pages/.github/scripts ]; then
+            rm -rf pages-repo/.github/scripts
+            mkdir -p pages-repo/.github
+            cp -a github-pages/.github/scripts pages-repo/.github/scripts
           fi
           touch pages-repo/.nojekyll
-          if [ -f README_GITHUB_PAGES.md ]; then
-            cp README_GITHUB_PAGES.md pages-repo/README.md
+          if [ -f github-pages/README.md ]; then
+            cp github-pages/README.md pages-repo/README.md
           fi
 
           # Ensure root has no manifest or sw.js claiming scope: /
@@ -128,11 +128,21 @@ jobs:
 
           # 1. /portal/ PWA folder setup
           mkdir -p pages-repo/portal
-          cp github-pages/portal-manifest.webmanifest pages-repo/portal/manifest.webmanifest
-          cp github-pages/portal-sw.js pages-repo/portal/sw.js
+          if [ -f github-pages/portal/manifest.webmanifest ]; then
+            cp github-pages/portal/manifest.webmanifest pages-repo/portal/manifest.webmanifest
+          elif [ -f github-pages/portal-manifest.webmanifest ]; then
+            cp github-pages/portal-manifest.webmanifest pages-repo/portal/manifest.webmanifest
+          fi
+          if [ -f github-pages/portal/sw.js ]; then
+            cp github-pages/portal/sw.js pages-repo/portal/sw.js
+          elif [ -f github-pages/portal-sw.js ]; then
+            cp github-pages/portal-sw.js pages-repo/portal/sw.js
+          fi
           rm -rf pages-repo/portal/assets
           mkdir -p pages-repo/portal/assets
-          if [ -d github-pages/assets/icons ]; then
+          if [ -d github-pages/portal/assets/icons ]; then
+            cp -r github-pages/portal/assets/icons pages-repo/portal/assets/icons
+          elif [ -d github-pages/assets/icons ]; then
             cp -r github-pages/assets/icons pages-repo/portal/assets/icons
           elif [ -d icons ]; then
             cp -r icons pages-repo/portal/assets/icons
@@ -277,6 +287,9 @@ jobs:
           node --check pages-repo/app/js/pwa.js
           node --check pages-repo/app/js/barcode-scan.js
           node --check pages-repo/app/js/vendor/zxing-reader.js
+          if [ -f pages-repo/.github/scripts/verify-pages-parity.sh ]; then
+            bash pages-repo/.github/scripts/verify-pages-parity.sh pages-repo
+          fi
 
       - name: Restore Existing PDFs (when PDF rebuild is skipped)
         if: steps.verify.outputs.rebuild != 'true'
@@ -348,7 +361,4 @@ jobs:
           git config user.email "actions@github.com"
           git add -A
           git diff --cached --quiet || git commit -m "Auto-sync website, manual PDF & /app/ web app from KronkDeHonk/Filmsammlung [skip-reverse-sync]"
-          if ! git push origin main; then
-            echo "::error::Push to Filmsammlung/filmsammlung.github.io failed. If it mentioned 'without workflow scope', grant 'workflow' scope (classic PAT) or 'Workflows: Read and write' (fine-grained PAT) to PAGES_DEPLOY_TOKEN on KronkDeHonk/Filmsammlung."
-            exit 1
-          fi
+          git push origin main

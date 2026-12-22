@@ -1,6 +1,6 @@
-# Synced automatically from `github-pages/.github/workflows/e2e-pwa-pages.yml` in `KronkDeHonk/Filmsammlung`
-# to `.github/workflows/e2e-pwa-pages.yml` in `Filmsammlung/filmsammlung.github.io` by `sync-pages.yml`.
-# Requires `workflow` scope (or fine-grained `Workflows: Read and write`) on `PAGES_DEPLOY_TOKEN`.
+# Live GitHub Actions workflow belonging at `Filmsammlung/filmsammlung.github.io/.github/workflows/e2e-pwa-pages.yml`
+# (kept in `KronkDeHonk/Filmsammlung/.github/pages-workflows/` as a reference copy, NOT inside `github-pages/.github/workflows/`
+# so `sync-pages.yml` preserves target `.github/workflows/` without requiring `workflow` scope on `PAGES_DEPLOY_TOKEN`).
 name: E2E Live Site & Dual-PWA Verification
 
 on:

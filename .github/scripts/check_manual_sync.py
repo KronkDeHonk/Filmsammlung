@@ -155,10 +155,16 @@ def main() -> int:
     pages_dir = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "pages-repo")
     if not pages_dir.exists():
         # Local workspace mode fallback
+        portal_manifest = pathlib.Path("github-pages/portal/manifest.webmanifest")
+        portal_icons = pathlib.Path("github-pages/portal/assets/icons")
+        if not portal_manifest.exists():
+            portal_manifest = pathlib.Path("github-pages/portal-manifest.webmanifest")
+        if not portal_icons.exists():
+            portal_icons = pathlib.Path("github-pages/assets/icons")
         check_manifest(
-            pathlib.Path("github-pages/portal-manifest.webmanifest"),
+            portal_manifest,
             "/portal/",
-            pathlib.Path("github-pages/assets/icons"),
+            portal_icons,
             "/portal/assets/icons/",
             "Filmsammlung Portal",
             "FS Portal",
@@ -171,7 +177,16 @@ def main() -> int:
             "Filmsammlung",
             "Filmsammlung",
         )
-        assert pathlib.Path("github-pages/assets/icons/icon-512.png").read_bytes() != pathlib.Path("icons/icon-512.png").read_bytes(), (
+        if pathlib.Path("github-pages/app/manifest.webmanifest").exists():
+            check_manifest(
+                pathlib.Path("github-pages/app/manifest.webmanifest"),
+                "/app/",
+                pathlib.Path("github-pages/app/icons"),
+                "/app/icons/",
+                "Filmsammlung",
+                "Filmsammlung",
+            )
+        assert portal_icons.joinpath("icon-512.png").read_bytes() != pathlib.Path("icons/icon-512.png").read_bytes(), (
             "Portal and WebApp icons should be distinct"
         )
         sync_manual_metadata(pathlib.Path("sw.js"), pathlib.Path("github-pages/manual/index.html"))
