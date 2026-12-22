@@ -1,6 +1,6 @@
-# Place this file at `.github/workflows/reverse-sync-to-source.yml` in `Filmsammlung/filmsammlung.github.io`.
-# GitHub creates `.github/workflows/` automatically when this file is committed.
-# `sync-pages.yml` in `KronkDeHonk/Filmsammlung` preserves `pages-repo/.github/` untouched.
+# Synced automatically from `github-pages/.github/workflows/reverse-sync-to-source.yml` in `KronkDeHonk/Filmsammlung`
+# to `.github/workflows/reverse-sync-to-source.yml` in `Filmsammlung/filmsammlung.github.io` by `sync-pages.yml`.
+# Requires `workflow` scope (or fine-grained `Workflows: Read and write`) on `PAGES_DEPLOY_TOKEN`.
 name: Reverse-Sync Web Edits to Source Repo
 
 on:

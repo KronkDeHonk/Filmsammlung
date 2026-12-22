@@ -108,11 +108,16 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Keep pages-repo/.github/ untouched so workflows inside Filmsammlung/filmsammlung.github.io
-          # (including managed pages build and deployment) are preserved and PAGES_DEPLOY_TOKEN
-          # does not require workflow scope.
+          # Preserve any extra files under pages-repo/.github/, then overlay github-pages/
+          # (including github-pages/.github/workflows/*.yml -> pages-repo/.github/workflows/*.yml).
+          # NOTE: PAGES_DEPLOY_TOKEN must have `workflow` scope (or fine-grained `Workflows: Read and write`)
+          # so GitHub accepts pushes updating .github/workflows/* on Filmsammlung/filmsammlung.github.io.
           find pages-repo -mindepth 1 -maxdepth 1 ! -name '.git' ! -name '.github' -exec rm -rf {} +
           cp -a github-pages/. pages-repo/
+          if [ -d github-pages/.github/workflows ]; then
+            mkdir -p pages-repo/.github/workflows
+            cp -f github-pages/.github/workflows/*.yml pages-repo/.github/workflows/
+          fi
           touch pages-repo/.nojekyll
           if [ -f README_GITHUB_PAGES.md ]; then
             cp README_GITHUB_PAGES.md pages-repo/README.md
@@ -343,4 +348,7 @@ jobs:
           git config user.email "actions@github.com"
           git add -A
           git diff --cached --quiet || git commit -m "Auto-sync website, manual PDF & /app/ web app from KronkDeHonk/Filmsammlung [skip-reverse-sync]"
-          git push origin main
+          if ! git push origin main; then
+            echo "::error::Push to Filmsammlung/filmsammlung.github.io failed. If it mentioned 'without workflow scope', grant 'workflow' scope (classic PAT) or 'Workflows: Read and write' (fine-grained PAT) to PAGES_DEPLOY_TOKEN on KronkDeHonk/Filmsammlung."
+            exit 1
+          fi
