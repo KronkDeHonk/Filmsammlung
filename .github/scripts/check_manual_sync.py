@@ -204,6 +204,26 @@ def main() -> int:
                         is_html=is_html,
                     )
             print("Docs manual hygiene checks OK")
+        docs_assets = pathlib.Path("docs/manual/assets")
+        pages_assets = pathlib.Path("github-pages/manual/assets")
+        if docs_assets.exists() and pages_assets.exists():
+            docs_svgs = {p.name: p.read_bytes() for p in sorted(docs_assets.glob("*.svg"))}
+            pages_svgs = {p.name: p.read_bytes() for p in sorted(pages_assets.glob("*.svg"))}
+            if docs_svgs.keys() != pages_svgs.keys():
+                raise AssertionError(f"SVG asset mismatch: docs={sorted(docs_svgs)} vs github-pages={sorted(pages_svgs)}")
+            for svg_name, svg_bytes in pages_svgs.items():
+                if docs_svgs[svg_name] != svg_bytes:
+                    raise AssertionError(f"SVG byte mismatch between {docs_assets / svg_name} and {pages_assets / svg_name}")
+                if sw_match:
+                    check_manual_hygiene(
+                        svg_bytes.decode("utf-8"),
+                        str(pages_assets / svg_name),
+                        int(sw_match.group(1)),
+                        is_full_manual=False,
+                        is_html=False,
+                    )
+            print(f"Manual SVG asset parity & hygiene OK ({len(pages_svgs)} SVGs)")
+
         return 0
 
     for forbidden in ("manifest.webmanifest", "portal-manifest.webmanifest", "sw.js", "portal-sw.js"):

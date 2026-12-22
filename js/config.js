@@ -1181,7 +1181,8 @@ const DEFAULT_SETTINGS = {
     exportIncludeTmdbQr: false,
     showTrailersInDetails: true,
     barcodeScannerEnabled: true,
-    barcodeConsecutiveScan: false
+    barcodeConsecutiveScan: false,
+    onboardingTutorialDone: false
 };
 
 let settings = { ...DEFAULT_SETTINGS };

@@ -38,3 +38,9 @@ app/build/
 .env.*.local
 node_modules/
 npm-debug.log*
+
+# Playwright E2E staging & reports
+.e2e-dist/
+playwright-report/
+test-results/
+

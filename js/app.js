@@ -1724,14 +1724,18 @@ function buildMovieTrailerSectionHtml(state) {
 
         if (state.trailerPlaying) {
             const embedUrl = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(state.trailerKey)}?autoplay=1&rel=0&playsinline=1`;
+            const fallbackHint = typeof t === 'function'
+                ? t('movie_trailer_fallback_hint', 'Falls die Einbettung eingeschränkt ist, öffne den Trailer direkt auf YouTube.')
+                : 'Falls die Einbettung eingeschränkt ist, öffne den Trailer direkt auf YouTube.';
             bodyHtml = `
                 ${titleLine}
                 <div class="movie-trailer-embed-wrap" id="movie-trailer-player-wrap">
-                    <iframe class="movie-trailer-iframe" src="${escapeHtml(embedUrl)}" title="${escapeHtml(state.trailerName || heading)}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+                    <iframe class="movie-trailer-iframe" src="${escapeHtml(embedUrl)}" title="${escapeHtml(state.trailerName || heading)}" referrerpolicy="strict-origin-when-cross-origin" allow="fullscreen; encrypted-media; picture-in-picture; autoplay" allowfullscreen playsinline></iframe>
                 </div>
                 <div class="movie-trailer-actions">
                     <a href="${escapeHtml(ytUrl)}" target="_blank" rel="noopener" class="btn btn-small btn-outline">${escapeHtml(openYtLabel)}</a>
                 </div>
+                <p class="movie-trailer-fallback-hint">${escapeHtml(fallbackHint)}</p>
             `;
         } else {
             bodyHtml = `
@@ -4192,3 +4196,384 @@ async function checkRemainingMoviesImpl() {
 function checkRemainingMovies() {
     return runTerminalAction('Restliche Filme prüfen', checkRemainingMoviesImpl);
 }
+
+// =====================================================================
+// Interactive "Click-the-Target" Spotlight Onboarding Tutorial
+// =====================================================================
+const STORAGE_KEY_TUTORIAL_DONE = 'filmsammlung_tutorial_done_v1';
+
+const SPOTLIGHT_TUTORIAL_STEPS = [
+    {
+        id: 'add',
+        selector: '#btn-add-movies',
+        titleKey: 'tutorial_step_add_title',
+        descKey: 'tutorial_step_add_desc',
+        defaultTitle: 'Filme suchen & hinzufügen',
+        defaultDesc: 'Gib oben einen Titel ein und tippe auf „Suchen & hinzufügen“, um deinen ersten Eintrag mit TMDB-Daten und FSK zu erfassen.'
+    },
+    {
+        id: 'scan',
+        selector: '#btn-scan-barcode',
+        titleKey: 'tutorial_step_scan_title',
+        descKey: 'tutorial_step_scan_desc',
+        defaultTitle: 'Barcode & QR scannen',
+        defaultDesc: 'Öffne den Scanner für DVD-, Blu-ray- oder QR-Codes (Kamera, Foto-Upload oder manuelle Eingabe).'
+    },
+    {
+        id: 'search',
+        selector: '#search-input',
+        titleKey: 'tutorial_step_search_title',
+        descKey: 'tutorial_step_search_desc',
+        defaultTitle: 'Sammlung durchsuchen',
+        defaultDesc: 'Suche jederzeit blitzschnell nach Titel, Regie, Genre oder Regal-Fach.'
+    },
+    {
+        id: 'filter',
+        selector: '.filter-section',
+        titleKey: 'tutorial_step_filter_title',
+        descKey: 'tutorial_step_filter_desc',
+        defaultTitle: 'Filter & Trigger-Ausschluss',
+        defaultDesc: 'Filtere nach FSK, Genre, Regal, Status oder schliesse bestimmte Triggerwarnungen aus.'
+    },
+    {
+        id: 'settings',
+        selector: '.settings-section h2',
+        titleKey: 'tutorial_step_settings_title',
+        descKey: 'tutorial_step_settings_desc',
+        defaultTitle: 'Einstellungen öffnen',
+        defaultDesc: 'Hier änderst du Sprache, Design, Scanner-Optionen, DoesTheDogDie-Limits – und kannst dieses Tutorial neu starten.'
+    },
+    {
+        id: 'sync',
+        selector: '#sync-bar h2',
+        titleKey: 'tutorial_step_sync_title',
+        descKey: 'tutorial_step_sync_desc',
+        defaultTitle: 'Konto & Cloud-Sync (optional)',
+        defaultDesc: 'Synchronisiere deine Sammlung optional zwischen Geräten oder teile sie sicher in einer Gruppe.'
+    }
+];
+
+const spotlightState = {
+    active: false,
+    steps: [],
+    index: 0,
+    targetEl: null,
+    targetClickHandler: null,
+    keyHandler: null,
+    repositionHandler: null,
+    resizeObserver: null,
+    rafId: null,
+    settleTimer: null
+};
+
+function isSpotlightTutorialDone() {
+    try {
+        if (localStorage.getItem(STORAGE_KEY_TUTORIAL_DONE) === '1') return true;
+    } catch (e) {}
+    return Boolean(typeof settings === 'object' && settings && settings.onboardingTutorialDone);
+}
+
+function markSpotlightTutorialDone() {
+    try {
+        localStorage.setItem(STORAGE_KEY_TUTORIAL_DONE, '1');
+    } catch (e) {}
+    try {
+        if (typeof settings === 'object' && settings && !settings.onboardingTutorialDone) {
+            settings.onboardingTutorialDone = true;
+            if (typeof saveSettings === 'function') saveSettings();
+        }
+    } catch (e) {}
+}
+
+function isElementVisibleForTutorial(el) {
+    if (!el || typeof el.getBoundingClientRect !== 'function') return false;
+    if (el.hidden) return false;
+    if (el.closest('[hidden]')) return false;
+    const style = window.getComputedStyle(el);
+    if (!style || style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
+        return false;
+    }
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+}
+
+function getActiveTutorialSteps() {
+    const scannerEnabled = !(typeof settings === 'object' && settings && settings.barcodeScannerEnabled === false);
+    return SPOTLIGHT_TUTORIAL_STEPS.filter(step => {
+        if (step.id === 'scan' && !scannerEnabled) return false;
+        const el = document.querySelector(step.selector);
+        return isElementVisibleForTutorial(el);
+    });
+}
+
+function closeOpenModalsForTutorial() {
+    const openOverlays = document.querySelectorAll('.modal-overlay.open');
+    openOverlays.forEach(overlay => {
+        if (overlay.id === 'web-scanner-dialog' && typeof closeWebScannerDialog === 'function') {
+            closeWebScannerDialog();
+        } else {
+            overlay.classList.remove('open');
+            overlay.setAttribute('aria-hidden', 'true');
+        }
+    });
+}
+
+function cleanupSpotlightListeners() {
+    if (spotlightState.targetEl) {
+        spotlightState.targetEl.classList.remove('spotlight-target-active');
+        if (spotlightState.targetClickHandler) {
+            spotlightState.targetEl.removeEventListener('click', spotlightState.targetClickHandler, true);
+        }
+    }
+    if (spotlightState.keyHandler) {
+        document.removeEventListener('keydown', spotlightState.keyHandler, true);
+    }
+    if (spotlightState.repositionHandler) {
+        window.removeEventListener('resize', spotlightState.repositionHandler);
+        window.removeEventListener('scroll', spotlightState.repositionHandler, true);
+    }
+    if (spotlightState.resizeObserver) {
+        try { spotlightState.resizeObserver.disconnect(); } catch (e) {}
+    }
+    if (spotlightState.rafId !== null) {
+        cancelAnimationFrame(spotlightState.rafId);
+        spotlightState.rafId = null;
+    }
+    if (spotlightState.settleTimer !== null) {
+        clearTimeout(spotlightState.settleTimer);
+        spotlightState.settleTimer = null;
+    }
+    spotlightState.targetEl = null;
+    spotlightState.targetClickHandler = null;
+    spotlightState.keyHandler = null;
+    spotlightState.repositionHandler = null;
+    spotlightState.resizeObserver = null;
+}
+
+function positionSpotlightForTarget(el) {
+    if (!spotlightState.active || !el) return;
+    const ring = document.getElementById('spotlight-tutorial-ring');
+    const card = document.getElementById('spotlight-tutorial-card');
+    if (!ring || !card) return;
+
+    const pad = 6;
+    const vw = window.innerWidth || document.documentElement.clientWidth || 360;
+    const vh = window.innerHeight || document.documentElement.clientHeight || 640;
+    const rect = el.getBoundingClientRect();
+
+    const ringTop = Math.max(4, rect.top - pad);
+    const ringLeft = Math.max(4, rect.left - pad);
+    const ringWidth = Math.min(vw - ringLeft - 4, Math.max(24, rect.width + pad * 2));
+    const ringHeight = Math.min(vh - ringTop - 4, Math.max(24, rect.height + pad * 2));
+
+    ring.style.top = `${Math.round(ringTop)}px`;
+    ring.style.left = `${Math.round(ringLeft)}px`;
+    ring.style.width = `${Math.round(ringWidth)}px`;
+    ring.style.height = `${Math.round(ringHeight)}px`;
+
+    const cardWidth = Math.min(360, Math.max(220, vw - 24));
+    card.style.width = `${Math.round(cardWidth)}px`;
+    const cardHeight = card.offsetHeight || 168;
+    const margin = 12;
+
+    const spaceBelow = vh - (ringTop + ringHeight) - margin;
+    const spaceAbove = ringTop - margin;
+    let cardTop;
+    if (spaceBelow >= cardHeight + 8 || spaceBelow >= spaceAbove) {
+        cardTop = Math.min(vh - cardHeight - margin, ringTop + ringHeight + 12);
+    } else {
+        cardTop = Math.max(margin, ringTop - cardHeight - 12);
+    }
+    cardTop = Math.max(margin, Math.min(vh - cardHeight - margin, cardTop));
+
+    let cardLeft = ringLeft + (ringWidth - cardWidth) / 2;
+    cardLeft = Math.max(margin, Math.min(vw - cardWidth - margin, cardLeft));
+
+    card.style.top = `${Math.round(cardTop)}px`;
+    card.style.left = `${Math.round(cardLeft)}px`;
+}
+
+function finishSpotlightTutorial(skipped) {
+    cleanupSpotlightListeners();
+    spotlightState.active = false;
+    spotlightState.steps = [];
+    spotlightState.index = 0;
+
+    const overlay = document.getElementById('spotlight-tutorial-overlay');
+    if (overlay) {
+        overlay.hidden = true;
+    }
+
+    markSpotlightTutorialDone();
+
+    if (typeof showToast === 'function') {
+        const msg = skipped
+            ? (typeof t === 'function' ? t('tutorial_skipped_toast', 'Tutorial übersprungen. In den Einstellungen kannst du es jederzeit neu starten.') : 'Tutorial übersprungen. In den Einstellungen kannst du es jederzeit neu starten.')
+            : (typeof t === 'function' ? t('tutorial_done_toast', 'Tutorial abgeschlossen! Du kannst es jederzeit in den Einstellungen neu starten.') : 'Tutorial abgeschlossen! Du kannst es jederzeit in den Einstellungen neu starten.');
+        showToast(msg, { durationMs: 4200 });
+    }
+}
+
+function skipSpotlightTutorial() {
+    if (!spotlightState.active) return;
+    finishSpotlightTutorial(true);
+}
+
+function advanceSpotlightTutorial() {
+    if (!spotlightState.active) return;
+    const nextIndex = spotlightState.index + 1;
+    if (nextIndex >= spotlightState.steps.length) {
+        finishSpotlightTutorial(false);
+        return;
+    }
+    showSpotlightStep(nextIndex);
+}
+
+function showSpotlightStep(index) {
+    cleanupSpotlightListeners();
+    const step = spotlightState.steps[index];
+    if (!step) {
+        finishSpotlightTutorial(false);
+        return;
+    }
+
+    const el = document.querySelector(step.selector);
+    if (!isElementVisibleForTutorial(el)) {
+        spotlightState.index = index;
+        advanceSpotlightTutorial();
+        return;
+    }
+
+    const overlay = document.getElementById('spotlight-tutorial-overlay');
+    const badgeEl = document.getElementById('spotlight-tutorial-badge');
+    const titleEl = document.getElementById('spotlight-tutorial-title');
+    const descEl = document.getElementById('spotlight-tutorial-desc');
+    const hintEl = document.getElementById('spotlight-tutorial-hint');
+    const skipBtn = document.getElementById('spotlight-tutorial-skip');
+    if (!overlay || !badgeEl || !titleEl || !descEl) {
+        finishSpotlightTutorial(true);
+        return;
+    }
+
+    spotlightState.active = true;
+    spotlightState.index = index;
+    spotlightState.targetEl = el;
+
+    const total = spotlightState.steps.length;
+    badgeEl.textContent = typeof t === 'function'
+        ? t('tutorial_step_badge', 'Schritt {current} von {total}', { current: index + 1, total })
+        : `Schritt ${index + 1} von ${total}`;
+    titleEl.textContent = typeof t === 'function' ? t(step.titleKey, step.defaultTitle) : step.defaultTitle;
+    descEl.textContent = typeof t === 'function' ? t(step.descKey, step.defaultDesc) : step.defaultDesc;
+    if (hintEl && typeof t === 'function') {
+        hintEl.textContent = t('tutorial_click_hint', 'Tippe auf das markierte Element, um weiterzugehen.');
+    }
+    if (skipBtn && typeof t === 'function') {
+        skipBtn.textContent = t('tutorial_skip_btn', 'Überspringen');
+    }
+
+    overlay.hidden = false;
+    el.classList.add('spotlight-target-active');
+
+    try {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+    } catch (e) {
+        try { el.scrollIntoView(true); } catch (_) {}
+    }
+
+    const scheduleReposition = () => {
+        if (spotlightState.rafId !== null) return;
+        spotlightState.rafId = requestAnimationFrame(() => {
+            spotlightState.rafId = null;
+            positionSpotlightForTarget(el);
+        });
+    };
+
+    positionSpotlightForTarget(el);
+    spotlightState.settleTimer = setTimeout(() => {
+        spotlightState.settleTimer = null;
+        positionSpotlightForTarget(el);
+    }, 320);
+
+    spotlightState.repositionHandler = scheduleReposition;
+    window.addEventListener('resize', scheduleReposition);
+    window.addEventListener('scroll', scheduleReposition, true);
+
+    if (typeof ResizeObserver === 'function') {
+        try {
+            spotlightState.resizeObserver = new ResizeObserver(scheduleReposition);
+            spotlightState.resizeObserver.observe(el);
+        } catch (e) {}
+    }
+
+    spotlightState.keyHandler = (e) => {
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            skipSpotlightTutorial();
+        }
+    };
+    document.addEventListener('keydown', spotlightState.keyHandler, true);
+
+    spotlightState.targetClickHandler = (e) => {
+        if (!spotlightState.active) return;
+        if (step.id === 'add') {
+            const titlesInput = document.getElementById('titles-input');
+            if (titlesInput && !titlesInput.value.trim()) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        } else if (step.id === 'scan') {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        setTimeout(() => {
+            if (spotlightState.active && spotlightState.index === index) {
+                advanceSpotlightTutorial();
+            }
+        }, 120);
+    };
+    el.addEventListener('click', spotlightState.targetClickHandler, true);
+}
+
+function startSpotlightTutorial(opts) {
+    const options = opts || {};
+    if (!options.fromRestart && !options.force && isSpotlightTutorialDone()) return false;
+    closeOpenModalsForTutorial();
+    const steps = getActiveTutorialSteps();
+    if (!steps.length) return false;
+    spotlightState.steps = steps;
+    spotlightState.index = 0;
+    spotlightState.active = true;
+    showSpotlightStep(0);
+    return true;
+}
+
+function restartSpotlightTutorial() {
+    const settingsContent = document.getElementById('settings-content');
+    if (settingsContent && settingsContent.style.display !== 'none' && typeof toggleSettings === 'function') {
+        toggleSettings();
+    }
+    try {
+        localStorage.removeItem(STORAGE_KEY_TUTORIAL_DONE);
+    } catch (e) {}
+    if (typeof settings === 'object' && settings) {
+        settings.onboardingTutorialDone = false;
+        if (typeof saveSettings === 'function') saveSettings();
+    }
+    return startSpotlightTutorial({ fromRestart: true });
+}
+
+function maybeStartOnboardingTutorial() {
+    if (spotlightState.active) return false;
+    if (isSpotlightTutorialDone()) return false;
+    const langDialog = document.getElementById('language-onboarding-dialog');
+    if (langDialog && langDialog.classList.contains('open')) return false;
+    return startSpotlightTutorial({ force: false });
+}
+
+window.startSpotlightTutorial = startSpotlightTutorial;
+window.restartSpotlightTutorial = restartSpotlightTutorial;
+window.skipSpotlightTutorial = skipSpotlightTutorial;
+window.maybeStartOnboardingTutorial = maybeStartOnboardingTutorial;
+

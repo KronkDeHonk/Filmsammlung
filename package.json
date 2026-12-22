@@ -2,5 +2,13 @@
   "name": "filmsammlung",
   "private": true,
   "type": "module",
-  "description": "Filmsammlung – FSK-Kategorisierer mit DoesTheDogDie-Triggerwarnungen (de-CH) und Cloudflare-Worker-Anbindung"
+  "description": "Filmsammlung – FSK-Kategorisierer mit DoesTheDogDie-Triggerwarnungen (de-CH) und Cloudflare-Worker-Anbindung",
+  "scripts": {
+    "e2e:stage": "node scripts/stage-e2e-site.mjs",
+    "e2e:serve": "node scripts/serve-e2e.mjs",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.51.1"
+  }
 }

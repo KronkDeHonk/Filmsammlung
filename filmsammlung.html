@@ -441,6 +441,10 @@
                     <input type="file" id="translation-cache-input" accept=".json,application/json,text/plain" style="display:none;" onchange="importTranslationCache(event)">
                     <button type="button" onclick="clearTranslationCache()" class="btn btn-small btn-outline" data-i18n="btn_clear_cache">🧹 Cache leeren</button>
                 </div>
+
+                <h3 style="margin-top:20px;" data-i18n="settings_tutorial_title">Interaktives Tutorial</h3>
+                <p class="hint" data-i18n="settings_tutorial_desc">Zeigt die wichtigsten Funktionen Schritt für Schritt direkt an den echten Schaltflächen.</p>
+                <button type="button" id="btn-restart-tutorial" onclick="restartSpotlightTutorial()" class="btn btn-small btn-outline" style="margin-top:6px;" data-i18n="btn_restart_tutorial">🎯 Tutorial neu starten</button>
             </div>
         </section>
         
@@ -1109,6 +1113,20 @@
                     <button type="button" id="onboarding-lang-confirm" class="btn btn-primary" onclick="completeLanguageOnboarding()">Weiter</button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Interactive Click-the-Target Spotlight Tutorial -->
+    <div id="spotlight-tutorial-overlay" class="spotlight-tutorial-overlay" role="dialog" aria-modal="false" aria-live="polite" hidden>
+        <div id="spotlight-tutorial-ring" class="spotlight-tutorial-ring" aria-hidden="true"></div>
+        <div id="spotlight-tutorial-card" class="spotlight-tutorial-card">
+            <div class="spotlight-tutorial-top">
+                <span id="spotlight-tutorial-badge" class="spotlight-tutorial-badge">Schritt 1 von 5</span>
+                <button type="button" id="spotlight-tutorial-skip" class="btn btn-small btn-outline spotlight-tutorial-skip" onclick="skipSpotlightTutorial()" data-i18n="tutorial_skip_btn">Überspringen</button>
+            </div>
+            <h3 id="spotlight-tutorial-title"></h3>
+            <p id="spotlight-tutorial-desc"></p>
+            <div id="spotlight-tutorial-hint" class="spotlight-tutorial-hint" data-i18n="tutorial_click_hint">Tippe auf das markierte Element, um weiterzugehen.</div>
         </div>
     </div>
 

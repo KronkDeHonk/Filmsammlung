@@ -5,6 +5,7 @@ on:
     branches: [ main, master ]
     paths:
       - 'github-pages/**'
+      - 'docs/manual/**'
       - 'filmsammlung.html'
       - 'manifest.webmanifest'
       - 'icons/**'
@@ -139,6 +140,7 @@ jobs:
 
       - name: Verify Dual PWAs & Auto-Sync Manual Version/Date
         run: |
+          diff -qr docs/manual/assets pages-repo/manual/assets
           python3 .github/scripts/check_manual_sync.py pages-repo
           test -f pages-repo/app/js/vendor/zxing-reader.js
           test -f pages-repo/app/js/vendor/zxing_reader.wasm
@@ -167,5 +169,5 @@ jobs:
           git config user.name "GitHub Actions Bot"
           git config user.email "actions@github.com"
           git add -A
-          git diff --cached --quiet || git commit -m "Auto-sync website, manual PDF & /app/ web app from GhosteRipper/Filmsammlung"
+          git diff --cached --quiet || git commit -m "Auto-sync website, manual PDF & /app/ web app from KronkDeHonk/Filmsammlung"
           git push origin main

@@ -373,6 +373,27 @@ const I18N_DICT = {
         json_import_confirm_btn: '✓ Import anwenden',
         json_import_replaced_note: 'Hinweis: Im Ersetzen-Modus werden {removed} bisherige Einträge entfernt, die nicht in der Datei enthalten sind.',
         import_summary_extra: '{unchecked} ohne geprüfte Trigger · {added} neu · {updated} aktualisiert · {skipped} übersprungen',
+        movie_trailer_fallback_hint: 'Falls die Einbettung eingeschränkt ist, öffne den Trailer direkt auf YouTube.',
+        settings_tutorial_title: 'Interaktives Tutorial',
+        settings_tutorial_desc: 'Zeigt die wichtigsten Funktionen Schritt für Schritt direkt an den echten Schaltflächen.',
+        btn_restart_tutorial: '🎯 Tutorial neu starten',
+        tutorial_step_badge: 'Schritt {current} von {total}',
+        tutorial_skip_btn: 'Überspringen',
+        tutorial_click_hint: 'Tippe auf das markierte Element, um weiterzugehen.',
+        tutorial_done_toast: 'Tutorial abgeschlossen! Du kannst es jederzeit in den Einstellungen neu starten.',
+        tutorial_skipped_toast: 'Tutorial übersprungen. In den Einstellungen kannst du es jederzeit neu starten.',
+        tutorial_step_add_title: 'Filme suchen & hinzufügen',
+        tutorial_step_add_desc: 'Gib oben einen Titel ein und tippe auf „Suchen & hinzufügen“, um deinen ersten Eintrag mit TMDB-Daten und FSK zu erfassen.',
+        tutorial_step_scan_title: 'Barcode & QR scannen',
+        tutorial_step_scan_desc: 'Öffne den Scanner für DVD-, Blu-ray- oder QR-Codes (Kamera, Foto-Upload oder manuelle Eingabe).',
+        tutorial_step_search_title: 'Sammlung durchsuchen',
+        tutorial_step_search_desc: 'Suche jederzeit blitzschnell nach Titel, Regie, Genre oder Regal-Fach.',
+        tutorial_step_filter_title: 'Filter & Trigger-Ausschluss',
+        tutorial_step_filter_desc: 'Filtere nach FSK, Genre, Regal, Status oder schliesse bestimmte Triggerwarnungen aus.',
+        tutorial_step_settings_title: 'Einstellungen öffnen',
+        tutorial_step_settings_desc: 'Hier änderst du Sprache, Design, Scanner-Optionen, DoesTheDogDie-Limits – und kannst dieses Tutorial neu starten.',
+        tutorial_step_sync_title: 'Konto & Cloud-Sync (optional)',
+        tutorial_step_sync_desc: 'Synchronisiere deine Sammlung optional zwischen Geräten oder teile sie sicher in einer Gruppe.',
 
         bulk_selected_suffix: 'ausgewählt',
         bulk_clear_selection: '✕ Auswahl aufheben',
@@ -1088,6 +1109,27 @@ const I18N_DICT = {
         json_import_confirm_btn: '✓ Apply import',
         json_import_replaced_note: 'Note: Replace mode removes {removed} existing items not present in the file.',
         import_summary_extra: '{unchecked} unchecked triggers · {added} new · {updated} updated · {skipped} skipped',
+        movie_trailer_fallback_hint: 'If embedded playback is restricted, open the trailer directly on YouTube.',
+        settings_tutorial_title: 'Interactive Tutorial',
+        settings_tutorial_desc: 'Walks through the main controls step by step directly on the live interface.',
+        btn_restart_tutorial: '🎯 Restart tutorial',
+        tutorial_step_badge: 'Step {current} of {total}',
+        tutorial_skip_btn: 'Skip',
+        tutorial_click_hint: 'Click or tap the highlighted control to continue.',
+        tutorial_done_toast: 'Tutorial complete! You can restart it anytime in Settings.',
+        tutorial_skipped_toast: 'Tutorial skipped. You can restart it anytime in Settings.',
+        tutorial_step_add_title: 'Search & add movies',
+        tutorial_step_add_desc: 'Type a title above and tap “Search & Add” to fetch TMDB metadata and FSK ratings.',
+        tutorial_step_scan_title: 'Scan barcode & QR',
+        tutorial_step_scan_desc: 'Open the scanner for DVD, Blu-ray, or QR codes (live camera, photo upload, or manual entry).',
+        tutorial_step_search_title: 'Search your collection',
+        tutorial_step_search_desc: 'Quickly search by title, director, genre, or shelf anytime.',
+        tutorial_step_filter_title: 'Filters & trigger exclusions',
+        tutorial_step_filter_desc: 'Filter by FSK, genre, shelf, status, or exclude specific trigger warnings.',
+        tutorial_step_settings_title: 'Open Settings',
+        tutorial_step_settings_desc: 'Customize language, theme, scanner options, DoesTheDogDie limits — and restart this tutorial anytime.',
+        tutorial_step_sync_title: 'Account & Cloud Sync (optional)',
+        tutorial_step_sync_desc: 'Optionally sync across devices or share your collection safely inside a group.',
 
         bulk_selected_suffix: 'selected',
         bulk_clear_selection: '✕ Clear selection',
@@ -1676,6 +1718,9 @@ function completeLanguageOnboarding(chosenLang) {
             dialog.setAttribute('aria-hidden', 'true');
         }
     }
+    if (typeof window.maybeStartOnboardingTutorial === 'function') {
+        setTimeout(() => window.maybeStartOnboardingTutorial(), 260);
+    }
 }
 
 function skipLanguageOnboarding() {
@@ -1691,6 +1736,9 @@ function skipLanguageOnboarding() {
             dialog.classList.remove('open');
             dialog.setAttribute('aria-hidden', 'true');
         }
+    }
+    if (typeof window.maybeStartOnboardingTutorial === 'function') {
+        setTimeout(() => window.maybeStartOnboardingTutorial(), 260);
     }
 }
 

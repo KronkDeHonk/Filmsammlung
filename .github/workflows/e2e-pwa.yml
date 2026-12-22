@@ -1,0 +1,101 @@
+name: E2E PWA & Portal Verification
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - 'filmsammlung.html'
+      - 'manifest.webmanifest'
+      - 'sw.js'
+      - 'css/**'
+      - 'js/**'
+      - 'icons/**'
+      - 'github-pages/**'
+      - 'docs/manual/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'playwright.config.ts'
+      - 'package.json'
+      - '.github/scripts/**'
+      - '.github/workflows/e2e-pwa.yml'
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  e2e-pwa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Static blocking gates (parity, JS syntax, no CAMERA permission, manual sync)
+        run: |
+          diff -qr js app/src/main/assets/js
+          diff -qr css app/src/main/assets/css
+          diff -qr docs/manual/assets github-pages/manual/assets
+          diff -u filmsammlung.html app/src/main/assets/filmsammlung.html
+          diff -u sw.js app/src/main/assets/sw.js
+          FAIL=0
+          for f in $(find js sw.js github-pages scripts -type f \( -name '*.js' -o -name '*.mjs' \) 2>/dev/null); do
+            node --check "$f" || FAIL=1
+          done
+          test "$FAIL" -eq 0
+          ! grep -q "android.permission.CAMERA" app/src/main/AndroidManifest.xml
+          test -f js/vendor/zxing_reader.wasm
+          test -f app/src/main/assets/js/vendor/zxing_reader.wasm
+          python3 -m py_compile .github/scripts/check_manual_sync.py .github/scripts/add_pdf_bookmarks.py
+          python3 .github/scripts/check_manual_sync.py
+
+      - name: Stage dual-PWA site & verify staged layout
+        run: |
+          node scripts/stage-e2e-site.mjs
+          python3 .github/scripts/check_manual_sync.py .e2e-dist
+
+      - name: Install Playwright test runner
+        run: npm install --no-audit --no-fund --no-package-lock
+
+      - name: Resolve Playwright version for browser cache key
+        id: pw_ver
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: pw_cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw_ver.outputs.version }}
+
+      - name: Install Chromium (Playwright)
+        run: |
+          if [ "${{ steps.pw_cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
+
+      - name: Run Playwright PWA & Portal E2E tests
+        run: npx playwright test
+
+      - name: Upload Playwright report & failure artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
+          retention-days: 14
