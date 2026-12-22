@@ -1,7 +1,36 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { chromium } from 'playwright';
+import { createRequire } from 'node:module';
+
+function loadChromium() {
+  const req = createRequire(import.meta.url);
+  const candidates = [];
+  if (process.env.PLAYWRIGHT_MODULE_PATH) {
+    candidates.push(process.env.PLAYWRIGHT_MODULE_PATH);
+  }
+  if (process.env.NODE_PATH) {
+    for (const dir of process.env.NODE_PATH.split(path.delimiter).filter(Boolean)) {
+      candidates.push(path.join(dir, 'playwright'));
+    }
+  }
+  candidates.push('playwright');
+
+  let lastErr;
+  for (const candidate of candidates) {
+    try {
+      const pw = req(candidate);
+      if (pw && pw.chromium) return pw.chromium;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw new Error(
+    `Could not load 'playwright' from [${candidates.join(', ')}]. Last error: ${lastErr?.message || lastErr}`
+  );
+}
+
+const chromium = loadChromium();
 
 // Parse CLI args: <siteRoot> <outPath> [manifestPath] [--lang both|de|en]
 const args = process.argv.slice(2);

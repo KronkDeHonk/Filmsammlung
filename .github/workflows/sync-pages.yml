@@ -315,8 +315,13 @@ jobs:
         if: steps.verify.outputs.rebuild == 'true'
         env:
           NODE_PATH: /tmp/pw-pdf/node_modules
+          PLAYWRIGHT_MODULE_PATH: /tmp/pw-pdf/node_modules/playwright
         run: |
           set -euo pipefail
+          test -d "$PLAYWRIGHT_MODULE_PATH" || {
+            echo "ERROR: playwright JS package missing at $PLAYWRIGHT_MODULE_PATH"
+            exit 1
+          }
           if [ "${{ steps.pw_cache.outputs.cache-hit }}" = "true" ]; then
             /tmp/pw-pdf/node_modules/.bin/playwright install-deps chromium
           else
