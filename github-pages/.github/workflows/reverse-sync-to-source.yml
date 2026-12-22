@@ -1,6 +1,4 @@
 # Live GitHub Actions workflow belonging at `Filmsammlung/filmsammlung.github.io/.github/workflows/reverse-sync-to-source.yml`
-# (kept in `KronkDeHonk/Filmsammlung/.github/pages-workflows/` as a reference copy, NOT inside `github-pages/.github/workflows/`
-# so `sync-pages.yml` preserves target `.github/workflows/` without requiring `workflow` scope on `PAGES_DEPLOY_TOKEN`).
 name: Reverse-Sync Web Edits to Source Repo
 
 on:
@@ -28,7 +26,6 @@ jobs:
     name: Reverse-Sync Changed Files via Branch/PR
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Loop guards: ignore forward-sync commits from KronkDeHonk/Filmsammlung and bot actors.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (
@@ -93,7 +90,6 @@ jobs:
         run: |
           set -euo pipefail
 
-          # 1. Website, Portal & staged script files -> source-repo/github-pages/
           for item in index.html 404.html offline.html assets invite manual portal privacy share delete-account; do
             if [ -e "pages-repo/${item}" ]; then
               rm -rf "source-repo/github-pages/${item}"
@@ -103,17 +99,16 @@ jobs:
           if [ -f pages-repo/README.md ]; then
             cp -f pages-repo/README.md source-repo/github-pages/README.md
           fi
-          if [ -d pages-repo/.github/scripts ]; then
-            rm -rf source-repo/github-pages/.github/scripts
+          if [ -d pages-repo/.github ]; then
+            rm -rf source-repo/github-pages/.github
             mkdir -p source-repo/github-pages/.github
-            cp -a pages-repo/.github/scripts source-repo/github-pages/.github/scripts
+            cp -a pages-repo/.github/. source-repo/github-pages/.github/
           fi
           if [ -d pages-repo/manual/assets ]; then
             rm -rf source-repo/docs/manual/assets
             cp -a pages-repo/manual/assets source-repo/docs/manual/assets
           fi
 
-          # 2. /app/ PWA -> github-pages/app/, root web files & app/src/main/assets/ mirrors (NEVER overwriting altered WASM)
           if [ -f pages-repo/app/filmsammlung.html ]; then
             mkdir -p source-repo/github-pages/app
             cp -f pages-repo/app/filmsammlung.html source-repo/github-pages/app/index.html
@@ -134,7 +129,6 @@ jobs:
           fi
           for dir in icons css js; do
             if [ -d "pages-repo/app/${dir}" ]; then
-              # Backup existing verified WASM before mirroring js/
               if [ "$dir" = "js" ]; then
                 cp -p source-repo/js/vendor/zxing_reader.wasm /tmp/source_zxing_reader.wasm
                 cp -p source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm /tmp/assets_zxing_reader.wasm

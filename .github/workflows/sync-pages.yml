@@ -29,7 +29,7 @@ env:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Checkout App Repo
@@ -107,17 +107,27 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Preserve pages-repo/.github/workflows/ untouched so workflows at the target repo root
-          # (.github/workflows/reverse-sync-to-source.yml, e2e-pwa-pages.yml) are preserved
-          # and PAGES_DEPLOY_TOKEN does NOT require `workflow` scope.
-          # Only manual/local verification scripts under github-pages/.github/scripts/ are synced.
+          # Preserve pages-repo/.github/ untouched except for explicitly allowlisted subpaths
+          # (github-pages/.github/scripts/ and github-pages/.github/workflows/).
           find pages-repo -mindepth 1 -maxdepth 1 ! -name '.git' ! -name '.github' -exec rm -rf {} +
           (cd github-pages && find . -mindepth 1 -maxdepth 1 ! -name '.github' -exec cp -a {} ../pages-repo/ \;)
+          mkdir -p pages-repo/.github/scripts pages-repo/.github/workflows
           if [ -d github-pages/.github/scripts ]; then
             rm -rf pages-repo/.github/scripts
-            mkdir -p pages-repo/.github
             cp -a github-pages/.github/scripts pages-repo/.github/scripts
           fi
+          if [ ! -d github-pages/.github/workflows ]; then
+            echo "ERROR: github-pages/.github/workflows directory not found." >&2
+            exit 1
+          fi
+          for wf in e2e-pwa-pages.yml reverse-sync-to-source.yml; do
+            if [ -f "github-pages/.github/workflows/${wf}" ]; then
+              cp -f "github-pages/.github/workflows/${wf}" "pages-repo/.github/workflows/${wf}"
+            else
+              echo "ERROR: Required workflow github-pages/.github/workflows/${wf} not found." >&2
+              exit 1
+            fi
+          done
           touch pages-repo/.nojekyll
           if [ -f github-pages/README.md ]; then
             cp github-pages/README.md pages-repo/README.md

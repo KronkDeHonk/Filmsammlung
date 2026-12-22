@@ -1,6 +1,4 @@
 # Live GitHub Actions workflow belonging at `Filmsammlung/filmsammlung.github.io/.github/workflows/e2e-pwa-pages.yml`
-# (kept in `KronkDeHonk/Filmsammlung/.github/pages-workflows/` as a reference copy, NOT inside `github-pages/.github/workflows/`
-# so `sync-pages.yml` preserves target `.github/workflows/` without requiring `workflow` scope on `PAGES_DEPLOY_TOKEN`).
 name: E2E Live Site & Dual-PWA Verification
 
 on:
@@ -30,7 +28,6 @@ jobs:
     name: Verify Live Site, Dual PWAs & WASM
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # Guard against failed/non-main runs and never write back to the repo (loop-safe).
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
@@ -125,7 +122,6 @@ jobs:
                           time.sleep(3 * attempt)
               raise RuntimeError(f"Failed fetching {url}: {last_err}")
 
-          # 1. Key live routes return HTTP 200
           routes = [
               "/",
               "/app/",
@@ -146,7 +142,6 @@ jobs:
               pages[route] = body.decode("utf-8", errors="replace")
               print(f"OK {status} {len(body):>7}B {route}")
 
-          # 2. Ensure no root manifest or SW hijack exists live
           for forbidden in ["/manifest.webmanifest", "/portal-manifest.webmanifest", "/sw.js", "/portal-sw.js"]:
               req = urllib.request.Request(base + forbidden, headers={"User-Agent": "filmsammlung-pages-e2e"})
               try:
@@ -156,7 +151,6 @@ jobs:
                   assert err.code == 404, f"Expected 404 for {forbidden}, got {err.code}"
                   print(f"OK 404 (isolated) {forbidden}")
 
-          # 3. Manifest scope isolation (/app/ and /portal/)
           for manifest_path, expected_scope in [
               ("/app/manifest.webmanifest", "/app/"),
               ("/portal/manifest.webmanifest", "/portal/"),
@@ -176,21 +170,17 @@ jobs:
                   )
               print(f"Manifest OK: {manifest_path} (scope={expected_scope}, icons={len(icons)})")
 
-          # 4. Live WASM reachability, Content-Type, size & SHA-256
           status, headers, wasm_bytes = fetch("/app/js/vendor/zxing_reader.wasm")
           assert status == 200, f"WASM HTTP {status}"
           ct = headers.get("content-type", "")
           assert ("application/wasm" in ct) or ("application/octet-stream" in ct), (
               f"Unexpected WASM Content-Type: {ct!r}"
           )
-          if "application/wasm" not in ct:
-              print(f"::warning::WASM served with {ct!r} instead of application/wasm")
           actual_sha = hashlib.sha256(wasm_bytes).hexdigest()
           assert len(wasm_bytes) == expected_size, f"Live WASM size {len(wasm_bytes)} != {expected_size}"
           assert actual_sha == expected_sha, f"Live WASM SHA-256 {actual_sha} != {expected_sha}"
           print(f"Live WASM OK: {len(wasm_bytes)}B, content-type={ct!r}, sha256={actual_sha}")
 
-          # 5. Live manual SVGs
           for name in (
               "architecture-overview.svg",
               "navigation-map.svg",
@@ -204,7 +194,6 @@ jobs:
               assert "svg" in svg_ct.lower(), f"{svg_path}: unexpected Content-Type {svg_ct!r}"
               print(f"Live SVG OK: {svg_path} ({len(body)}B)")
 
-          # 6. Feature & SW scope markers
           _, _, app_js = fetch("/app/js/app.js")
           _, _, scan_js = fetch("/app/js/barcode-scan.js")
           _, _, app_sw = fetch("/app/sw.js")
@@ -236,7 +225,6 @@ jobs:
               assert ok, f"Missing live marker: {label}"
               print(f"Marker OK: {label}")
 
-          # 7. Strict de-CH (no Eszett ß / ẞ) on HTML pages
           for route in ("/", "/app/", "/portal/", "/invite/", "/share/", "/manual/", "/delete-account/", "/privacy/"):
               bad_lines = [i + 1 for i, line in enumerate(pages[route].splitlines()) if "ß" in line or "ẞ" in line]
               assert not bad_lines, f"{route}: found Eszett (ß/ẞ) on lines {bad_lines[:10]}"
@@ -248,6 +236,7 @@ jobs:
           mkdir -p /tmp/pw-pages
           cd /tmp/pw-pages
           npm init -y >/dev/null 2>&1
+          npm pkg set type=module
           npm install --no-audit --no-fund --no-package-lock @playwright/test@1.51.1
 
       - name: Resolve Playwright version for browser cache key
@@ -298,7 +287,6 @@ jobs:
           import { test, expect } from '@playwright/test';
 
           test('dual-PWA scope isolation, serviceWorker.ready & offline reload', async ({ context, page }) => {
-            // /app/ PWA scope and offline reload
             await page.goto('/app/', { waitUntil: 'domcontentloaded' });
             const appScope = await page.evaluate(async () => {
               const reg = await navigator.serviceWorker.ready;
@@ -316,7 +304,6 @@ jobs:
               await context.setOffline(false);
             }
 
-            // /portal/ PWA scope and offline reload
             await page.goto('/portal/', { waitUntil: 'domcontentloaded' });
             const portalScope = await page.evaluate(async () => {
               const reg = await navigator.serviceWorker.ready;
@@ -332,7 +319,6 @@ jobs:
               await context.setOffline(false);
             }
 
-            // Ensure no root '/' SW registration hijacks the site
             const registrations = await page.evaluate(async () => {
               const regs = await navigator.serviceWorker.getRegistrations();
               return regs.map((r) => new URL(r.scope).pathname);
