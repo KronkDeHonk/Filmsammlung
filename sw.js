@@ -1,7 +1,7 @@
 // Service Worker for /app/ PWA (scope: /app/)
 // Never caches sw.js itself. Keeps image cache separate from versioned app-shell cache.
 const IMAGE_CACHE = 'filmsammlung-images-v2';
-const APP_CACHE = 'filmsammlung-app-v25';
+const APP_CACHE = 'filmsammlung-app-v26';
 const IMAGE_MAX_ENTRIES = 600;
 const APP_SHELL = [
     './',
@@ -16,6 +16,8 @@ const APP_SHELL = [
     './css/style.css',
     './js/vendor/xlsx.full.min.js',
     './js/vendor/qrcode-svg.js',
+    './js/vendor/zxing-reader.js',
+    './js/vendor/zxing_reader.wasm',
     './js/config.js',
     './js/i18n.js',
     './js/pwa.js',
@@ -96,8 +98,11 @@ self.addEventListener('fetch', (event) => {
     }
 
     const isSameOriginIcon = url.origin === self.location.origin && url.pathname.includes('/icons/');
+    const isWasmAsset = url.origin === self.location.origin && url.pathname.endsWith('.wasm');
     if (!isSameOriginIcon && (req.destination === 'image' || url.hostname === 'image.tmdb.org')) {
         event.respondWith(cacheFirstImage(req));
+    } else if (isWasmAsset) {
+        event.respondWith(cacheFirstAppAsset(req));
     } else if (url.origin === self.location.origin) {
         event.respondWith(networkFirst(req));
     }
@@ -113,6 +118,22 @@ async function cacheFirstImage(req) {
         if (res.ok || res.type === 'opaque') {
             cache.put(req, res.clone());
             trimCache(cache, IMAGE_MAX_ENTRIES);
+        }
+        return res;
+    } catch (err) {
+        return Response.error();
+    }
+}
+
+// Versioned app-shell binary assets (e.g. zxing_reader.wasm): cache-first from APP_CACHE
+async function cacheFirstAppAsset(req) {
+    const cache = await caches.open(APP_CACHE);
+    const hit = await cache.match(req);
+    if (hit) return hit;
+    try {
+        const res = await fetch(req);
+        if (res.ok && res.type === 'basic') {
+            cache.put(req, res.clone());
         }
         return res;
     } catch (err) {

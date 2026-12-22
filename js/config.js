@@ -1597,6 +1597,9 @@ function initModalOverlays() {
             if (overlay.id === 'movie-description-dialog' && typeof stopMovieTrailerPlayback === 'function') {
                 stopMovieTrailerPlayback();
             }
+            if (overlay.id === 'web-scanner-dialog' && typeof stopWebCameraStream === 'function') {
+                stopWebCameraStream();
+            }
             overlay.classList.remove('open');
             overlay.setAttribute('aria-hidden', 'true');
             if (!document.querySelector('.modal-overlay.open')) {

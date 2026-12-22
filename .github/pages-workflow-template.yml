@@ -117,10 +117,6 @@ jobs:
             [ -d icons ] && cp -a icons "${SITE}/app/icons"
             [ -d css ] && cp -a css "${SITE}/app/css"
             [ -d js ] && cp -a js "${SITE}/app/js"
-            if [ -f js/web-barcode-scans.js ]; then
-              cp -f js/web-barcode-scans.js "${SITE}/app/js/barcode-scan.js"
-              rm -f "${SITE}/app/js/web-barcode-scans.js"
-            fi
             [ -f sw.js ] && cp -f sw.js "${SITE}/app/sw.js"
           fi
 
@@ -362,7 +358,7 @@ jobs:
           assert verified >= 0
           PY
 
-          for js_file in "${SITE}/portal/sw.js" "${SITE}/app/sw.js" "${SITE}/assets/site.js" "${SITE}/app/js/pwa.js"; do
+          for js_file in "${SITE}/portal/sw.js" "${SITE}/app/sw.js" "${SITE}/assets/site.js" "${SITE}/app/js/pwa.js" "${SITE}/app/js/barcode-scan.js" "${SITE}/app/js/vendor/zxing-reader.js"; do
             if [ -f "$js_file" ]; then
               node --check "$js_file"
               echo "Syntax OK: $js_file"

@@ -419,10 +419,16 @@ def build_outlines(
 
 def verify_pdf_text_hygiene(reader: PdfReader, pdf_path: Path) -> None:
     """Scan extracted text of all pages for draft tags, stale versions, Eszett, or glitches."""
+    expected_ver_num: Optional[int] = None
+    sw_path = Path("sw.js")
+    if sw_path.exists():
+        m_sw = re.search(r"filmsammlung-app-v(\d+)", sw_path.read_text(encoding="utf-8"))
+        if m_sw:
+            expected_ver_num = int(m_sw.group(1))
+
     forbidden_patterns: list[tuple[str, str]] = [
         ("VERIFY marker", r"\[VERIFY|\bVERIFY\b|m-verify"),
         ("TODO/FIXME marker", r"\b(?:TODO|FIXME)\b"),
-        ("stale v24 reference", r"filmsammlung-app-v24|\(v24\)|sw\.js v24|\bv24\b"),
         ("Google Fonts reference", r"Google Fonts"),
         ("Play signing reference", r"Play signing|Store-Signatur"),
         ("Eszett character", r"[ßẞ]"),
@@ -431,6 +437,9 @@ def verify_pdf_text_hygiene(reader: PdfReader, pdf_path: Path) -> None:
         ("Leaked LaTeX/math escape", r"\\theta|\$XX/"),
         ("Stray Zauberer asterisk", r"Zauberer\*"),
     ]
+    if expected_ver_num is None:
+        forbidden_patterns.append(("stale v24/v25 reference", r"filmsammlung-app-v2[45]|\(v2[45]\)|sw\.js v2[45]|\bv2[45]\b"))
+
     all_text_parts: list[str] = []
     for idx, page in enumerate(reader.pages):
         txt = page.extract_text() or ""
@@ -444,6 +453,21 @@ def verify_pdf_text_hygiene(reader: PdfReader, pdf_path: Path) -> None:
                 raise AssertionError(
                     f"{pdf_path} page {idx + 1}: forbidden {desc} ({m.group(0)!r}) in {snippet!r}"
                 )
+        if expected_ver_num is not None:
+            for ver_label, ver_rx in (
+                ("sw.js version", r"sw\.js v(\d+)"),
+                ("filmsammlung-app cache version", r"filmsammlung-app-v(\d+)"),
+                ("Offline-Cache version", r"Offline-Cache \(v(\d+)\)"),
+            ):
+                for vm in re.finditer(ver_rx, txt):
+                    found_ver = int(vm.group(1))
+                    if found_ver != expected_ver_num:
+                        start = max(0, vm.start() - 30)
+                        end = min(len(txt), vm.end() + 30)
+                        snippet = txt[start:end].replace("\n", " ")
+                        raise AssertionError(
+                            f"{pdf_path} page {idx + 1}: stale {ver_label} v{found_ver} (expected v{expected_ver_num}) in {snippet!r}"
+                        )
     joined = "\n".join(all_text_parts)
     # Handle possible line wraps across hyphens in narrow columns (e.g. "youtube-\nnocookie.com")
     normalized_joined = re.sub(r"-\s*\n\s*", "-", joined)

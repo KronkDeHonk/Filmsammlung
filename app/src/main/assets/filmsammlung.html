@@ -912,6 +912,56 @@
         </div>
     </div>
 
+    <!-- Web & PWA Live Camera / Photo Barcode & QR Scanner Dialog -->
+    <div id="web-scanner-dialog" class="modal-overlay" role="dialog" aria-modal="true" aria-hidden="true" tabindex="-1">
+        <div class="modal-card web-scanner-card">
+            <div class="dialog-body">
+                <div class="web-scanner-header">
+                    <h2>
+                        <span aria-hidden="true">📷</span>
+                        <span data-i18n="scanner_modal_title">Barcode / QR-Code scannen</span>
+                    </h2>
+                    <button type="button" id="web-scanner-close-btn" class="btn btn-small btn-outline web-scanner-close-btn" onclick="closeWebScannerDialog()" data-i18n-title="btn_close" data-i18n-aria-label="btn_close" title="Schliessen" aria-label="Schliessen">✕</button>
+                </div>
+
+                <div class="web-scanner-stage" id="web-scanner-stage">
+                    <video id="web-scanner-video" autoplay playsinline muted webkit-playsinline="true"></video>
+                    <div class="web-scanner-reticle" aria-hidden="true">
+                        <div class="web-scanner-scanline"></div>
+                    </div>
+                    <span class="web-scanner-engine" id="web-scanner-engine" aria-live="polite">Kamera wird gestartet…</span>
+                    <div class="web-scanner-placeholder" id="web-scanner-placeholder" hidden>
+                        <div class="web-scanner-placeholder-icon" aria-hidden="true">📷</div>
+                        <p id="web-scanner-placeholder-text" data-i18n="scanner_placeholder_default">Kamera nicht aktiv. Nutze Foto-Upload oder gib den Code manuell ein.</p>
+                    </div>
+                </div>
+
+                <div class="web-scanner-controls" id="web-scanner-camera-controls">
+                    <div class="web-scanner-camera-picker" id="web-scanner-camera-wrap" hidden>
+                        <label for="web-scanner-camera-select" data-i18n="scanner_camera_select_label">Kamera:</label>
+                        <select id="web-scanner-camera-select" onchange="switchWebScannerCamera(this.value)"></select>
+                    </div>
+                    <button type="button" id="web-scanner-retry-btn" class="btn btn-small btn-outline" onclick="retryWebScannerCamera()" data-i18n="scanner_retry_camera" hidden>🔄 Kamera neu starten</button>
+                </div>
+
+                <p class="hint web-scanner-status" id="web-scanner-status" role="status" aria-live="polite" data-i18n="scanner_status_init">Initialisiere Scanner…</p>
+
+                <div class="web-scanner-fallbacks">
+                    <label for="web-scanner-file-input" class="btn btn-secondary web-scanner-file-btn" id="web-scanner-file-label">
+                        <span data-i18n="scanner_btn_photo_capture">📸 Foto aufnehmen / Bild wählen</span>
+                    </label>
+                    <input type="file" id="web-scanner-file-input" accept="image/*" capture="environment" style="display:none;" onchange="handleWebScannerFile(event)">
+                    <button type="button" id="web-scanner-manual-btn" class="btn btn-outline" onclick="switchWebScannerToManual()" data-i18n="scanner_btn_manual_entry">⌨️ Code / Titel manuell</button>
+                </div>
+
+                <div class="dialog-actions" style="margin-top:12px;">
+                    <span class="hint web-scanner-batch-hint" id="web-scanner-batch-hint" hidden></span>
+                    <button type="button" id="web-scanner-cancel-btn" class="btn btn-outline" onclick="closeWebScannerDialog()" data-i18n="btn_cancel">Abbrechen</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Contextual Bulk Action Bar -->
     <div id="bulk-action-bar" class="bulk-action-bar" style="display:none;" role="region" aria-label="Stapelbearbeitung">
         <div class="bulk-bar-header">

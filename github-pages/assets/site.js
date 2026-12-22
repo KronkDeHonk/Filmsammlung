@@ -313,7 +313,9 @@
         return sanitizeCode(params.get('code') || params.get('invite') || fromPath || '');
     }
 
-    const WEB_APP_ORIGIN = 'https://filmsammlung.github.io/app/';
+    const WEB_APP_ORIGIN = (typeof window !== 'undefined' && window.location && /^https?:$/i.test(window.location.protocol))
+        ? (window.location.origin + SITE_BASE + '/app/')
+        : 'https://filmsammlung.github.io/app/';
 
     function buildWebAppUrl(code) {
         const clean = sanitizeCode(code);
@@ -571,7 +573,7 @@
             const isIos = /iPad|iPhone|iPod/.test(ua)
                 || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
             const isSafari = /Safari/.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|EdgiOS|Edg\/|OPR\//.test(ua);
-            if (isIos && isSafari) return 'ios';
+            if (isIos) return 'ios';
             if (/Macintosh/.test(ua) && isSafari) return 'mac';
             return '';
         }

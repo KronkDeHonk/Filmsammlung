@@ -52,9 +52,9 @@
   <rect class="box" x="50" y="274" width="258" height="118"/>
   <text class="item-b" x="64" y="296">Web-App (GitHub Pages)</text>
   <text class="item" x="64" y="314">filmsammlung.github.io/app/</text>
-  <text class="item" x="64" y="333">• Service Worker Offline-Cache (v25)</text>
+  <text class="item" x="64" y="333">• Service Worker Offline-Cache (v26)</text>
   <text class="item" x="64" y="350">• Bild-Cache (max. 600 Poster)</text>
-  <text class="item" x="64" y="367">• Manuelle Barcode-/QR-Eingabe</text>
+  <text class="item" x="64" y="367">• Kamera-Scanner (ZXing WASM) &amp; Foto/Manuell</text>
   <text class="item" x="64" y="384">• Browser-Druck / PDF-Export</text>
 
   <!-- Column 1 Bottom: Local Storage -->

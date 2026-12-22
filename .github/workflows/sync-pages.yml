@@ -135,19 +135,19 @@ jobs:
           cp -r icons pages-repo/app/icons
           cp -r css pages-repo/app/css
           cp -r js pages-repo/app/js
-          if [ -f js/web-barcode-scans.js ]; then
-            cp js/web-barcode-scans.js pages-repo/app/js/barcode-scan.js
-            rm -f pages-repo/app/js/web-barcode-scans.js
-          fi
           cp sw.js pages-repo/app/sw.js
 
       - name: Verify Dual PWAs & Auto-Sync Manual Version/Date
         run: |
           python3 .github/scripts/check_manual_sync.py pages-repo
+          test -f pages-repo/app/js/vendor/zxing-reader.js
+          test -f pages-repo/app/js/vendor/zxing_reader.wasm
           node --check pages-repo/portal/sw.js
           node --check pages-repo/app/sw.js
           node --check pages-repo/assets/site.js
           node --check pages-repo/app/js/pwa.js
+          node --check pages-repo/app/js/barcode-scan.js
+          node --check pages-repo/app/js/vendor/zxing-reader.js
 
       - name: Build Searchable PDFs (DE+EN, DE, EN) & Embedded Bookmarks (/Outlines)
         run: |

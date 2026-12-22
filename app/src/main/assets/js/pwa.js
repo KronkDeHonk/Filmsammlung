@@ -85,7 +85,7 @@
         const isIos = /iPad|iPhone|iPod/.test(ua)
             || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         const isSafari = /Safari/.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|EdgiOS|Edg\/|OPR\//.test(ua);
-        if (isIos && isSafari) return 'ios';
+        if (isIos) return 'ios';
         const isMac = /Macintosh/.test(ua);
         if (isMac && isSafari) return 'mac';
         return '';
@@ -293,18 +293,26 @@
         });
     }
 
-    // Scoped Service Worker registration for /app/
+    // Scoped Service Worker registration for <BASE>/app/ (never claims root /)
     function registerAppServiceWorker() {
         if (!('serviceWorker' in navigator) || !('caches' in window) || !location.protocol.startsWith('http')) {
             return;
         }
+        let appScope = './';
+        try {
+            const resolvedScope = new URL('./', window.location.href).pathname;
+            if (!resolvedScope || resolvedScope === '/') {
+                return;
+            }
+            appScope = resolvedScope;
+        } catch (e) {}
         const hadSwController = Boolean(navigator.serviceWorker.controller);
         navigator.serviceWorker.addEventListener('controllerchange', () => {
             if (!hadSwController || swRefreshing) return;
             swRefreshing = true;
             window.location.reload();
         });
-        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+        navigator.serviceWorker.register('./sw.js', { scope: appScope, updateViaCache: 'none' })
             .then((reg) => {
                 if (reg.waiting && navigator.serviceWorker.controller) {
                     waitingWorker = reg.waiting;

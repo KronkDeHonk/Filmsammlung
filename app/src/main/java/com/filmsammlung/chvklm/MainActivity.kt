@@ -607,11 +607,13 @@ fun FilmsammlungWebViewScreen(
                   assetPath.endsWith(".css") -> "text/css"
                   assetPath.endsWith(".js") -> "application/javascript"
                   assetPath.endsWith(".json") -> "application/json"
+                  assetPath.endsWith(".wasm") -> "application/wasm"
                   else -> "application/octet-stream"
                 }
+                val encoding = if (assetPath.endsWith(".wasm")) null else "utf-8"
                 WebResourceResponse(
                   mime,
-                  "utf-8",
+                  encoding,
                   200,
                   "OK",
                   mapOf("Access-Control-Allow-Origin" to LOCAL_ORIGIN),

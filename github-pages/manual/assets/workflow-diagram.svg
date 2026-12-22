@@ -35,8 +35,8 @@
   <text class="item" x="46" y="170">• Titel (+ Jahr, Filme &amp; TV-Serien)</text>
   <text class="item" x="46" y="191">• TMDB-Link (/movie/ oder /tv/)</text>
   <text class="item" x="46" y="212">• Manuell ohne TMDB-ID / Poster</text>
-  <text class="item" x="46" y="233">• Barcode &amp; QR (APK: Kamera,</text>
-  <text class="item" x="56" y="248">Stapel-Scan · Web: manuell)</text>
+  <text class="item" x="46" y="233">• Barcode &amp; QR (APK + Web-Kamera,</text>
+  <text class="item" x="56" y="248">Foto-Fallback &amp; Stapel-Scan)</text>
   <text class="item" x="46" y="269">• Liste importieren</text>
   <text class="item" x="56" y="284">(.xlsx / .xls / .csv / .txt)</text>
   <text class="item" x="46" y="301">Smart-Import spart API-Abrufe.</text>
