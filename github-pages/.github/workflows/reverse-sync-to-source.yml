@@ -99,10 +99,19 @@ jobs:
           if [ -f pages-repo/README.md ]; then
             cp -f pages-repo/README.md source-repo/github-pages/README.md
           fi
+          # Preserve source-repo/github-pages/.github/ untouched except for explicitly allowlisted subpaths
+          # (scripts/, workflows/e2e-pwa-pages.yml, workflows/reverse-sync-to-source.yml).
           if [ -d pages-repo/.github ]; then
-            rm -rf source-repo/github-pages/.github
-            mkdir -p source-repo/github-pages/.github
-            cp -a pages-repo/.github/. source-repo/github-pages/.github/
+            mkdir -p source-repo/github-pages/.github/scripts source-repo/github-pages/.github/workflows
+            if [ -d pages-repo/.github/scripts ]; then
+              rm -rf source-repo/github-pages/.github/scripts
+              cp -a pages-repo/.github/scripts source-repo/github-pages/.github/scripts
+            fi
+            for wf in e2e-pwa-pages.yml reverse-sync-to-source.yml; do
+              if [ -f "pages-repo/.github/workflows/${wf}" ]; then
+                cp -f "pages-repo/.github/workflows/${wf}" "source-repo/github-pages/.github/workflows/${wf}"
+              fi
+            done
           fi
           if [ -d pages-repo/manual/assets ]; then
             rm -rf source-repo/docs/manual/assets
@@ -160,22 +169,27 @@ jobs:
       - name: de-CH (ss, no Eszett) Hygiene Check on Modified Text/Manual Files
         run: |
           python3 - <<'PY'
-          import pathlib, subprocess, sys
+          import pathlib, re, subprocess, sys
 
           changed = subprocess.check_output(
               ["git", "-C", "source-repo", "status", "--porcelain"],
               text=True,
           ).splitlines()
 
-          text_exts = {".html", ".md", ".css", ".svg", ".webmanifest", ".txt"}
+          text_exts = {".html", ".md", ".css", ".svg", ".webmanifest", ".txt", ".js"}
+          normalizer_re = re.compile(r"replace\(/[\[\]\\u00df\u1e9eßẞ]|äöüß|niemals 'ß'|statt ß")
           failures = []
           for line in changed:
               rel = line[3:].strip().strip('"')
               p = pathlib.Path("source-repo") / rel
               if not p.is_file() or p.suffix.lower() not in text_exts:
                   continue
+              if "vendor/" in rel.replace("\\", "/") and p.suffix.lower() == ".js":
+                  continue
               for idx, text_line in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
                   if "ß" in text_line or "ẞ" in text_line:
+                      if p.suffix.lower() == ".js" and normalizer_re.search(text_line):
+                          continue
                       failures.append(f"{rel}:{idx}: {text_line.strip()[:100]}")
 
           if failures:

@@ -124,7 +124,12 @@ class MainActivityE2ETest {
         }
       }
       assertTrue("Timed out waiting for WebView JS check", jsLatch.await(5, TimeUnit.SECONDS))
-      val payload = jsResult.get()
+      val rawPayload = jsResult.get()
+      val payload = if (rawPayload.startsWith("\"") && rawPayload.endsWith("\"")) {
+        org.json.JSONTokener(rawPayload).nextValue() as? String ?: rawPayload
+      } else {
+        rawPayload
+      }
       val jsonObj = org.json.JSONObject(payload)
       assertTrue("Expected usesNoCookie: true", jsonObj.getBoolean("usesNoCookie"))
       assertTrue("Expected hasAllowFullscreen: true", jsonObj.getBoolean("hasAllowFullscreen"))

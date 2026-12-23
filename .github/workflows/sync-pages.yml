@@ -309,7 +309,9 @@ jobs:
             filmsammlung-user-manual-de-en.pdf \
             filmsammlung-user-manual-de.pdf \
             filmsammlung-user-manual-en.pdf; do
-            cp -p "/tmp/existing-pdfs/${pdf}" "pages-repo/manual/${pdf}"
+            if [ -f "/tmp/existing-pdfs/${pdf}" ]; then
+              cp -p "/tmp/existing-pdfs/${pdf}" "pages-repo/manual/${pdf}"
+            fi
           done
           echo "Preserved existing PDFs (avoiding unnecessary binary churn)."
 

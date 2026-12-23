@@ -89,9 +89,10 @@ Zwischen WebApp (`window.*`) und nativem Kotlin-Code bestehen genau **5 dedizier
 
 ## 8. Automatisierte Builds, Asset-Paritaet & Tests (`.github/workflows/`)
 
-- **APK- & AAB-Build (`build-apk.yml`):**
-  - Erzeugt ueber `./gradlew :app:assembleDebug` eine installierbare `Filmsammlung.apk` (veroeffentlicht ueber GitHub Releases & Build-Artefakte) sowie optional ein signiertes Release-Bundle (`./gradlew :app:bundleRelease` -> `Filmsammlung-release.aab`), sofern Keystore-Secrets konfiguriert sind.
+- **APK- & AAB-Build (`build-apk.yml`, JDK 21):**
+  - Erzeugt ueber `./gradlew :app:assembleDebug` eine installierbare `Filmsammlung.apk` (veroeffentlicht ueber GitHub Releases & Artefakt `Filmsammlung-apk`; keine Google-Play-Store-Veroeffentlichung oder Abrechnung) sowie optional ein signiertes `Filmsammlung-release.aab` (`./gradlew :app:bundleRelease`), sofern Keystore-Secrets konfiguriert sind.
 - **Asset-Paritaet (`verify-assets.yml`):**
-  - Verifiziert bei Aenderungen an Web-Dateien, `app/src/main/assets/` und `github-pages/app/`, dass alle Assets – insbesondere `zxing_reader.wasm` (`958'792` Bytes, SHA-256 `98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1`) – bitgenau synchron bleiben.
-- **Android-Tests (`android-e2e.yml`):**
-  - Fuehrt JUnit-/Robolectric-Unit-Tests, den vollständigen Debug-APK-Build und Emulator-Instrumentierungstests automatisiert aus.
+  - Prueft JS-Syntax (`node --check`) sowie bitgenaue Paritaet der 3-Wege-Spiegelung (`root` -> `app/src/main/assets/` und `github-pages/app/` via `sync-pages.yml`) inklusive `zxing_reader.wasm` (`958'792` Bytes, SHA-256 `98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1`).
+- **Android-Tests (`android-e2e.yml`, JDK 21):**
+  - Fuehrt statische Gates, JUnit-/Robolectric-Unit-Tests, Debug-APK-Artefakt (`Filmsammlung-debug-apk`, `retention-days: 7`) und Emulator-Instrumentierungstests (`emulator-e2e` nur bei `push`/`workflow_dispatch`) aus. Fehlerberichte werden nur `if: failure()` (`retention-days: 7`) hochgeladen.
+  - `MainActivityE2ETest.kt` entpackt den `evaluateJavascript`-Rueckgabewert per `org.json.JSONTokener` vor der strikten `org.json.JSONObject`-Pruefung der Trailer-Vollbild-Attribute.

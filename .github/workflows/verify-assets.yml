@@ -5,7 +5,31 @@ on:
     branches:
       - main
       - master
+    paths:
+      - 'filmsammlung.html'
+      - 'manifest.webmanifest'
+      - 'sw.js'
+      - 'css/**'
+      - 'js/**'
+      - 'icons/**'
+      - 'app/src/main/assets/**'
+      - 'github-pages/**'
+      - '.github/workflows/verify-assets.yml'
   pull_request:
+    paths:
+      - 'filmsammlung.html'
+      - 'manifest.webmanifest'
+      - 'sw.js'
+      - 'css/**'
+      - 'js/**'
+      - 'icons/**'
+      - 'app/src/main/assets/**'
+      - 'github-pages/**'
+      - '.github/workflows/verify-assets.yml'
+
+concurrency:
+  group: verify-assets-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify-assets:

@@ -9,7 +9,7 @@ Dokumentierter Funktionsumfang der Haupt-WebApp und installierbaren PWA unter `/
 - **Isolierter App-Scope (`manifest.webmanifest` & `sw.js`):**
   - Manifest mit `id: "/app/"`, `start_url: "/app/"`, `scope: "/app/"`, `display: "standalone"`, `orientation: "any"`, `theme_color: "#dc2626"`, `background_color: "#0f172a"`, `handle_links: "preferred"` sowie 4 App-Icons (`192x192`, `512x512`, `any` und `maskable`).
   - Service Worker `filmsammlung-app-v26` mit separatem Bild-Cache `filmsammlung-images-v2` (max. `600` gecachte Poster/Bilder per LRU-/FIFO-Trimming).
-  - Pre-Cache aller Kernassets inklusive Offline-Bibliotheken (`xlsx.full.min.js`, `qrcode-svg.js`, `zxing-reader.js`, `zxing_reader.wasm` mit `958'792` Bytes).
+  - Pre-Cache aller Kernassets inklusive Offline-Bibliotheken (`xlsx.full.min.js`, `qrcode-svg.js`, `zxing-reader.js`, `zxing_reader.wasm` mit `958'792` Bytes, SHA-256 `98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1`); 3-Wege-Spiegelung `root` -> `app/src/main/assets/` und `github-pages/app/`.
   - Schuetzt `/portal/`-Pfade und `sw.js` vor Abfangen; ueberspringt die Service-Worker-Registrierung innerhalb der nativen Android-WebView-Shell (`window.AndroidDownloadBridge`).
 - **Zweisprachigkeit & Onboarding (`js/i18n.js`, `js/app.js`):**
   - Vollstaendige Oberflaeche auf Schweizer Hochdeutsch (`de-CH` mit `ss` ohne literales Eszett) und Englisch (`en`), beim Erststart ueber den Sprachwahl-Dialog einstellbar.
@@ -40,13 +40,13 @@ Dokumentierter Funktionsumfang der Haupt-WebApp und installierbaren PWA unter `/
 ## 3. TMDB-, Wikipedia-, Trailer- & Triggerwarnungs-Integration (`js/api.js`, `js/config.js`)
 
 - **TMDB-Suche, URL-Import & Relink:**
-  - Live-Suche gegen TMDB (Filme & Serien) ueber Cloudflare-Worker-Proxy (`TMDB_PROXY_URL`) inklusive FSK-Aufloesung (DE-Freigaben), Alternativtitel und Filmreihen-Daten.
+  - Live-Suche gegen TMDB (Filme & Serien) ueber Cloudflare-Worker-Proxy (`TMDB_WORKER_ORIGIN = https://tmdb.luca-mathias.workers.dev`) inklusive FSK-Aufloesung (DE-Freigaben), Alternativtitel und Filmreihen-Daten.
   - Direkt-Hinzufuegen per TMDB-Link, manuelle Erstellung (`#manual-entry-dialog`) sowie nachtraegliche **TMDB-Neuverknuepfung (`relinkCurrentEditEntry()`)** im Bearbeitungsdialog.
 - **Detail-Ansicht, Wikipedia-Fallback & Trailer (`#movie-description-dialog`):**
   - Zeigt lokalisierte Inhaltsangaben; fehlen Beschreibungen bei TMDB, greift ein **Wikidata SPARQL / DE-Wikipedia-Fallback**.
   - **Opt-in Trailer-Embed:** Laedt erst nach ausdruecklichem Klick datenschutzfreundliche YouTube-Embeds ueber `youtube-nocookie.com` (`buildMovieTrailerSectionHtml`).
 - **DoesTheDogDie (DTDD) Inhaltswarnungen:**
-  - Abruf bestaetigter Trigger (`yesVotes > noVotes`) ueber `DDD_PROXY_URL` (`cloudflare-ddd-proxy/ddd-proxy.js`).
+  - Abruf bestaetigter Trigger (`yesVotes > noVotes`) ueber `DTDD_WORKER_ORIGIN = https://ddd-proxy.luca-mathias.workers.dev` (`cloudflare-ddd-proxy/ddd-proxy.js`).
   - Konsolidierung in **6 Hauptkategorien (`DTDD_MAIN_CATEGORIES`)** (inkl. automatischer Migration frueherer 17 Kategorien):
     1. `Gewalt, Missbrauch & Kriminalität`
     2. `Blut, Tod & Tierleid`
@@ -77,7 +77,7 @@ Dokumentierter Funktionsumfang der Haupt-WebApp und installierbaren PWA unter `/
 
 - **Browser-Persistenz (`localStorage`):**
   - Speichert Sammlung (`filmsammlung_movies_v1`), Einstellungen (`filmsammlung_settings_v1`), Filmreihen (`filmsammlung_collections_v1`), Uebersetzungscache (`filmsammlung_translations_v1`), Sync-Session (`filmsammlung_sync_v1`), Offline-Loeschwarteschlange (`filmsammlung_sync_pending_deletes_v1`), EAN-Map (`filmsammlung_ean_map_v1`) und automatisches Lokal-Backup (`filmsammlung_local_backup_v1`).
-- **Cloud-Konto & Sicherheit (Cloudflare Worker + D1):**
+- **Cloud-Konto & Sicherheit (`https://filmsammlung-db.luca-mathias.workers.dev` + D1):**
   - Registrierung, Login, 20-stelliger Wiederherstellungscode (`POST /auth/recover`), Selbstbedienungs-Kontoloeschung (`DELETE /auth/me`) und 30-Tage-Bearer-Token.
   - **Serverseitige Encryption at Rest (`AES-GCM`)** ueber `DATA_ENC_KEY`, `HMAC-SHA256`-Lookup-Hashes und `PBKDF2` (`100'000` Iterationen) fuer Passwort- und Wiederherstellungscode-Hashes.
 - **Kollaborative Gruppen & Rollen:**

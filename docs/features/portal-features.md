@@ -56,7 +56,7 @@ Alle oeffentlichen Portal-Seiten befinden sich im Verzeichnis `github-pages/` (Z
 
 ## 4. Einstiegsseite & Live-Cloud-Status (`/` -> `/#status`)
 
-- Auf der Startseite (`github-pages/index.html`) fragt ein Skript den Cloudflare-Worker-Endpunkt `https://filmsammlung-api.luca-mathias.workers.dev/health` live ab.
+- Auf der Startseite (`github-pages/index.html`) fragt ein Skript (`github-pages/assets/site.js`) den Cloudflare-Worker-Endpunkt `https://filmsammlung-db.luca-mathias.workers.dev/health` live ab.
 - Vier Status-Karten zeigen Echtzeit-Telemetrie:
   1. **Worker API** (Erreichbarkeit / HTTP-Status)
   2. **D1-Datenbank** (Datenbank-Verbindungsstatus)
@@ -82,7 +82,7 @@ Alle oeffentlichen Portal-Seiten befinden sich im Verzeichnis `github-pages/` (Z
 
 ## 6. Geteilte Listen im Web (`/share/`)
 
-- **Token-Abruf:** Liest `?token=...` (oder manuelle Eingabe) und ruft `GET https://filmsammlung-api.luca-mathias.workers.dev/public/share/<token>` schreibgeschuetzt ab.
+- **Token-Abruf:** Liest `?token=...` (oder manuelle Eingabe) und ruft `GET https://filmsammlung-db.luca-mathias.workers.dev/public/share/<token>` schreibgeschuetzt ab.
 - **Filter & Suche:** Echtzeit-Suche ueber Titel und Notizen sowie FSK-Filter-Auswahl (`Alle`, `FSK 0`, `FSK 6`, `FSK 12`, `FSK 16`, `FSK 18`, `Ohne FSK`).
 - **Karten-Darstellung:** Zeigt Filmposter (mit Fallback-Platzhalter), Medientyp, Erscheinungsjahr, FSK-Plakette und bis zu **4 Trigger-Kategorie-Chips** pro Eintrag.
 - **Trigger-Status-Badges:** Differenzierte Kennzeichnung je Eintrag (`Ungeprueft`, `{count} Warnung(en)`, `Geprueft · keine Trigger`).
@@ -97,13 +97,13 @@ Alle oeffentlichen Portal-Seiten befinden sich im Verzeichnis `github-pages/` (Z
   - `filmsammlung-user-manual-de-en.pdf` (Zweisprachig DE + EN)
   - `filmsammlung-user-manual-de.pdf` (Deutsch `de-CH`)
   - `filmsammlung-user-manual-en.pdf` (Englisch)
-  - Alle PDFs werden bei Aenderungen von `.github/workflows/sync-pages.yml` mit Playwright Chromium durchsuchbar gerendert und ueber `add_pdf_bookmarks.py` mit eingebetteten PDF-Lesezeichen (`/Outlines`) ausgestattet; Versionsnummer und Datum werden via `check_manual_sync.py` synchron gehalten.
+  - Alle PDFs werden bei Aenderungen von `.github/workflows/sync-pages.yml` (`ubuntu-24.04`, Allowlist-Sync fuer `.github/` ohne `rm -rf pages-repo/.github`) mit Playwright Chromium durchsuchbar gerendert und ueber `add_pdf_bookmarks.py` mit eingebetteten PDF-Lesezeichen (`/Outlines`) ausgestattet; bei uebersprungenem Rebuild erfolgt ein abgesichertes Restore (`[ -f "/tmp/existing-pdfs/${pdf}" ]`). Versionsnummer und Datum werden via `check_manual_sync.py` synchron gehalten; `e2e-pwa-pages.yml` prueft die eingebetteten Handbuch-Diagramme per `.m-diagram-frame svg`.
 
 ---
 
 ## 8. Datenschutzerklaerung & Kontoloeschung (`/privacy/` & `/delete-account/`)
 
-- **Datenschutz (`/privacy/`):** Dokumentiert transparent die Trennung zwischen lokaler Browser-/Geraete-Speicherung (`localStorage`) und freiwilliger Cloud-Nutzung (Cloudflare Worker + D1 mit **serverseitiger Encryption at Rest via AES-GCM**, `HMAC-SHA256`-Suchindexes, `PBKDF2`-gehashten Passwoertern/Recovery-Codes sowie Proxys fuer TMDB, DoesTheDogDie, Wikidata/Wikipedia und YouTube `youtube-nocookie.com`).
+- **Datenschutz (`/privacy/`):** Dokumentiert transparent die Trennung zwischen lokaler Browser-/Geraete-Speicherung (`localStorage`) und freiwilliger Cloud-Nutzung (Cloudflare Worker `filmsammlung-db.luca-mathias.workers.dev` + D1 mit **serverseitiger Encryption at Rest via AES-GCM**, `HMAC-SHA256`-Suchindexes, `PBKDF2`-gehashten Passwoertern/Recovery-Codes sowie Proxys `tmdb.luca-mathias.workers.dev`, `ddd-proxy.luca-mathias.workers.dev`, `translate.luca-mathias.workers.dev`, Wikidata/Wikipedia und YouTube `youtube-nocookie.com`).
 - **Kontoloeschung (`/delete-account/`):** Bietet drei klar dokumentierte Wege:
   1. Direkte Loeschung in der App unter Cloud-Synchronisation.
   2. Selbstbedienung direkt auf der Webseite ueber zwei Tabs:

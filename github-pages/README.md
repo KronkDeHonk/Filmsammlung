@@ -43,7 +43,8 @@ The script checks:
 
 ## Sync & Pull Request Rules (Forward & Reverse Sync)
 
-- **Forward Sync (`KronkDeHonk/Filmsammlung` → here):** Driven by `sync-pages.yml` (`[skip-reverse-sync]` commit tag). Updates static site files, `/portal/`, `/app/`, `.github/scripts/`, and `README.md` while preserving `.github/workflows/` on this repository.
-- **Reverse Sync (here → `KronkDeHonk/Filmsammlung`):** Driven by `.github/workflows/reverse-sync-to-source.yml` using `SOURCE_REPO_TOKEN`.
+- **Forward Sync (`KronkDeHonk/Filmsammlung` -> here):** Driven by `sync-pages.yml` (`ubuntu-24.04`, `[skip-reverse-sync]` commit tag). Updates static site files, `/portal/`, `/app/`, `README.md`, and allowlisted `.github/` subpaths (`.github/scripts/`, `.github/workflows/e2e-pwa-pages.yml`, `.github/workflows/reverse-sync-to-source.yml`) while preserving unrelated files in `.github/` and guarding skipped PDF restores with `[ -f "/tmp/existing-pdfs/${pdf}" ]`.
+- **Reverse Sync (here -> `KronkDeHonk/Filmsammlung`):** Driven by `.github/workflows/reverse-sync-to-source.yml` using `SOURCE_REPO_TOKEN`.
   - Non-bot commits on `main` (without `[skip-reverse-sync]`) are checked for WASM integrity and `de-CH` hygiene, then proposed via a `sync/pages-<sha>` branch + Pull Request into `KronkDeHonk/Filmsammlung` (`github-pages/`, `docs/manual/assets/`, root web files, and `app/src/main/assets/` mirrors).
-  - Never force-pushes `KronkDeHonk/Filmsammlung` `main`, never alters `zxing_reader.wasm`, and leaves `.github/workflows/` untouched across syncs (`reverse-sync-to-source.yml` and `e2e-pwa-pages.yml` live directly at this repository's root `.github/workflows/`).
+  - Never force-pushes `KronkDeHonk/Filmsammlung` `main` and never alters `zxing_reader.wasm`.
+- **Live Verification (`e2e-pwa-pages.yml`):** Runs on `ubuntu-24.04` after `pages build and deployment` (or `workflow_dispatch`) behind a `gate` job, caches Playwright (`playwright-${{ runner.os }}-${{ steps.pw_ver.outputs.version }}`), checks inline `.m-diagram-frame svg` diagrams on `/manual/`, and retains Playwright reports only `if: failure()` (`retention-days: 7`).

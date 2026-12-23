@@ -33,19 +33,19 @@ Oeffentliches Web-Portal, installierbare Portal-PWA (`/portal/`) und Service-Rou
 
 ## 3. Live-Cloud-Status, Einladungen & Geteilte Listen
 
-- **Cloud-Status (`/#status`):** Fragt `https://filmsammlung-api.luca-mathias.workers.dev/health` ab und zeigt vier Live-Statuskacheln fuer **Worker API**, **D1-Datenbank**, **Tabellen** und **Verschluesselung**.
+- **Cloud-Status (`/#status`):** Fragt `https://filmsammlung-db.luca-mathias.workers.dev/health` ab und zeigt vier Live-Statuskacheln fuer **Worker API**, **D1-Datenbank**, **Tabellen** und **Verschluesselung**.
 - **Gruppen-Einladungen (`/invite/`):**
   - Liest 8-stellige alphanumerische oder 32-stellige Hex-Codes aus URL, Hash oder Pfad und prueft optionale Ablauf-Metadaten (inkl. `expires=unlimited`-Hinweis).
   - Erzeugt den QR-Code offline im Browser mittels `qrcode-svg.js`.
   - Bietet Direktuebergabe an `/app/?code=...`, Android-Intent (`intent://join?...#Intent;scheme=filmsammlung;package=com.filmsammlung.chvklm;end`) und `filmsammlung://invite?code=...` inkl. verifizierter App Links via `.well-known/assetlinks.json`.
 - **Geteilte Listen (`/share/`):**
-  - Laedt oeffentliche Sammlungen via `GET /public/share/<token>`.
+  - Laedt oeffentliche Sammlungen via `GET https://filmsammlung-db.luca-mathias.workers.dev/public/share/<token>`.
   - Suche nach Titel/Notiz, FSK-Filter (`Alle`, `0`, `6`, `12`, `16`, `18`, `Ohne FSK`), Posterkarten, Trigger-Status-Badge (`Ungeprueft`, `{count} Warnung(en)`, `Geprueft · keine Trigger`) sowie bis zu 4 Trigger-Kategorie-Chips.
 
 ---
 
 ## 4. Interaktives Handbuch, PDFs, Datenschutz & Kontoloeschung
 
-- **Handbuch (`/manual/`):** Sofortsuche (`/`-Kuerzel), Themen-Chips, Sticky-Inhaltsverzeichnis, eingebettete SVG-Diagramme (`manual/assets/*.svg`) und drei vorerstellte durchsuchbare PDFs mit Lesezeichen (`/Outlines`): `filmsammlung-user-manual-de-en.pdf`, `filmsammlung-user-manual-de.pdf`, `filmsammlung-user-manual-en.pdf`.
-- **Datenschutz (`/privacy/`):** Erklaert lokale Browser-Speicherung (`localStorage`), serverseitige Encryption at Rest (`AES-GCM` in Cloudflare D1, `HMAC-SHA256`-Indexes, `PBKDF2` mit `100'000` Iterationen) sowie die eingesetzten Metadaten-Proxys.
+- **Handbuch (`/manual/`):** Sofortsuche (`/`-Kuerzel), Themen-Chips, Sticky-Inhaltsverzeichnis, eingebettete SVG-Diagramme (`manual/assets/*.svg`, in `e2e-pwa-pages.yml` via `.m-diagram-frame svg` geprueft) und drei vorerstellte durchsuchbare PDFs mit Lesezeichen (`/Outlines`): `filmsammlung-user-manual-de-en.pdf`, `filmsammlung-user-manual-de.pdf`, `filmsammlung-user-manual-en.pdf` (Allowlist-Sync & abgesichertes PDF-Restore in `sync-pages.yml`).
+- **Datenschutz (`/privacy/`):** Erklaert lokale Browser-Speicherung (`localStorage`), serverseitige Encryption at Rest (`AES-GCM` in Cloudflare D1 via `filmsammlung-db.luca-mathias.workers.dev`, `HMAC-SHA256`-Indexes, `PBKDF2` mit `100'000` Iterationen) sowie die Metadaten-Proxys (`tmdb`, `ddd-proxy`, `translate` unter `*.luca-mathias.workers.dev`).
 - **Kontoloeschung (`/delete-account/`):** Unterstuetzt Loeschung in der App, per Self-Service auf der Seite (20-stelliger Wiederherstellungscode -> `POST /auth/recover` oder Benutzername/Passwort -> `POST /auth/login`, jeweils mit Bestaetigung -> `DELETE /auth/me`) oder per E-Mail an `filmsammlung@bluewin.ch`.

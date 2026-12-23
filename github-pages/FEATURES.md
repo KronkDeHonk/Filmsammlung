@@ -15,7 +15,7 @@ Dieses Dokument fasst den Funktionsumfang der nativen **Android-App (`com.filmsa
 - **Minimalberechtigungen:** Nur `INTERNET`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS` und `WAKE_LOCK`; zudem `android:allowBackup="false"` sowie `launchMode="singleTop"`.
 
 ### 2. Offline-App-Hosting & WebView-Integration (`MainActivity.kt`)
-- **Gebundene Offline-Assets:** Die gesamte WebApp inklusive `zxing_reader.wasm` (`958'792` Bytes) liegt direkt im APK unter `app/src/main/assets/` und wird lokal ueber `https://filmsammlung.local/filmsammlung.html` ausgeliefert (`allowFileAccess = false`, `mixedContentMode = MIXED_CONTENT_NEVER_ALLOW`).
+- **Gebundene Offline-Assets:** Die gesamte WebApp inklusive `zxing_reader.wasm` (`958'792` Bytes, SHA-256 `98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1`) wird per 3-Wege-Spiegelung (`root` -> `app/src/main/assets/` und `github-pages/app/`) gebuendelt und lokal ueber `https://filmsammlung.local/filmsammlung.html` ausgeliefert (`allowFileAccess = false`, `mixedContentMode = MIXED_CONTENT_NEVER_ALLOW`).
 - **Randlose Compose-Oberflaeche:** `enableEdgeToEdge()`, sichere Insets (`safeDrawingPadding`), native Zurueck-Steuerung (`BackHandler`), native `AlertDialog`-Fenster fuer Web-Rueckfragen sowie Datei-Picker (`*/*`) fuer JSON-, CSV-, XLSX- und Foto-Imports.
 - **Vollbild-Trailer:** Querformat-Vollbildmodus (`SCREEN_ORIENTATION_SENSOR_LANDSCAPE`) mit ausgeblendeten Systemleisten fuer eingebettete `youtube-nocookie.com`-Trailer.
 
@@ -28,3 +28,8 @@ Dieses Dokument fasst den Funktionsumfang der nativen **Android-App (`com.filmsa
 
 ### 4. Deep Links & App Links (`InviteDeepLinkParser.kt`)
 - Oeffnet Einladungen direkt in der App ueber `https://filmsammlung.github.io/invite` (verifiziert ueber `.well-known/assetlinks.json`), `filmsammlung://join`, `filmsammlung://invite` und `app://invite` sowohl bei Kaltstart als auch im laufenden Betrieb.
+
+### 5. CI/CD, Spiegelung & Bereitstellung
+- **`build-apk.yml` (JDK 21):** Veroeffentlicht `Filmsammlung.apk` ueber GitHub Releases & Artefakt `Filmsammlung-apk` (plus optionales signiertes Release-AAB bei hinterlegten Secrets; keine Google-Play-Store-Veroeffentlichung oder Abrechnung).
+- **`android-e2e.yml` (JDK 21):** Fehlerberichte nur `if: failure()` (`retention-days: 7`), `Filmsammlung-debug-apk` beibehalten (`retention-days: 7`), `emulator-e2e` nur bei `push`/`workflow_dispatch`.
+- **`verify-assets.yml` / `sync-pages.yml` / `e2e-pwa-pages.yml`:** JS-Syntax & 3-Wege-Paritaet, Allowlist-Sync fuer `.github/` (ohne `rm -rf pages-repo/.github`) inkl. abgesichertem PDF-Restore (`[ -f "/tmp/existing-pdfs/${pdf}" ]`), sowie Live-Pruefung mit `gate`-Job, Playwright-Cache und `.m-diagram-frame svg`-Diagrammpruefung.

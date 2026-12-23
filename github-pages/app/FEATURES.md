@@ -6,7 +6,7 @@ Funktionsuebersicht der unter `/app/` installierbaren Haupt-WebApp (`filmsammlun
 
 ## 1. Installierbare WebApp & Onboarding
 
-- **Isolierte App-PWA (`/app/`):** Eigenstaendiges Manifest (`id: "/app/"`, `start_url: "/app/"`, `scope: "/app/"`, `theme_color: "#dc2626"`, `background_color: "#0f172a"`) und eigener Service Worker (`filmsammlung-app-v26` + Bild-Cache `filmsammlung-images-v2` fuer bis zu `600` Poster) inklusive Offline-Pre-Cache von `zxing_reader.wasm`.
+- **Isolierte App-PWA (`/app/`):** Eigenstaendiges Manifest (`id: "/app/"`, `start_url: "/app/"`, `scope: "/app/"`, `theme_color: "#dc2626"`, `background_color: "#0f172a"`) und eigener Service Worker (`filmsammlung-app-v26` + Bild-Cache `filmsammlung-images-v2` fuer bis zu `600` Poster) inklusive Offline-Pre-Cache von `zxing_reader.wasm` (`958'792` Bytes, SHA-256 `98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1`); 3-Wege-Spiegelung `root` -> `app/src/main/assets/` und `github-pages/app/`.
 - **Zweisprachigkeit (`de-CH` / `en`):** Sprachauswahl beim ersten Start und jederzeit in den Einstellungen umschaltbar; Schweizer Hochdeutsch konsequent mit `ss`.
 - **Interaktives Tutorial:** 6-Schritte-Spotlight-Einfuehrung beim Erststart fuer Suche, Hinzufuegen, Scanner, Filter, Mehrfachauswahl und Sync.
 
@@ -28,11 +28,11 @@ Funktionsuebersicht der unter `/app/` installierbaren Haupt-WebApp (`filmsammlun
 
 ## 3. TMDB-, Wikipedia-, Trailer- & Triggerwarnungs-Integration
 
-- **TMDB-Verknuepfung:** Live-Suche nach Filmen & Serien (inkl. DE-FSK), Hinzufuegen ueber TMDB-URL, manuelle Eingabe ohne TMDB sowie nachtraegliche TMDB-Neuverknuepfung im Bearbeitungsdialog.
+- **TMDB-Verknuepfung:** Live-Suche nach Filmen & Serien (inkl. DE-FSK) ueber `https://tmdb.luca-mathias.workers.dev`, Hinzufuegen ueber TMDB-URL, manuelle Eingabe ohne TMDB sowie nachtraegliche TMDB-Neuverknuepfung im Bearbeitungsdialog.
 - **Beschreibungen & Trailer:** Lokalisierte Filminfos mit Wikidata-SPARQL-/DE-Wikipedia-Fallback sowie Opt-in-YouTube-Trailer ueber `youtube-nocookie.com` (werden erst beim Klick geladen).
 - **DoesTheDogDie (DTDD) Inhaltswarnungen:**
-  - Konsolidierung bestaetigter Themen (`yesVotes > noVotes`) in **6 Hauptkategorien** (`Gewalt, Missbrauch & Kriminalitaet`, `Blut, Tod & Tierleid`, `Psychische Gesundheit, Sucht & Medizin`, `Diskriminierung, Mobbing & Konflikte`, `Krieg, Katastrophen & Unfaelle`, `Horror, Sinne, Sexualitaet & Emotionen`).
-  - Automatische `de-CH`-Uebersetzung per eingebautem Woerterbuch und Worker-Cache.
+  - Abruf ueber `https://ddd-proxy.luca-mathias.workers.dev` und Konsolidierung bestaetigter Themen (`yesVotes > noVotes`) in **6 Hauptkategorien** (`Gewalt, Missbrauch & Kriminalitaet`, `Blut, Tod & Tierleid`, `Psychische Gesundheit, Sucht & Medizin`, `Diskriminierung, Mobbing & Konflikte`, `Krieg, Katastrophen & Unfaelle`, `Horror, Sinne, Sexualitaet & Emotionen`).
+  - Automatische `de-CH`-Uebersetzung per eingebautem Woerterbuch und Worker-Cache (`https://translate.luca-mathias.workers.dev`).
   - Manuelle Trigger-Checkliste, eigener Trigger-Hinweis, manuelle DTDD-URL-Zuordnung, `triggersChecked`-Markierung und transparente Statusanzeigen (`Keine bestaetigten Trigger`, `Nicht auf DTDD gefunden`, `DTDD-Limit erreicht`, `Fehler beim Abruf`, `Noch nicht abgerufen`).
 
 ---
@@ -51,7 +51,7 @@ Funktionsuebersicht der unter `/app/` installierbaren Haupt-WebApp (`filmsammlun
 ## 5. Datensicherung, Cloud-Sync, Drucklisten & Exporte
 
 - **Lokaler Speicher (`localStorage`):** Vollstaendige Offline-Nutzung inklusive automatischem lokalem Snapshot-Backup (`filmsammlung_local_backup_v1`).
-- **Cloud-Gruppen & Freigaben (Cloudflare Worker + D1):**
+- **Cloud-Gruppen & Freigaben (`https://filmsammlung-db.luca-mathias.workers.dev` + D1):**
   - Konto mit Benutzername/Passwort, 20-stelligem Wiederherstellungscode und Selbstbedienungs-Loeschung; serverseitige Encryption at Rest (`AES-GCM`), `HMAC-SHA256`-Indexes und `PBKDF2`-Passwort-Hashes.
   - Rollenmodell (`head`, `co_head`, `editor`, `viewer`), sparsames Versions-Polling, Offline-Warteschlange fuer Loeschungen, konfigurierbare Einladungslinks und widerrufbare oeffentliche Share-Links (`/share/?token=...`).
 - **Export, Import & Druck:**
