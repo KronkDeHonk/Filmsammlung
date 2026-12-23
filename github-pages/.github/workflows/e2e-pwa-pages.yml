@@ -382,16 +382,31 @@ jobs:
             expect(manualText).not.toMatch(/[ßẞ]/);
 
             const svgDims = await page.evaluate(() =>
-              Array.from(document.querySelectorAll('.m-diagram-frame svg')).map((svg) => ({
-                src: svg.getAttribute('aria-labelledby') || 'svg-diagram',
-                complete: true,
-                width: svg.getBoundingClientRect().width,
-              }))
+              Array.from(document.querySelectorAll('.m-diagram-frame svg')).map((svg) => {
+                const frame = svg.closest('.m-diagram-frame');
+                const isHidden =
+                  Boolean(svg.closest('[hidden], details:not([open])')) ||
+                  getComputedStyle(svg).display === 'none' ||
+                  getComputedStyle(svg).visibility === 'hidden' ||
+                  (frame instanceof HTMLElement &&
+                    frame.offsetParent === null &&
+                    getComputedStyle(frame).position !== 'fixed');
+                return {
+                  src: svg.getAttribute('aria-labelledby') || 'svg-diagram',
+                  hasViewBox: Boolean(svg.getAttribute('viewBox')),
+                  isHidden,
+                  width: svg.getBoundingClientRect().width,
+                };
+              })
             );
             expect(svgDims.length).toBeGreaterThanOrEqual(4);
+            const visibleSvgs = svgDims.filter((img) => !img.isHidden);
+            expect(visibleSvgs.length, 'Expected at least 1 visible diagram SVG').toBeGreaterThanOrEqual(1);
             for (const img of svgDims) {
-              expect(img.complete, `SVG did not load: ${img.src}`).toBe(true);
-              expect(img.width, `SVG has zero width: ${img.src}`).toBeGreaterThan(0);
+              expect(img.hasViewBox, `SVG missing viewBox: ${img.src}`).toBe(true);
+              if (!img.isHidden) {
+                expect(img.width, `Visible SVG has zero width: ${img.src}`).toBeGreaterThan(0);
+              }
             }
           });
           EOF
