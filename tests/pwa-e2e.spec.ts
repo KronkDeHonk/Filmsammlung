@@ -502,6 +502,14 @@ test.describe('Sync groups, unlimited invites, /invite/ QR, /share/ chips, /manu
         await page.route('https://filmsammlung-db.luca-mathias.workers.dev/**', async (route) => {
             const url = new URL(route.request().url());
             const method = route.request().method();
+            if (url.pathname === '/auth/me' && method === 'GET') {
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify({ userId: 'u-1', displayName: 'Luca', username: 'luca' })
+                });
+                return;
+            }
             if (url.pathname === '/groups' && method === 'GET') {
                 await route.fulfill({
                     status: 200,
