@@ -1,0 +1,801 @@
+name: Merge Pages Sync PR & Manual Sync
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Operation mode: merge an existing sync/pages-* PR or stage a manual sync PR from filmsammlung.github.io'
+        required: true
+        type: choice
+        options:
+          - merge-pr
+          - manual-sync
+        default: merge-pr
+      pr_number:
+        description: 'PR number to validate and merge (merge-pr mode; optional if exactly one open sync/pages-* PR exists)'
+        required: false
+        type: string
+        default: ''
+      branch:
+        description: 'Head branch filter (merge-pr mode, e.g. sync/pages-1234abcd) or Pages source ref (manual-sync mode, default: main)'
+        required: false
+        type: string
+        default: ''
+      dry_run:
+        description: 'Validate all guardrails and print planned actions without merging, pushing, or opening a PR'
+        required: true
+        type: boolean
+        default: true
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+
+# Least-privilege default; write scopes are granted only on the manual workflow_dispatch jobs that need them.
+permissions:
+  contents: read
+
+concurrency:
+  group: merge-pages-sync-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.pr_number || inputs.branch || github.ref }}
+  cancel-in-progress: false
+
+env:
+  PAGES_REPO: 'Filmsammlung/filmsammlung.github.io'
+  EXPECTED_WASM_SIZE: '958792'
+  EXPECTED_WASM_SHA256: '98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1'
+
+jobs:
+  # Read-only guardrail check for same-repo sync/pages-* pull requests (never forks, never auto-merges).
+  guard-pages-sync-pr:
+    name: Guard sync/pages-* Pull Request
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.base.ref == 'main' &&
+      startsWith(github.event.pull_request.head.ref, 'sync/pages-') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout PR Head (read-only)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Setup Node.js & Python
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Verify PR Diff Allowlist, Worker Block & Root Scope Isolation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          gh api --paginate --slurp "repos/${REPO}/pulls/${PR_NUMBER}/files?per_page=100" > /tmp/pr-files.json
+
+          python3 - <<'PY'
+          import json, re, sys
+
+          with open("/tmp/pr-files.json", "r", encoding="utf-8") as f:
+              pages = json.load(f)
+          files = [item for page in pages for item in (page if isinstance(page, list) else [])]
+
+          if not files:
+              print("::error::PR contains no changed files.")
+              sys.exit(1)
+
+          blocked_prefixes = (
+              "cloudflare-d1-worker/",
+              "cloudflare-ddd-proxy/",
+          )
+          forbidden_pages_root = {
+              "github-pages/sw.js",
+              "github-pages/portal-sw.js",
+              "github-pages/manifest.webmanifest",
+              "github-pages/portal-manifest.webmanifest",
+          }
+          allow_patterns = [
+              re.compile(r"^github-pages/(index\.html|404\.html|offline\.html|README\.md|FEATURES\.md|\.nojekyll)$"),
+              re.compile(r"^github-pages/\.well-known/assetlinks\.json$"),
+              re.compile(r"^github-pages/(assets|invite|manual|portal|privacy|share|delete-account|app)/.+$"),
+              re.compile(r"^github-pages/\.github/scripts/.+$"),
+              re.compile(r"^github-pages/\.github/workflows/(e2e-pwa-pages\.yml|reverse-sync-to-source\.yml)$"),
+              re.compile(r"^docs/manual/assets/.+$"),
+              re.compile(r"^(filmsammlung\.html|manifest\.webmanifest|sw\.js)$"),
+              re.compile(r"^(icons|css|js)/.+$"),
+              re.compile(r"^app/src/main/assets/(filmsammlung\.html|manifest\.webmanifest|sw\.js)$"),
+              re.compile(r"^app/src/main/assets/(icons|css|js)/.+$"),
+          ]
+
+          paths = []
+          errors = []
+          for entry in files:
+              status = entry.get("status", "")
+              candidates = [entry.get("filename", "")]
+              if entry.get("previous_filename"):
+                  candidates.append(entry["previous_filename"])
+              for raw in candidates:
+                  p = raw.replace("\\", "/")
+                  paths.append((status, p))
+                  if any(p == pref.rstrip("/") or p.startswith(pref) for pref in blocked_prefixes):
+                      errors.append(f"Blocked worker path touched ({status}): {p}")
+                  elif p in forbidden_pages_root and status != "removed":
+                      errors.append(f"Forbidden Pages root PWA scope-hijack file ({status}): {p}")
+                  elif p.endswith("/zxing_reader.wasm") and status == "removed":
+                      errors.append(f"Refusing removal of zxing_reader.wasm: {p}")
+                  elif not any(rx.match(p) for rx in allow_patterns):
+                      errors.append(f"Path outside sync/allowlist policy ({status}): {p}")
+
+          # Reject bulk deletions of allowlisted github-pages/.github/ roots.
+          removed_gh_wf = [
+              p for st, p in paths
+              if st == "removed" and p in {
+                  "github-pages/.github/workflows/e2e-pwa-pages.yml",
+                  "github-pages/.github/workflows/reverse-sync-to-source.yml",
+                  "github-pages/.github/scripts/verify-pages-parity.sh",
+              }
+          ]
+          if removed_gh_wf:
+              errors.append(f"Refusing deletion of required allowlisted .github files: {removed_gh_wf}")
+
+          if errors:
+              for err in errors:
+                  print(f"::error::{err}")
+              sys.exit(1)
+
+          print(f"Path allowlist & guardrail checks passed for {len(files)} changed file(s).")
+          PY
+
+      - name: Verify zxing_reader.wasm, Root Isolation & de-CH Hygiene
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+
+          # Check root scope-hijack files are absent on disk.
+          for hijack in \
+            github-pages/sw.js \
+            github-pages/portal-sw.js \
+            github-pages/manifest.webmanifest \
+            github-pages/portal-manifest.webmanifest; do
+            if [ -e "$hijack" ]; then
+              echo "::error::Forbidden Pages root PWA scope-hijack file exists: ${hijack}"
+              exit 1
+            fi
+          done
+
+          # Check zxing_reader.wasm size and SHA-256 wherever present.
+          FOUND_WASM=0
+          for wasm in \
+            github-pages/app/js/vendor/zxing_reader.wasm \
+            js/vendor/zxing_reader.wasm \
+            app/src/main/assets/js/vendor/zxing_reader.wasm; do
+            if [ -f "$wasm" ]; then
+              FOUND_WASM=$((FOUND_WASM + 1))
+              ACTUAL_SIZE="$(stat -c '%s' "$wasm")"
+              ACTUAL_SHA="$(sha256sum "$wasm" | awk '{print $1}')"
+              if [ "$ACTUAL_SIZE" != "$EXPECTED_WASM_SIZE" ] || [ "$ACTUAL_SHA" != "$EXPECTED_WASM_SHA256" ]; then
+                echo "::error::WASM integrity mismatch on ${wasm} (${ACTUAL_SIZE} bytes, sha256=${ACTUAL_SHA})."
+                exit 1
+              fi
+              echo "WASM OK: ${wasm} (${ACTUAL_SIZE} bytes)"
+            fi
+          done
+          test "$FOUND_WASM" -ge 1 || {
+            echo "::error::Expected at least one zxing_reader.wasm copy to verify."
+            exit 1
+          }
+
+          # Enforce de-CH (no ß / ẞ) on touched text/docs/UI/JS files using existing normalizer exclusions.
+          python3 - <<'PY'
+          import json, pathlib, re, sys
+
+          with open("/tmp/pr-files.json", "r", encoding="utf-8") as f:
+              pages = json.load(f)
+          files = [item for page in pages for item in (page if isinstance(page, list) else [])]
+
+          text_exts = {".html", ".md", ".css", ".svg", ".webmanifest", ".txt", ".js", ".json"}
+          normalizer_re = re.compile(r"replace\(/[\[\]\\u00df\u1e9eßẞ]|äöüß|niemals 'ß'|statt ß")
+          failures = []
+          for entry in files:
+              if entry.get("status") == "removed":
+                  continue
+              rel = entry.get("filename", "").replace("\\", "/")
+              p = pathlib.Path(rel)
+              if not p.is_file() or p.suffix.lower() not in text_exts:
+                  continue
+              if "vendor/" in rel and p.suffix.lower() == ".js":
+                  continue
+              for idx, line in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                  if "ß" in line or "ẞ" in line:
+                      if p.suffix.lower() == ".js" and normalizer_re.search(line):
+                          continue
+                      failures.append(f"{rel}:{idx}: {line.strip()[:100]}")
+
+          if failures:
+              print("::error::Found non-de-CH Eszett (ß/ẞ) in touched files:")
+              print("\n".join(failures[:30]))
+              sys.exit(1)
+          print("de-CH hygiene check OK (0 disallowed Eszett in touched files).")
+          PY
+
+          if [ -f github-pages/.github/scripts/verify-pages-parity.sh ]; then
+            bash github-pages/.github/scripts/verify-pages-parity.sh github-pages
+          fi
+
+  # Explicit manual merge of an existing same-repo sync/pages-* PR after all checks & guardrails pass.
+  merge-sync-pr:
+    name: Validate & Merge sync/pages-* PR
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'merge-pr'
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+      statuses: read
+    steps:
+      - name: Resolve & Validate Target sync/pages-* PR
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          INPUT_PR: ${{ inputs.pr_number }}
+          INPUT_BRANCH: ${{ inputs.branch }}
+        run: |
+          set -euo pipefail
+
+          if [ -n "$INPUT_PR" ]; then
+            if ! [[ "$INPUT_PR" =~ ^[0-9]+$ ]]; then
+              echo "::error::Invalid pr_number '${INPUT_PR}' (digits only)."
+              exit 1
+            fi
+            gh pr view "$INPUT_PR" --repo "$REPO" \
+              --json number,state,isDraft,baseRefName,headRefName,headRefOid,headRepository,headRepositoryOwner,author,title,mergeStateStatus,mergeable \
+              > /tmp/target-pr.json
+          else
+            gh pr list --repo "$REPO" --state open --base main --limit 100 \
+              --json number,state,isDraft,baseRefName,headRefName,headRefOid,headRepository,headRepositoryOwner,author,title,mergeStateStatus,mergeable \
+              > /tmp/open-prs.json
+
+            python3 - <<'PY'
+          import json, os, sys
+
+          repo = os.environ["REPO"]
+          branch_filter = os.environ.get("INPUT_BRANCH", "").strip()
+          with open("/tmp/open-prs.json", "r", encoding="utf-8") as f:
+              prs = json.load(f)
+
+          candidates = []
+          for pr in prs:
+              head_repo = pr.get("headRepository") or {}
+              owner = (pr.get("headRepositoryOwner") or {}).get("login", "")
+              full_name = f"{owner}/{head_repo.get('name', '')}" if owner and head_repo.get("name") else ""
+              if full_name != repo:
+                  continue
+              if not pr.get("headRefName", "").startswith("sync/pages-"):
+                  continue
+              if branch_filter and pr.get("headRefName") != branch_filter:
+                  continue
+              candidates.append(pr)
+
+          if len(candidates) != 1:
+              nums = [f"#{p['number']} ({p['headRefName']})" for p in candidates]
+              print(f"::error::Expected exactly 1 open same-repo sync/pages-* PR, found {len(candidates)}: {nums}. Pass pr_number or branch explicitly.")
+              sys.exit(1)
+
+          with open("/tmp/target-pr.json", "w", encoding="utf-8") as f:
+              json.dump(candidates[0], f)
+          PY
+          fi
+
+          python3 - <<'PY'
+          import json, os, re, sys
+
+          repo = os.environ["REPO"]
+          branch_filter = os.environ.get("INPUT_BRANCH", "").strip()
+          with open("/tmp/target-pr.json", "r", encoding="utf-8") as f:
+              pr = json.load(f)
+
+          head_repo = pr.get("headRepository") or {}
+          owner = (pr.get("headRepositoryOwner") or {}).get("login", "")
+          full_name = f"{owner}/{head_repo.get('name', '')}" if owner and head_repo.get("name") else ""
+          head_ref = pr.get("headRefName", "")
+          head_sha = pr.get("headRefOid", "")
+          number = pr.get("number")
+          title = pr.get("title", "")
+          author_login = (pr.get("author") or {}).get("login", "")
+          repo_owner = repo.split("/", 1)[0]
+
+          if pr.get("state") != "OPEN":
+              print(f"::error::PR #{number} is not open (state={pr.get('state')}).")
+              sys.exit(1)
+          if pr.get("isDraft"):
+              print(f"::error::PR #{number} is still a draft; refusing merge.")
+              sys.exit(1)
+          if pr.get("baseRefName") != "main":
+              print(f"::error::PR #{number} targets '{pr.get('baseRefName')}', expected 'main'.")
+              sys.exit(1)
+          if full_name != repo:
+              print(f"::error::PR #{number} originates from '{full_name}' (fork or unknown repo); refusing merge.")
+              sys.exit(1)
+          if not re.match(r"^sync/pages-[A-Za-z0-9._-]+$", head_ref):
+              print(f"::error::PR #{number} branch '{head_ref}' does not match '^sync/pages-'.")
+              sys.exit(1)
+          if branch_filter and head_ref != branch_filter:
+              print(f"::error::PR #{number} head branch '{head_ref}' does not match requested '{branch_filter}'.")
+              sys.exit(1)
+
+          # Restrict to automation bot or repository owner (SOURCE_REPO_TOKEN PAT runs as owner).
+          author_obj = pr.get("author") or {}
+          is_trusted_bot = bool(author_obj.get("is_bot")) and author_login.lower() in {"github-actions", "github-actions[bot]", "app/github-actions"}
+          if not (is_trusted_bot or author_login.lower() == repo_owner.lower()):
+              print(f"::error::PR #{number} author '{author_login}' is not the repo owner ('{repo_owner}') or github-actions bot.")
+              sys.exit(1)
+
+          print(f"Resolved PR #{number}: {head_ref}@{head_sha[:8]} by {author_login} ({title})")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"pr_number={number}\n")
+              out.write(f"head_ref={head_ref}\n")
+              out.write(f"head_sha={head_sha}\n")
+              out.write(f"pr_title={title.replace(chr(10), ' ').strip()}\n")
+          PY
+
+      - name: Verify All Checks Passed on PR Head SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ steps.resolve.outputs.head_sha }}
+          CURRENT_WORKFLOW: ${{ github.workflow }}
+        run: |
+          set -euo pipefail
+          gh api --paginate --slurp "repos/${REPO}/commits/${HEAD_SHA}/check-runs?per_page=100" > /tmp/check-runs.json
+          gh api "repos/${REPO}/commits/${HEAD_SHA}/status" > /tmp/commit-status.json
+
+          python3 - <<'PY'
+          import json, os, sys
+
+          current_wf = os.environ.get("CURRENT_WORKFLOW", "")
+          with open("/tmp/check-runs.json", "r", encoding="utf-8") as f:
+              raw_pages = json.load(f)
+          with open("/tmp/commit-status.json", "r", encoding="utf-8") as f:
+              raw_status = json.load(f)
+
+          runs = []
+          for page in (raw_pages if isinstance(raw_pages, list) else [raw_pages]):
+              if isinstance(page, dict):
+                  runs.extend(page.get("check_runs", []))
+          if not runs:
+              print("::error::No check runs found on PR head SHA; refusing unverified merge.")
+              sys.exit(1)
+
+          failures = []
+          passed = 0
+          for run in runs:
+              name = run.get("name", "<unnamed>")
+              status = run.get("status", "")
+              conclusion = run.get("conclusion")
+              if current_wf and name == current_wf:
+                  continue
+              if status != "completed":
+                  failures.append(f"Check not completed: {name} (status={status})")
+              elif conclusion not in ("success", "neutral", "skipped"):
+                  failures.append(f"Check failed: {name} (conclusion={conclusion})")
+              else:
+                  passed += 1
+
+          combined_state = raw_status.get("state", "pending")
+          statuses = raw_status.get("statuses", [])
+          if statuses and combined_state != "success":
+              failures.append(f"Combined commit status is '{combined_state}'")
+
+          if passed == 0 and not failures:
+              failures.append("Zero completed passing checks on PR head SHA.")
+
+          if failures:
+              for msg in failures:
+                  print(f"::error::{msg}")
+              sys.exit(1)
+
+          print(f"All {passed} check run(s) and commit statuses passed on HEAD SHA.")
+          PY
+
+      - name: Checkout PR Head for Content Guardrails
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.resolve.outputs.head_sha }}
+          persist-credentials: false
+
+      - name: Setup Node.js & Python
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Verify Diff Allowlist, Worker Block, WASM, Root Isolation & de-CH Hygiene
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.resolve.outputs.pr_number }}
+        run: |
+          set -euo pipefail
+          gh api --paginate --slurp "repos/${REPO}/pulls/${PR_NUMBER}/files?per_page=100" > /tmp/pr-files.json
+
+          python3 - <<'PY'
+          import json, pathlib, re, sys
+
+          with open("/tmp/pr-files.json", "r", encoding="utf-8") as f:
+              pages = json.load(f)
+          files = [item for page in pages for item in (page if isinstance(page, list) else [])]
+
+          if not files:
+              print("::error::PR contains no changed files.")
+              sys.exit(1)
+
+          blocked_prefixes = (
+              "cloudflare-d1-worker/",
+              "cloudflare-ddd-proxy/",
+          )
+          forbidden_pages_root = {
+              "github-pages/sw.js",
+              "github-pages/portal-sw.js",
+              "github-pages/manifest.webmanifest",
+              "github-pages/portal-manifest.webmanifest",
+          }
+          allow_patterns = [
+              re.compile(r"^github-pages/(index\.html|404\.html|offline\.html|README\.md|FEATURES\.md|\.nojekyll)$"),
+              re.compile(r"^github-pages/\.well-known/assetlinks\.json$"),
+              re.compile(r"^github-pages/(assets|invite|manual|portal|privacy|share|delete-account|app)/.+$"),
+              re.compile(r"^github-pages/\.github/scripts/.+$"),
+              re.compile(r"^github-pages/\.github/workflows/(e2e-pwa-pages\.yml|reverse-sync-to-source\.yml)$"),
+              re.compile(r"^docs/manual/assets/.+$"),
+              re.compile(r"^(filmsammlung\.html|manifest\.webmanifest|sw\.js)$"),
+              re.compile(r"^(icons|css|js)/.+$"),
+              re.compile(r"^app/src/main/assets/(filmsammlung\.html|manifest\.webmanifest|sw\.js)$"),
+              re.compile(r"^app/src/main/assets/(icons|css|js)/.+$"),
+          ]
+          text_exts = {".html", ".md", ".css", ".svg", ".webmanifest", ".txt", ".js", ".json"}
+          normalizer_re = re.compile(r"replace\(/[\[\]\\u00df\u1e9eßẞ]|äöüß|niemals 'ß'|statt ß")
+
+          errors = []
+          for entry in files:
+              status = entry.get("status", "")
+              candidates = [entry.get("filename", "")]
+              if entry.get("previous_filename"):
+                  candidates.append(entry["previous_filename"])
+              for raw in candidates:
+                  p = raw.replace("\\", "/")
+                  if any(p == pref.rstrip("/") or p.startswith(pref) for pref in blocked_prefixes):
+                      errors.append(f"Blocked worker path touched ({status}): {p}")
+                  elif p in forbidden_pages_root and status != "removed":
+                      errors.append(f"Forbidden Pages root PWA scope-hijack file ({status}): {p}")
+                  elif p.endswith("/zxing_reader.wasm") and status == "removed":
+                      errors.append(f"Refusing removal of zxing_reader.wasm: {p}")
+                  elif not any(rx.match(p) for rx in allow_patterns):
+                      errors.append(f"Path outside sync/allowlist policy ({status}): {p}")
+
+              if status != "removed":
+                  rel = entry.get("filename", "").replace("\\", "/")
+                  fp = pathlib.Path(rel)
+                  if fp.is_file() and fp.suffix.lower() in text_exts:
+                      if not ("vendor/" in rel and fp.suffix.lower() == ".js"):
+                          for idx, line in enumerate(fp.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                              if "ß" in line or "ẞ" in line:
+                                  if fp.suffix.lower() == ".js" and normalizer_re.search(line):
+                                      continue
+                                  errors.append(f"Non-de-CH Eszett (ß/ẞ) in {rel}:{idx}: {line.strip()[:100]}")
+
+          if errors:
+              for err in errors[:40]:
+                  print(f"::error::{err}")
+              sys.exit(1)
+
+          print(f"Allowlist, worker block, root isolation & de-CH checks passed ({len(files)} file(s)).")
+          PY
+
+          for hijack in \
+            github-pages/sw.js \
+            github-pages/portal-sw.js \
+            github-pages/manifest.webmanifest \
+            github-pages/portal-manifest.webmanifest; do
+            if [ -e "$hijack" ]; then
+              echo "::error::Forbidden Pages root PWA scope-hijack file exists: ${hijack}"
+              exit 1
+            fi
+          done
+
+          FOUND_WASM=0
+          for wasm in \
+            github-pages/app/js/vendor/zxing_reader.wasm \
+            js/vendor/zxing_reader.wasm \
+            app/src/main/assets/js/vendor/zxing_reader.wasm; do
+            if [ -f "$wasm" ]; then
+              FOUND_WASM=$((FOUND_WASM + 1))
+              ACTUAL_SIZE="$(stat -c '%s' "$wasm")"
+              ACTUAL_SHA="$(sha256sum "$wasm" | awk '{print $1}')"
+              if [ "$ACTUAL_SIZE" != "$EXPECTED_WASM_SIZE" ] || [ "$ACTUAL_SHA" != "$EXPECTED_WASM_SHA256" ]; then
+                echo "::error::WASM integrity mismatch on ${wasm} (${ACTUAL_SIZE} bytes, sha256=${ACTUAL_SHA})."
+                exit 1
+              fi
+              echo "WASM OK: ${wasm} (${ACTUAL_SIZE} bytes)"
+            fi
+          done
+          test "$FOUND_WASM" -ge 1
+
+          if [ -f github-pages/.github/scripts/verify-pages-parity.sh ]; then
+            bash github-pages/.github/scripts/verify-pages-parity.sh github-pages
+          fi
+
+      - name: Squash-Merge PR into main & Delete Head Branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.resolve.outputs.pr_number }}
+          HEAD_SHA: ${{ steps.resolve.outputs.head_sha }}
+          HEAD_REF: ${{ steps.resolve.outputs.head_ref }}
+          PR_TITLE: ${{ steps.resolve.outputs.pr_title }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          SUBJECT="${PR_TITLE}"
+          if [[ "$SUBJECT" != *"[skip-reverse-sync]"* ]]; then
+            SUBJECT="${SUBJECT} [skip-reverse-sync]"
+          fi
+
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "DRY RUN: Would squash-merge PR #${PR_NUMBER} (${HEAD_REF}@${HEAD_SHA:0:8}) into main with subject '${SUBJECT}' and delete branch '${HEAD_REF}'."
+            exit 0
+          fi
+
+          gh pr merge "$PR_NUMBER" \
+            --repo "$REPO" \
+            --squash \
+            --delete-branch \
+            --match-head-commit "$HEAD_SHA" \
+            --subject "$SUBJECT"
+          echo "Merged PR #${PR_NUMBER} (${HEAD_REF}) into main and requested head branch deletion."
+
+  # Manual sync from Filmsammlung/filmsammlung.github.io staged on a branch/PR (never pushes/force-pushes main).
+  manual-sync-to-pr:
+    name: Manual Sync via Branch/PR
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'manual-sync'
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout Source Repo (main)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: source-repo
+
+      - name: Clone Pages Repo (read-only)
+        env:
+          PAGES_DEPLOY_TOKEN: ${{ secrets.PAGES_DEPLOY_TOKEN }}
+          PAGES_REF_INPUT: ${{ inputs.branch }}
+        run: |
+          set -euo pipefail
+          PAGES_REF="${PAGES_REF_INPUT:-main}"
+          if ! [[ "$PAGES_REF" =~ ^[A-Za-z0-9._/-]+$ ]] || [[ "$PAGES_REF" == *".."* ]]; then
+            echo "::error::Invalid Pages ref '${PAGES_REF}'."
+            exit 1
+          fi
+          if [ -n "${PAGES_DEPLOY_TOKEN:-}" ]; then
+            AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$PAGES_DEPLOY_TOKEN" | base64 -w0)"
+            echo "::add-mask::$AUTH_HEADER"
+            git -c "http.https://github.com/.extraheader=${AUTH_HEADER}" \
+              clone --depth 1 --branch "$PAGES_REF" "https://github.com/${PAGES_REPO}.git" pages-repo
+          else
+            git clone --depth 1 --branch "$PAGES_REF" "https://github.com/${PAGES_REPO}.git" pages-repo
+          fi
+          echo "PAGES_SHA=$(git -C pages-repo rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "PAGES_REF=${PAGES_REF}" >> "$GITHUB_ENV"
+
+      - name: Setup Node.js & Python
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Stage Pages Files with Allowlist & WASM Guards
+        run: |
+          set -euo pipefail
+
+          for item in index.html 404.html offline.html assets invite manual portal privacy share delete-account; do
+            if [ -e "pages-repo/${item}" ]; then
+              rm -rf "source-repo/github-pages/${item}"
+              cp -a "pages-repo/${item}" "source-repo/github-pages/${item}"
+            fi
+          done
+          if [ -f pages-repo/README.md ]; then
+            cp -f pages-repo/README.md source-repo/github-pages/README.md
+          fi
+
+          # Allowlist-only .github/ sync (never rm -rf source-repo/github-pages/.github).
+          if [ -d pages-repo/.github ]; then
+            mkdir -p source-repo/github-pages/.github/scripts source-repo/github-pages/.github/workflows
+            if [ -d pages-repo/.github/scripts ]; then
+              rm -rf source-repo/github-pages/.github/scripts
+              cp -a pages-repo/.github/scripts source-repo/github-pages/.github/scripts
+            fi
+            for wf in e2e-pwa-pages.yml reverse-sync-to-source.yml; do
+              if [ -f "pages-repo/.github/workflows/${wf}" ]; then
+                cp -f "pages-repo/.github/workflows/${wf}" "source-repo/github-pages/.github/workflows/${wf}"
+              fi
+            done
+          fi
+
+          if [ -d pages-repo/manual/assets ]; then
+            rm -rf source-repo/docs/manual/assets
+            cp -a pages-repo/manual/assets source-repo/docs/manual/assets
+          fi
+
+          if [ -f pages-repo/app/filmsammlung.html ]; then
+            mkdir -p source-repo/github-pages/app
+            cp -f pages-repo/app/filmsammlung.html source-repo/github-pages/app/index.html
+            cp -f pages-repo/app/filmsammlung.html source-repo/github-pages/app/filmsammlung.html
+            cp -f pages-repo/app/filmsammlung.html source-repo/filmsammlung.html
+            cp -f pages-repo/app/filmsammlung.html source-repo/app/src/main/assets/filmsammlung.html
+          fi
+          if [ -f pages-repo/app/manifest.webmanifest ]; then
+            mkdir -p source-repo/github-pages/app
+            cp -f pages-repo/app/manifest.webmanifest source-repo/github-pages/app/manifest.webmanifest
+            cp -f pages-repo/app/manifest.webmanifest source-repo/manifest.webmanifest
+          fi
+          if [ -f pages-repo/app/sw.js ]; then
+            mkdir -p source-repo/github-pages/app
+            cp -f pages-repo/app/sw.js source-repo/github-pages/app/sw.js
+            cp -f pages-repo/app/sw.js source-repo/sw.js
+            cp -f pages-repo/app/sw.js source-repo/app/src/main/assets/sw.js
+          fi
+
+          for dir in icons css js; do
+            if [ -d "pages-repo/app/${dir}" ]; then
+              if [ "$dir" = "js" ]; then
+                cp -p source-repo/js/vendor/zxing_reader.wasm /tmp/source_zxing_reader.wasm
+                cp -p source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm /tmp/assets_zxing_reader.wasm
+              fi
+              rm -rf "source-repo/${dir}" "source-repo/app/src/main/assets/${dir}" "source-repo/github-pages/app/${dir}"
+              mkdir -p "source-repo/github-pages/app"
+              cp -a "pages-repo/app/${dir}" "source-repo/${dir}"
+              cp -a "pages-repo/app/${dir}" "source-repo/app/src/main/assets/${dir}"
+              cp -a "pages-repo/app/${dir}" "source-repo/github-pages/app/${dir}"
+              if [ "$dir" = "js" ]; then
+                for target_wasm in \
+                  source-repo/js/vendor/zxing_reader.wasm \
+                  source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm \
+                  source-repo/github-pages/app/js/vendor/zxing_reader.wasm; do
+                  T_SIZE="$(stat -c '%s' "$target_wasm")"
+                  T_SHA="$(sha256sum "$target_wasm" | awk '{print $1}')"
+                  if [ "$T_SIZE" != "$EXPECTED_WASM_SIZE" ] || [ "$T_SHA" != "$EXPECTED_WASM_SHA256" ]; then
+                    echo "::error::Refusing altered zxing_reader.wasm at ${target_wasm}; restoring backups."
+                    cp -p /tmp/source_zxing_reader.wasm source-repo/js/vendor/zxing_reader.wasm
+                    cp -p /tmp/assets_zxing_reader.wasm source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm
+                    cp -p /tmp/source_zxing_reader.wasm source-repo/github-pages/app/js/vendor/zxing_reader.wasm
+                    exit 1
+                  fi
+                done
+              fi
+            fi
+          done
+
+          # Never allow root PWA scope-hijack files in github-pages/.
+          rm -f \
+            source-repo/github-pages/sw.js \
+            source-repo/github-pages/portal-sw.js \
+            source-repo/github-pages/manifest.webmanifest \
+            source-repo/github-pages/portal-manifest.webmanifest
+
+      - name: Run Guardrails (Worker Block, WASM, Root Isolation, de-CH & Parity)
+        run: |
+          set -euo pipefail
+
+          python3 - <<'PY'
+          import pathlib, re, subprocess, sys
+
+          changed = subprocess.check_output(
+              ["git", "-C", "source-repo", "status", "--porcelain", "-uall"],
+              text=True,
+          ).splitlines()
+
+          text_exts = {".html", ".md", ".css", ".svg", ".webmanifest", ".txt", ".js", ".json"}
+          normalizer_re = re.compile(r"replace\(/[\[\]\\u00df\u1e9eßẞ]|äöüß|niemals 'ß'|statt ß")
+          errors = []
+          for line in changed:
+              rel = line[3:].strip()
+              if " -> " in rel:
+                  rel = rel.split(" -> ", 1)[1].strip()
+              rel = rel.strip('"').replace("\\", "/")
+              if rel.startswith("cloudflare-d1-worker/") or rel.startswith("cloudflare-ddd-proxy/"):
+                  errors.append(f"Blocked worker path modified: {rel}")
+                  continue
+              p = pathlib.Path("source-repo") / rel
+              if not p.is_file() or p.suffix.lower() not in text_exts:
+                  continue
+              if "vendor/" in rel and p.suffix.lower() == ".js":
+                  continue
+              for idx, text_line in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                  if "ß" in text_line or "ẞ" in text_line:
+                      if p.suffix.lower() == ".js" and normalizer_re.search(text_line):
+                          continue
+                      errors.append(f"Non-de-CH Eszett (ß/ẞ) in {rel}:{idx}: {text_line.strip()[:100]}")
+
+          if errors:
+              for err in errors[:30]:
+                  print(f"::error::{err}")
+              sys.exit(1)
+          print(f"Guardrails passed ({len(changed)} staged path(s)).")
+          PY
+
+          if [ -f source-repo/github-pages/.github/scripts/verify-pages-parity.sh ]; then
+            bash source-repo/github-pages/.github/scripts/verify-pages-parity.sh source-repo/github-pages
+          fi
+
+      - name: Commit Sync Branch & Open PR (Never Force-Push main)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          cd source-repo
+
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No differences found between ${PAGES_REPO}@${PAGES_REF} and KronkDeHonk/Filmsammlung."
+            exit 0
+          fi
+
+          SHORT_SHA="${PAGES_SHA:0:8}"
+          BRANCH="sync/pages-manual-${SHORT_SHA}-${GITHUB_RUN_ID}"
+
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "DRY RUN: Would create branch '${BRANCH}' and open PR into main with the following changes:"
+            git status --short
+            exit 0
+          fi
+
+          git config user.name "GitHub Actions Bot"
+          git config user.email "actions@github.com"
+          git checkout -b "$BRANCH"
+          git add -A
+          git commit -m "chore(pages): manual sync from filmsammlung.github.io@${SHORT_SHA} [skip-reverse-sync]"
+          git push origin "$BRANCH"
+
+          PR_BODY="$(cat <<EOF
+          Manual sync staged from \`${PAGES_REPO}@${SHORT_SHA}\` (ref \`${PAGES_REF}\`).
+
+          - Guardrails passed: worker directories untouched, allowlist-only \`.github/\` sync, \`zxing_reader.wasm\` verified (\`${EXPECTED_WASM_SIZE}\` bytes), root PWA scope isolation enforced, and \`de-CH\` (no \`ß\`) check passed.
+          - Review and merge into \`main\` when ready (this workflow never pushes or force-pushes \`main\`).
+          EOF
+          )"
+
+          gh pr create \
+            --repo "$REPO" \
+            --base main \
+            --head "$BRANCH" \
+            --title "Manual sync from filmsammlung.github.io (${SHORT_SHA}) [skip-reverse-sync]" \
+            --body "$PR_BODY"
