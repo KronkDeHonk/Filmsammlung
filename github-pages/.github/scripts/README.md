@@ -25,4 +25,4 @@ bash github-pages/.github/scripts/verify-pages-parity.sh github-pages
 ## Difference Between `.github/scripts/` and `.github/workflows/`
 
 - **`github-pages/.github/scripts/`**: Read-only manual/local helper scripts synced into `pages-repo/.github/scripts/` (updating scripts does **not** require `workflow` scope on `PAGES_DEPLOY_TOKEN`).
-- **Live `.github/workflows/` on `Filmsammlung/filmsammlung.github.io`**: Workflows such as `reverse-sync-to-source.yml` and `e2e-pwa-pages.yml` are staged in `KronkDeHonk/Filmsammlung/github-pages/.github/workflows/` and synced explicitly via allowlist by `sync-pages.yml` into the target repository's root `.github/workflows/` (while preserving unrelated files under `pages-repo/.github/`).
+- **Live `.github/workflows/` on `Filmsammlung/filmsammlung.github.io`**: Workflows such as `reverse-sync-to-source.yml` and `e2e-pwa-pages.yml` are staged in `KronkDeHonk/Filmsammlung/github-pages/.github/workflows/` and synced explicitly via allowlist in both directions (`sync-pages.yml` -> `pages-repo/.github/` and `reverse-sync-to-source.yml` -> `source-repo/github-pages/.github/`, never running `rm -rf` on either `.github/` root).

@@ -97,7 +97,7 @@ Alle oeffentlichen Portal-Seiten befinden sich im Verzeichnis `github-pages/` (Z
   - `filmsammlung-user-manual-de-en.pdf` (Zweisprachig DE + EN)
   - `filmsammlung-user-manual-de.pdf` (Deutsch `de-CH`)
   - `filmsammlung-user-manual-en.pdf` (Englisch)
-  - Alle PDFs werden bei Aenderungen von `.github/workflows/sync-pages.yml` (`ubuntu-24.04`, Allowlist-Sync fuer `.github/` ohne `rm -rf pages-repo/.github`) mit Playwright Chromium durchsuchbar gerendert und ueber `add_pdf_bookmarks.py` mit eingebetteten PDF-Lesezeichen (`/Outlines`) ausgestattet; bei uebersprungenem Rebuild erfolgt ein abgesichertes Restore (`[ -f "/tmp/existing-pdfs/${pdf}" ]`). Versionsnummer und Datum werden via `check_manual_sync.py` synchron gehalten; `e2e-pwa-pages.yml` prueft die eingebetteten Handbuch-Diagramme per `.m-diagram-frame svg`.
+  - Alle PDFs werden bei Aenderungen von `.github/workflows/sync-pages.yml` (`ubuntu-24.04`, Allowlist-Sync fuer `.github/` ohne `rm -rf pages-repo/.github`) mit Playwright Chromium durchsuchbar gerendert und ueber `add_pdf_bookmarks.py` mit eingebetteten PDF-Lesezeichen (`/Outlines`) ausgestattet; bei uebersprungenem Rebuild erfolgt ein abgesichertes Restore (`[ -f "/tmp/existing-pdfs/${pdf}" ]`). Versionsnummer und Datum werden via `check_manual_sync.py` synchron gehalten; `e2e-pwa-pages.yml` prueft die eingebetteten Handbuch-Diagramme per `.m-diagram-frame svg` (`>= 4` SVGs mit `viewBox`, `width > 0` fuer sichtbare SVGs ohne versteckte `div.m-dpanel[hidden]`-Tabs).
 
 ---
 

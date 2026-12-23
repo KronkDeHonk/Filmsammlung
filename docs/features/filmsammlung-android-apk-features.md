@@ -1,6 +1,6 @@
 # Filmsammlung Android APK (`com.filmsammlung.chvklm`)
 
-Dokumentierter Funktionsumfang der nativen Android-Applikation (`app/build.gradle.kts`, `app/src/main/AndroidManifest.xml`, `app/src/main/java/com/filmsammlung/chvklm/`, `.github/workflows/`), direkt abgeleitet aus dem aktuellen Quellcode.
+Dokumentierter Funktionsumfang der nativen Android-Applikation (`app/build.gradle.kts`, `app/src/main/AndroidManifest.xml`, `app/src/main/java/com/filmsammlung/chvklm/`, `.github/workflows/`), direkt abgeleitet aus dem aktuellen Quellcode. Eine kompakte Zusammenfassung fuer GitHub Pages liegt unter `github-pages/FEATURES.md`.
 
 ---
 
@@ -92,7 +92,7 @@ Zwischen WebApp (`window.*`) und nativem Kotlin-Code bestehen genau **5 dedizier
 - **APK- & AAB-Build (`build-apk.yml`, JDK 21):**
   - Erzeugt ueber `./gradlew :app:assembleDebug` eine installierbare `Filmsammlung.apk` (veroeffentlicht ueber GitHub Releases & Artefakt `Filmsammlung-apk`; keine Google-Play-Store-Veroeffentlichung oder Abrechnung) sowie optional ein signiertes `Filmsammlung-release.aab` (`./gradlew :app:bundleRelease`), sofern Keystore-Secrets konfiguriert sind.
 - **Asset-Paritaet (`verify-assets.yml`):**
-  - Prueft JS-Syntax (`node --check`) sowie bitgenaue Paritaet der 3-Wege-Spiegelung (`root` -> `app/src/main/assets/` und `github-pages/app/` via `sync-pages.yml`) inklusive `zxing_reader.wasm` (`958'792` Bytes, SHA-256 `98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1`).
+  - Mit `paths:`-Filtern und `concurrency` (`cancel-in-progress: true`); prueft JS-Syntax (`node --check`) sowie bitgenaue Paritaet der 3-Wege-Spiegelung (`root` -> `app/src/main/assets/` und `github-pages/app/` via `sync-pages.yml`) inklusive `zxing_reader.wasm` (`958'792` Bytes, SHA-256 `98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1`).
 - **Android-Tests (`android-e2e.yml`, JDK 21):**
-  - Fuehrt statische Gates, JUnit-/Robolectric-Unit-Tests, Debug-APK-Artefakt (`Filmsammlung-debug-apk`, `retention-days: 7`) und Emulator-Instrumentierungstests (`emulator-e2e` nur bei `push`/`workflow_dispatch`) aus. Fehlerberichte werden nur `if: failure()` (`retention-days: 7`) hochgeladen.
+  - Fuehrt statische Gates (inkl. exakter `zxing_reader.wasm`-Groessen-/SHA-256-Pruefung auf allen vorhandenen Kopien), JUnit-/Robolectric-Unit-Tests, Debug-APK-Artefakt (`Filmsammlung-debug-apk`, `retention-days: 7`) und Emulator-Instrumentierungstests (`emulator-e2e` nur bei `push`/`workflow_dispatch`) aus. Fehlerberichte werden nur `if: failure()` (`retention-days: 7`) hochgeladen.
   - `MainActivityE2ETest.kt` entpackt den `evaluateJavascript`-Rueckgabewert per `org.json.JSONTokener` vor der strikten `org.json.JSONObject`-Pruefung der Trailer-Vollbild-Attribute.
