@@ -119,52 +119,93 @@ jobs:
           fi
 
           if [ -f pages-repo/app/filmsammlung.html ]; then
-            mkdir -p source-repo/github-pages/app
-            cp -f pages-repo/app/filmsammlung.html source-repo/github-pages/app/index.html
-            cp -f pages-repo/app/filmsammlung.html source-repo/github-pages/app/filmsammlung.html
             cp -f pages-repo/app/filmsammlung.html source-repo/filmsammlung.html
-            cp -f pages-repo/app/filmsammlung.html source-repo/app/src/main/assets/filmsammlung.html
           fi
           if [ -f pages-repo/app/manifest.webmanifest ]; then
-            mkdir -p source-repo/github-pages/app
-            cp -f pages-repo/app/manifest.webmanifest source-repo/github-pages/app/manifest.webmanifest
             cp -f pages-repo/app/manifest.webmanifest source-repo/manifest.webmanifest
           fi
           if [ -f pages-repo/app/sw.js ]; then
-            mkdir -p source-repo/github-pages/app
-            cp -f pages-repo/app/sw.js source-repo/github-pages/app/sw.js
             cp -f pages-repo/app/sw.js source-repo/sw.js
-            cp -f pages-repo/app/sw.js source-repo/app/src/main/assets/sw.js
           fi
           for dir in icons css js; do
             if [ -d "pages-repo/app/${dir}" ]; then
               if [ "$dir" = "js" ]; then
                 cp -p source-repo/js/vendor/zxing_reader.wasm /tmp/source_zxing_reader.wasm
-                cp -p source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm /tmp/assets_zxing_reader.wasm
+                if [ -f source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm ]; then
+                  cp -p source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm /tmp/assets_zxing_reader.wasm
+                fi
+                if [ -f source-repo/github-pages/app/js/vendor/zxing_reader.wasm ]; then
+                  cp -p source-repo/github-pages/app/js/vendor/zxing_reader.wasm /tmp/pages_app_zxing_reader.wasm
+                fi
+                INCOMING_SIZE="$(stat -c '%s' pages-repo/app/js/vendor/zxing_reader.wasm)"
+                INCOMING_SHA="$(sha256sum pages-repo/app/js/vendor/zxing_reader.wasm | awk '{print $1}')"
+                if [ "$INCOMING_SIZE" != "$EXPECTED_WASM_SIZE" ] || [ "$INCOMING_SHA" != "$EXPECTED_WASM_SHA256" ]; then
+                  echo "::error::Refusing altered incoming zxing_reader.wasm (${INCOMING_SIZE} bytes, sha256=${INCOMING_SHA})."
+                  exit 1
+                fi
               fi
-              rm -rf "source-repo/${dir}" "source-repo/app/src/main/assets/${dir}" "source-repo/github-pages/app/${dir}"
-              mkdir -p "source-repo/github-pages/app"
+              rm -rf "source-repo/${dir}"
               cp -a "pages-repo/app/${dir}" "source-repo/${dir}"
-              cp -a "pages-repo/app/${dir}" "source-repo/app/src/main/assets/${dir}"
-              cp -a "pages-repo/app/${dir}" "source-repo/github-pages/app/${dir}"
               if [ "$dir" = "js" ]; then
-                for target_wasm in \
-                  source-repo/js/vendor/zxing_reader.wasm \
-                  source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm \
-                  source-repo/github-pages/app/js/vendor/zxing_reader.wasm; do
-                  T_SIZE="$(stat -c '%s' "$target_wasm")"
-                  T_SHA="$(sha256sum "$target_wasm" | awk '{print $1}')"
-                  if [ "$T_SIZE" != "$EXPECTED_WASM_SIZE" ] || [ "$T_SHA" != "$EXPECTED_WASM_SHA256" ]; then
-                    echo "::error::Refusing to overwrite ${target_wasm} with altered binary."
-                    cp -p /tmp/source_zxing_reader.wasm source-repo/js/vendor/zxing_reader.wasm
-                    cp -p /tmp/assets_zxing_reader.wasm source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm
-                    cp -p /tmp/source_zxing_reader.wasm source-repo/github-pages/app/js/vendor/zxing_reader.wasm
-                    exit 1
-                  fi
-                done
+                cp -p /tmp/source_zxing_reader.wasm source-repo/js/vendor/zxing_reader.wasm
               fi
             fi
           done
+
+          # Propagate canonical sources cleanly to any tracked mirrors (including app/src/main/assets/manifest.webmanifest).
+          if [ -f source-repo/scripts/sync-canonical-assets.mjs ] && command -v node >/dev/null 2>&1; then
+            node source-repo/scripts/sync-canonical-assets.mjs --sync-mirrors
+          else
+            if [ -f source-repo/filmsammlung.html ]; then
+              mkdir -p source-repo/github-pages/app source-repo/app/src/main/assets
+              cp -f source-repo/filmsammlung.html source-repo/github-pages/app/index.html
+              cp -f source-repo/filmsammlung.html source-repo/github-pages/app/filmsammlung.html
+              cp -f source-repo/filmsammlung.html source-repo/app/src/main/assets/filmsammlung.html
+            fi
+            if [ -f source-repo/manifest.webmanifest ]; then
+              mkdir -p source-repo/github-pages/app source-repo/app/src/main/assets
+              cp -f source-repo/manifest.webmanifest source-repo/github-pages/app/manifest.webmanifest
+              cp -f source-repo/manifest.webmanifest source-repo/app/src/main/assets/manifest.webmanifest
+            fi
+            if [ -f source-repo/sw.js ]; then
+              mkdir -p source-repo/github-pages/app source-repo/app/src/main/assets
+              cp -f source-repo/sw.js source-repo/github-pages/app/sw.js
+              cp -f source-repo/sw.js source-repo/app/src/main/assets/sw.js
+            fi
+            for dir in icons css js; do
+              if [ -d "source-repo/${dir}" ]; then
+                rm -rf "source-repo/app/src/main/assets/${dir}" "source-repo/github-pages/app/${dir}"
+                mkdir -p source-repo/github-pages/app source-repo/app/src/main/assets
+                cp -a "source-repo/${dir}" "source-repo/app/src/main/assets/${dir}"
+                cp -a "source-repo/${dir}" "source-repo/github-pages/app/${dir}"
+              fi
+            done
+          fi
+
+          # Verify all existing WASM copies remain intact (restore backup on mismatch).
+          for target_wasm in \
+            source-repo/js/vendor/zxing_reader.wasm \
+            source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm \
+            source-repo/github-pages/app/js/vendor/zxing_reader.wasm; do
+            if [ -f "$target_wasm" ]; then
+              T_SIZE="$(stat -c '%s' "$target_wasm")"
+              T_SHA="$(sha256sum "$target_wasm" | awk '{print $1}')"
+              if [ "$T_SIZE" != "$EXPECTED_WASM_SIZE" ] || [ "$T_SHA" != "$EXPECTED_WASM_SHA256" ]; then
+                echo "::error::Refusing to overwrite ${target_wasm} with altered binary."
+                cp -p /tmp/source_zxing_reader.wasm source-repo/js/vendor/zxing_reader.wasm
+                [ -f /tmp/assets_zxing_reader.wasm ] && cp -p /tmp/assets_zxing_reader.wasm source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm
+                [ -f /tmp/pages_app_zxing_reader.wasm ] && cp -p /tmp/pages_app_zxing_reader.wasm source-repo/github-pages/app/js/vendor/zxing_reader.wasm
+                exit 1
+              fi
+            fi
+          done
+
+          # Never allow root PWA scope-hijack files in source-repo/github-pages/.
+          rm -f \
+            source-repo/github-pages/sw.js \
+            source-repo/github-pages/portal-sw.js \
+            source-repo/github-pages/manifest.webmanifest \
+            source-repo/github-pages/portal-manifest.webmanifest
 
       - name: de-CH (ss, no Eszett) Hygiene Check on Modified Text/Manual Files
         run: |
@@ -172,23 +213,26 @@ jobs:
           import pathlib, re, subprocess, sys
 
           changed = subprocess.check_output(
-              ["git", "-C", "source-repo", "status", "--porcelain"],
+              ["git", "-C", "source-repo", "status", "--porcelain", "-uall"],
               text=True,
           ).splitlines()
 
-          text_exts = {".html", ".md", ".css", ".svg", ".webmanifest", ".txt", ".js"}
+          text_exts = {".html", ".md", ".css", ".svg", ".webmanifest", ".txt", ".js", ".mjs", ".json"}
           normalizer_re = re.compile(r"replace\(/[\[\]\\u00df\u1e9eßẞ]|äöüß|niemals 'ß'|statt ß")
           failures = []
           for line in changed:
-              rel = line[3:].strip().strip('"')
+              rel = line[3:].strip()
+              if " -> " in rel:
+                  rel = rel.split(" -> ", 1)[1].strip()
+              rel = rel.strip('"').replace("\\", "/")
               p = pathlib.Path("source-repo") / rel
               if not p.is_file() or p.suffix.lower() not in text_exts:
                   continue
-              if "vendor/" in rel.replace("\\", "/") and p.suffix.lower() == ".js":
+              if "vendor/" in rel and p.suffix.lower() == ".js":
                   continue
               for idx, text_line in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
                   if "ß" in text_line or "ẞ" in text_line:
-                      if p.suffix.lower() == ".js" and normalizer_re.search(text_line):
+                      if p.suffix.lower() in (".js", ".mjs") and normalizer_re.search(text_line):
                           continue
                       failures.append(f"{rel}:{idx}: {text_line.strip()[:100]}")
 

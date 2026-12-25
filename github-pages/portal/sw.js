@@ -1,6 +1,6 @@
 // Service Worker for /portal/ PWA (scope: <BASE>/portal/)
 const PORTAL_IMAGE_CACHE = 'filmsammlung-portal-images-v2';
-const PORTAL_APP_CACHE = 'filmsammlung-portal-v25';
+const PORTAL_APP_CACHE = 'filmsammlung-portal-v26';
 const PORTAL_IMAGE_MAX_ENTRIES = 200;
 const PORTAL_APP_SHELL = [
     './',

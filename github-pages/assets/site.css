@@ -951,3 +951,49 @@ input[type="password"]:focus {
     cursor: pointer;
 }
 
+/* ===== In-shell Portal Router (/portal/#<route>) ===== */
+body.portal-has-view {
+    overflow: hidden;
+}
+
+body.portal-has-view .site-footer {
+    display: none;
+}
+
+.portal-view-host {
+    width: 100%;
+    height: calc(100vh - var(--topbar-h));
+    height: calc(100dvh - var(--topbar-h));
+    background: var(--bg);
+}
+
+.portal-view-frame {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+    background: var(--bg);
+}
+
+/* Embedded sub-page mode (?embed=1) — parent /portal/ shell owns topbar, drawer & PWA banners */
+body.portal-embedded {
+    padding-top: 0;
+    background: var(--bg);
+}
+
+body.portal-embedded .site-topbar,
+body.portal-embedded .site-drawer,
+body.portal-embedded .drawer-backdrop,
+body.portal-embedded .pwa-banners-host {
+    display: none !important;
+}
+
+body.portal-embedded .page-wrap {
+    padding-top: 18px;
+    padding-bottom: 28px;
+}
+
+body.portal-embedded .manual-shell {
+    padding-top: 14px;
+    padding-bottom: 36px;
+}

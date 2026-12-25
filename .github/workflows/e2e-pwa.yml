@@ -45,41 +45,15 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Static blocking gates (parity, JS syntax, no CAMERA permission, manual sync)
+      - name: Static blocking gates (canonical parity, WASM, JS syntax, no CAMERA permission, manual sync)
         run: |
-          diff -qr js app/src/main/assets/js
-          diff -qr css app/src/main/assets/css
-          diff -qr docs/manual/assets github-pages/manual/assets
-          diff -u filmsammlung.html app/src/main/assets/filmsammlung.html
-          diff -u sw.js app/src/main/assets/sw.js
+          node scripts/sync-canonical-assets.mjs --check --strict-mirrors
           FAIL=0
           for f in $(find js sw.js github-pages scripts -type f \( -name '*.js' -o -name '*.mjs' \) 2>/dev/null); do
             node --check "$f" || FAIL=1
           done
           test "$FAIL" -eq 0
           ! grep -q "android.permission.CAMERA" app/src/main/AndroidManifest.xml
-          EXPECTED_WASM_SIZE="958792"
-          EXPECTED_WASM_SHA256="98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1"
-          test -f js/vendor/zxing_reader.wasm
-          test -f app/src/main/assets/js/vendor/zxing_reader.wasm
-          for wasm_path in \
-            js/vendor/zxing_reader.wasm \
-            app/src/main/assets/js/vendor/zxing_reader.wasm \
-            github-pages/app/js/vendor/zxing_reader.wasm; do
-            if [ -e "$wasm_path" ]; then
-              ACTUAL_SIZE="$(stat -c '%s' "$wasm_path")"
-              ACTUAL_SHA="$(sha256sum "$wasm_path" | awk '{print $1}')"
-              test "$ACTUAL_SIZE" = "$EXPECTED_WASM_SIZE" || {
-                echo "ERROR: ${wasm_path} size ${ACTUAL_SIZE} != ${EXPECTED_WASM_SIZE}"
-                exit 1
-              }
-              test "$ACTUAL_SHA" = "$EXPECTED_WASM_SHA256" || {
-                echo "ERROR: ${wasm_path} sha256 ${ACTUAL_SHA} != ${EXPECTED_WASM_SHA256}"
-                exit 1
-              }
-              echo "WASM OK: ${wasm_path} (${ACTUAL_SIZE} bytes)"
-            fi
-          done
           python3 -m py_compile .github/scripts/add_pdf_bookmarks.py
           python3 .github/scripts/check_manual_sync.py
 

@@ -1,4 +1,5 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import java.security.MessageDigest
 
 plugins {
   alias(libs.plugins.android.application)
@@ -69,6 +70,65 @@ android {
     includeInApk = false
     includeInBundle = true
   }
+  sourceSets {
+    getByName("main") {
+      // Serve offline WebView assets deterministically from canonical root web files
+      // (generated into app/build/generated/webAssets by syncWebAssets).
+      assets.directories.clear()
+      assets.directories.add(layout.buildDirectory.dir("generated/webAssets").get().asFile.absolutePath)
+    }
+  }
+}
+
+val expectedWasmSize = 958792L
+val expectedWasmSha256 = "98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1"
+val generatedWebAssetsDir = layout.buildDirectory.dir("generated/webAssets")
+val canonicalWasmFile = rootProject.layout.projectDirectory.file("js/vendor/zxing_reader.wasm").asFile
+val canonicalWebRoot = rootProject.layout.projectDirectory.asFile
+
+val syncWebAssets by tasks.registering(Sync::class) {
+  group = "build"
+  description = "Stages canonical root App PWA web files into app/build/generated/webAssets and verifies zxing_reader.wasm."
+
+  from(canonicalWebRoot) {
+    include(
+      "filmsammlung.html",
+      "manifest.webmanifest",
+      "sw.js",
+      "css/**",
+      "js/**",
+      "icons/**"
+    )
+  }
+  into(generatedWebAssetsDir)
+
+  val wasmFile = canonicalWasmFile
+  val wasmExpectedSize = expectedWasmSize
+  val wasmExpectedSha = expectedWasmSha256
+  doFirst {
+    require(wasmFile.isFile) { "Missing canonical WASM file: ${wasmFile.absolutePath}" }
+    val actualSize = wasmFile.length()
+    require(actualSize == wasmExpectedSize) {
+      "zxing_reader.wasm size mismatch: $actualSize != $wasmExpectedSize"
+    }
+    val digest = MessageDigest.getInstance("SHA-256")
+    wasmFile.inputStream().use { input ->
+      val buf = ByteArray(8192)
+      while (true) {
+        val read = input.read(buf)
+        if (read <= 0) break
+        digest.update(buf, 0, read)
+      }
+    }
+    val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
+    require(actualSha == wasmExpectedSha) {
+      "zxing_reader.wasm SHA-256 mismatch: $actualSha != $wasmExpectedSha"
+    }
+  }
+}
+
+tasks.named("preBuild") {
+  dependsOn(syncWebAssets)
 }
 
 // Configure the Secrets Gradle Plugin to use .env and .env.example files

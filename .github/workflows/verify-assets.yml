@@ -12,8 +12,10 @@ on:
       - 'css/**'
       - 'js/**'
       - 'icons/**'
+      - 'scripts/**'
       - 'app/src/main/assets/**'
       - 'github-pages/**'
+      - '.github/scripts/**'
       - '.github/workflows/verify-assets.yml'
   pull_request:
     paths:
@@ -23,8 +25,10 @@ on:
       - 'css/**'
       - 'js/**'
       - 'icons/**'
+      - 'scripts/**'
       - 'app/src/main/assets/**'
       - 'github-pages/**'
+      - '.github/scripts/**'
       - '.github/workflows/verify-assets.yml'
 
 concurrency:
@@ -43,19 +47,22 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Check JS syntax with node --check
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check JS/MJS syntax with node --check
         run: |
           FAIL=0
-          for f in $(find js sw.js github-pages -name '*.js' 2>/dev/null); do
+          for f in $(find js sw.js scripts github-pages -type f \( -name '*.js' -o -name '*.mjs' \) 2>/dev/null); do
             echo "Checking $f"
             node --check "$f" || FAIL=1
           done
           exit $FAIL
 
-      - name: Verify root web files match app/src/main/assets verbatim
+      - name: Verify canonical asset parity, WASM, root isolation, de-CH & docs
         run: |
-          diff -qr js app/src/main/assets/js
-          diff -qr css app/src/main/assets/css
-          diff -u filmsammlung.html app/src/main/assets/filmsammlung.html
-          diff -u sw.js app/src/main/assets/sw.js
-          echo "All web assets match app/src/main/assets/."
+          node scripts/sync-canonical-assets.mjs --check --strict-mirrors
+          python3 .github/scripts/check_docs_parity.py
+          bash github-pages/.github/scripts/verify-pages-parity.sh github-pages

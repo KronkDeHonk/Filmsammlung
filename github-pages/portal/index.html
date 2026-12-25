@@ -12,26 +12,29 @@
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png">
-    <link rel="stylesheet" href="../assets/site.css?v=3">
-    <script src="../assets/site.js?v=4" defer></script>
+    <link rel="stylesheet" href="../assets/site.css?v=4">
+    <script src="../assets/site.js?v=5" defer></script>
 </head>
-<body data-page="home">
-    <main class="page-wrap">
+<body data-page="home" data-portal-shell="1">
+    <main class="page-wrap" id="portal-home-view">
         <section class="card">
             <div class="hero-eyebrow" data-i18n="eyebrow">Portal PWA</div>
             <h1 data-i18n="heading">Filmsammlung Portal</h1>
             <p class="lead" data-i18n="lead">Benutzerhandbuch, Gruppen-Einladungen, geteilte Listen, Cloud-Status, Kontolöschung und Datenschutz für Filmsammlung.</p>
             <div class="btn-row">
-                <a class="btn btn-primary" href="../manual/" data-i18n="ctaManual">Benutzerhandbuch</a>
-                <a class="btn btn-secondary" href="../invite/" data-i18n="ctaInvite">Einladung öffnen</a>
-                <a class="btn btn-secondary" href="../share/" data-i18n="ctaShare">Geteilte Listen</a>
-                <a class="btn btn-secondary" href="../app/" data-i18n="ctaApp">Web-App öffnen</a>
-                <a class="btn btn-secondary" href="../#status" data-i18n="ctaStatus">Cloud-Status</a>
-                <a class="btn btn-secondary" href="../delete-account/" data-i18n="ctaDelete">Konto löschen</a>
-                <a class="btn btn-secondary" href="../privacy/" data-i18n="ctaPrivacy">Datenschutz</a>
+                <a class="btn btn-primary" href="#manual" data-portal-route="manual" data-i18n="ctaManual">Benutzerhandbuch</a>
+                <a class="btn btn-secondary" href="#invite" data-portal-route="invite" data-i18n="ctaInvite">Einladung öffnen</a>
+                <a class="btn btn-secondary" href="#share" data-portal-route="share" data-i18n="ctaShare">Geteilte Listen</a>
+                <a class="btn btn-secondary" href="../app/" target="_top" data-portal-handoff="app" data-i18n="ctaApp">Web-App öffnen</a>
+                <a class="btn btn-secondary" href="#status" data-portal-route="status" data-i18n="ctaStatus">Cloud-Status</a>
+                <a class="btn btn-secondary" href="#delete-account" data-portal-route="delete-account" data-i18n="ctaDelete">Konto löschen</a>
+                <a class="btn btn-secondary" href="#privacy" data-portal-route="privacy" data-i18n="ctaPrivacy">Datenschutz</a>
             </div>
         </section>
     </main>
+    <section id="portal-view-host" class="portal-view-host" hidden aria-live="polite">
+        <iframe id="portal-view-frame" class="portal-view-frame" title="Filmsammlung Portal" loading="eager"></iframe>
+    </section>
     <script>
         window.PAGE_I18N = {
             'de-CH': {

@@ -15,6 +15,7 @@
   "launch_handler": {
     "client_mode": "auto"
   },
+  "handle_links": "preferred",
   "icons": [
     {
       "src": "/portal/assets/icons/icon-192.png",

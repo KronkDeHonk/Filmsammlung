@@ -655,50 +655,85 @@ jobs:
           fi
 
           if [ -f pages-repo/app/filmsammlung.html ]; then
-            mkdir -p source-repo/github-pages/app
-            cp -f pages-repo/app/filmsammlung.html source-repo/github-pages/app/index.html
-            cp -f pages-repo/app/filmsammlung.html source-repo/github-pages/app/filmsammlung.html
             cp -f pages-repo/app/filmsammlung.html source-repo/filmsammlung.html
-            cp -f pages-repo/app/filmsammlung.html source-repo/app/src/main/assets/filmsammlung.html
           fi
           if [ -f pages-repo/app/manifest.webmanifest ]; then
-            mkdir -p source-repo/github-pages/app
-            cp -f pages-repo/app/manifest.webmanifest source-repo/github-pages/app/manifest.webmanifest
             cp -f pages-repo/app/manifest.webmanifest source-repo/manifest.webmanifest
           fi
           if [ -f pages-repo/app/sw.js ]; then
-            mkdir -p source-repo/github-pages/app
-            cp -f pages-repo/app/sw.js source-repo/github-pages/app/sw.js
             cp -f pages-repo/app/sw.js source-repo/sw.js
-            cp -f pages-repo/app/sw.js source-repo/app/src/main/assets/sw.js
           fi
 
+          # Back up existing WASM copies before syncing js/ from Pages repo.
           for dir in icons css js; do
             if [ -d "pages-repo/app/${dir}" ]; then
               if [ "$dir" = "js" ]; then
                 cp -p source-repo/js/vendor/zxing_reader.wasm /tmp/source_zxing_reader.wasm
-                cp -p source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm /tmp/assets_zxing_reader.wasm
+                if [ -f source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm ]; then
+                  cp -p source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm /tmp/assets_zxing_reader.wasm
+                fi
+                if [ -f source-repo/github-pages/app/js/vendor/zxing_reader.wasm ]; then
+                  cp -p source-repo/github-pages/app/js/vendor/zxing_reader.wasm /tmp/pages_app_zxing_reader.wasm
+                fi
+                INCOMING_SIZE="$(stat -c '%s' pages-repo/app/js/vendor/zxing_reader.wasm)"
+                INCOMING_SHA="$(sha256sum pages-repo/app/js/vendor/zxing_reader.wasm | awk '{print $1}')"
+                if [ "$INCOMING_SIZE" != "$EXPECTED_WASM_SIZE" ] || [ "$INCOMING_SHA" != "$EXPECTED_WASM_SHA256" ]; then
+                  echo "::error::Refusing altered incoming zxing_reader.wasm (${INCOMING_SIZE} bytes, sha256=${INCOMING_SHA})."
+                  exit 1
+                fi
               fi
-              rm -rf "source-repo/${dir}" "source-repo/app/src/main/assets/${dir}" "source-repo/github-pages/app/${dir}"
-              mkdir -p "source-repo/github-pages/app"
+              rm -rf "source-repo/${dir}"
               cp -a "pages-repo/app/${dir}" "source-repo/${dir}"
-              cp -a "pages-repo/app/${dir}" "source-repo/app/src/main/assets/${dir}"
-              cp -a "pages-repo/app/${dir}" "source-repo/github-pages/app/${dir}"
               if [ "$dir" = "js" ]; then
-                for target_wasm in \
-                  source-repo/js/vendor/zxing_reader.wasm \
-                  source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm \
-                  source-repo/github-pages/app/js/vendor/zxing_reader.wasm; do
-                  T_SIZE="$(stat -c '%s' "$target_wasm")"
-                  T_SHA="$(sha256sum "$target_wasm" | awk '{print $1}')"
-                  if [ "$T_SIZE" != "$EXPECTED_WASM_SIZE" ] || [ "$T_SHA" != "$EXPECTED_WASM_SHA256" ]; then
-                    echo "::error::Refusing altered zxing_reader.wasm at ${target_wasm}; restoring backups."
-                    cp -p /tmp/source_zxing_reader.wasm source-repo/js/vendor/zxing_reader.wasm
-                    cp -p /tmp/assets_zxing_reader.wasm source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm
-                    cp -p /tmp/source_zxing_reader.wasm source-repo/github-pages/app/js/vendor/zxing_reader.wasm
-                    exit 1
-                  fi
-                done
+                cp -p /tmp/source_zxing_reader.wasm source-repo/js/vendor/zxing_reader.wasm
+              fi
+            fi
+          done
+
+          # Propagate canonical sources cleanly to any tracked mirrors (including app/src/main/assets/manifest.webmanifest).
+          if [ -f source-repo/scripts/sync-canonical-assets.mjs ]; then
+            node source-repo/scripts/sync-canonical-assets.mjs --sync-mirrors
+          else
+            if [ -f source-repo/filmsammlung.html ]; then
+              mkdir -p source-repo/github-pages/app source-repo/app/src/main/assets
+              cp -f source-repo/filmsammlung.html source-repo/github-pages/app/index.html
+              cp -f source-repo/filmsammlung.html source-repo/github-pages/app/filmsammlung.html
+              cp -f source-repo/filmsammlung.html source-repo/app/src/main/assets/filmsammlung.html
+            fi
+            if [ -f source-repo/manifest.webmanifest ]; then
+              mkdir -p source-repo/github-pages/app source-repo/app/src/main/assets
+              cp -f source-repo/manifest.webmanifest source-repo/github-pages/app/manifest.webmanifest
+              cp -f source-repo/manifest.webmanifest source-repo/app/src/main/assets/manifest.webmanifest
+            fi
+            if [ -f source-repo/sw.js ]; then
+              mkdir -p source-repo/github-pages/app source-repo/app/src/main/assets
+              cp -f source-repo/sw.js source-repo/github-pages/app/sw.js
+              cp -f source-repo/sw.js source-repo/app/src/main/assets/sw.js
+            fi
+            for dir in icons css js; do
+              if [ -d "source-repo/${dir}" ]; then
+                rm -rf "source-repo/app/src/main/assets/${dir}" "source-repo/github-pages/app/${dir}"
+                mkdir -p source-repo/github-pages/app source-repo/app/src/main/assets
+                cp -a "source-repo/${dir}" "source-repo/app/src/main/assets/${dir}"
+                cp -a "source-repo/${dir}" "source-repo/github-pages/app/${dir}"
+              fi
+            done
+          fi
+
+          # Verify all existing WASM copies remain intact (restore backup on mismatch).
+          for target_wasm in \
+            source-repo/js/vendor/zxing_reader.wasm \
+            source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm \
+            source-repo/github-pages/app/js/vendor/zxing_reader.wasm; do
+            if [ -f "$target_wasm" ]; then
+              T_SIZE="$(stat -c '%s' "$target_wasm")"
+              T_SHA="$(sha256sum "$target_wasm" | awk '{print $1}')"
+              if [ "$T_SIZE" != "$EXPECTED_WASM_SIZE" ] || [ "$T_SHA" != "$EXPECTED_WASM_SHA256" ]; then
+                echo "::error::Refusing altered zxing_reader.wasm at ${target_wasm}; restoring backups."
+                cp -p /tmp/source_zxing_reader.wasm source-repo/js/vendor/zxing_reader.wasm
+                [ -f /tmp/assets_zxing_reader.wasm ] && cp -p /tmp/assets_zxing_reader.wasm source-repo/app/src/main/assets/js/vendor/zxing_reader.wasm
+                [ -f /tmp/pages_app_zxing_reader.wasm ] && cp -p /tmp/pages_app_zxing_reader.wasm source-repo/github-pages/app/js/vendor/zxing_reader.wasm
+                exit 1
               fi
             fi
           done

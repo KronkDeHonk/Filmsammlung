@@ -12,8 +12,8 @@
     <link rel="manifest" href="./portal/manifest.webmanifest">
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png">
-    <link rel="stylesheet" href="/assets/site.css?v=3">
-    <script src="/assets/site.js?v=4" defer></script>
+    <link rel="stylesheet" href="/assets/site.css?v=4">
+    <script src="/assets/site.js?v=5" defer></script>
 </head>
 <body data-page="home">
     <main class="page-wrap">
@@ -326,7 +326,12 @@
                         }
                         return;
                     }
-                    window.location.href = '/invite/?code=' + encodeURIComponent(code);
+                    if (window.FSite.isEmbedded && window.FSite.isEmbedded()) {
+                        window.parent.postMessage({ type: 'fsite:navigate', route: 'invite', params: { code } }, window.location.origin);
+                        return;
+                    }
+                    const base = window.FSite.SITE_BASE || '';
+                    window.location.href = base + '/invite/?code=' + encodeURIComponent(code);
                 });
             }
 

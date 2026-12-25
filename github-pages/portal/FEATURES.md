@@ -22,8 +22,9 @@ Oeffentliches Web-Portal, installierbare Portal-PWA (`/portal/`) und Service-Rou
 
 ## 2. Scoped Portal-PWA (`/portal/`)
 
-- **Eigenes Manifest (`portal/manifest.webmanifest`):** Gebunden an `id: "/portal/"`, `start_url: "/portal/"` und `scope: "/portal/"` (`theme_color: "#dc2626"`, `background_color: "#0f172a"`), komplett getrennt von `/app/` und ohne Root-Scope-Manifest.
-- **Dedizierter Service Worker (`portal/sw.js`):** Cache `filmsammlung-portal-v25` fuer die App-Shell sowie `filmsammlung-portal-images-v2` (bis zu `200` Bilder); schliesst `/app/` strikt aus.
+- **Eigenes Manifest (`portal/manifest.webmanifest`):** Gebunden an `id: "/portal/"`, `start_url: "/portal/"` und `scope: "/portal/"` (`theme_color: "#dc2626"`, `background_color: "#0f172a"`, `handle_links: "preferred"`), komplett getrennt von `/app/` und ohne Root-Scope-Manifest.
+- **Dedizierter Service Worker (`portal/sw.js`):** Cache `filmsammlung-portal-v26` fuer die App-Shell sowie `filmsammlung-portal-images-v2` (bis zu `200` Bilder); schliesst `/app/` strikt aus.
+- **In-Shell-Navigation (`/portal/#<route>`):** Alle Portal-Unterseiten (`#manual`, `#invite`, `#share`, `#status`, `#kontakt`, `#delete-account`, `#privacy`) bleiben im Standalone-Fenster innerhalb des `/portal/`-Scopes; `/app/` wird bewusst als eigenstaendiger Top-Level-Wechsel geoeffnet.
 - **Offline- & Update-UX (`assets/site.js`):**
   - Zweisprachige Oberflaeche (`de-CH` mit konsequentem `ss` ohne Eszett sowie `en`) ueber `localStorage` gespeichert.
   - Responsive Navigationsleiste mit mobilem Drawer, Installations-Banner, Safari-Installationsanleitung, Update-Hinweis (`SKIP_WAITING`) und Offline-Banner.

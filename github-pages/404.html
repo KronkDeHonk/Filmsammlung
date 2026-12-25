@@ -13,8 +13,8 @@
     <link rel="manifest" href="/portal/manifest.webmanifest">
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png">
-    <link rel="stylesheet" href="/assets/site.css?v=3">
-    <script src="/assets/site.js?v=4" defer></script>
+    <link rel="stylesheet" href="/assets/site.css?v=4">
+    <script src="/assets/site.js?v=5" defer></script>
 </head>
 <body data-page="invite">
     <main class="page-wrap">
@@ -26,8 +26,8 @@
                 <div id="code-box" class="invite-code-box">Prüfe …</div>
             </div>
             <div class="btn-row">
-                <a id="open-app-btn" class="btn btn-primary" href="https://filmsammlung.github.io/app/" data-i18n="openAppBtn">In der App öffnen</a>
-                <a id="open-web-btn" class="btn btn-secondary" href="https://filmsammlung.github.io/app/" data-i18n="openWebBtn">In der Web-App öffnen</a>
+                <a id="open-app-btn" class="btn btn-primary" href="https://filmsammlung.github.io/app/" target="_top" data-portal-handoff="app" data-i18n="openAppBtn">In der App öffnen</a>
+                <a id="open-web-btn" class="btn btn-secondary" href="https://filmsammlung.github.io/app/" target="_top" data-portal-handoff="app" data-i18n="openWebBtn">In der Web-App öffnen</a>
                 <button type="button" id="copy-code-btn" class="btn btn-secondary" data-i18n="copyCodeBtn">Code kopieren</button>
             </div>
             <p class="invite-hint" style="font-size:0.88rem;color:var(--muted);margin-top:14px;line-height:1.5;" data-i18n-html="inviteHint">Tipp: <strong>In der App öffnen</strong> startet die installierte App oder PWA. Ist keine App installiert, öffnet sich die Filmsammlung direkt und ohne Installation im Browser.</p>

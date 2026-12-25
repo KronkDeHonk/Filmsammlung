@@ -12,6 +12,7 @@ on:
       - 'css/**'
       - 'js/**'
       - 'sw.js'
+      - 'scripts/sync-canonical-assets.mjs'
       - '.github/workflows/sync-pages.yml'
       - '.github/scripts/**'
   workflow_dispatch:
@@ -107,10 +108,11 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Preserve pages-repo/.github/ untouched except for explicitly allowlisted subpaths
-          # (github-pages/.github/scripts/ and github-pages/.github/workflows/).
-          find pages-repo -mindepth 1 -maxdepth 1 ! -name '.git' ! -name '.github' -exec rm -rf {} +
-          (cd github-pages && find . -mindepth 1 -maxdepth 1 ! -name '.github' -exec cp -a {} ../pages-repo/ \;)
+          # Stage canonical Portal PWA (github-pages/) and App PWA (root) deterministically.
+          # Preserves pages-repo/.git and pages-repo/.github/ untouched before allowlist copy.
+          node scripts/sync-canonical-assets.mjs --stage-pages pages-repo --preserve-dot-github
+
+          # Sync only explicitly allowlisted subpaths under pages-repo/.github/.
           mkdir -p pages-repo/.github/scripts pages-repo/.github/workflows
           if [ -d github-pages/.github/scripts ]; then
             rm -rf pages-repo/.github/scripts
@@ -128,116 +130,6 @@ jobs:
               exit 1
             fi
           done
-          touch pages-repo/.nojekyll
-          if [ -f github-pages/README.md ]; then
-            cp github-pages/README.md pages-repo/README.md
-          fi
-
-          # Ensure root has no manifest or sw.js claiming scope: /
-          rm -f pages-repo/manifest.webmanifest pages-repo/portal-manifest.webmanifest pages-repo/sw.js pages-repo/portal-sw.js
-
-          # 1. /portal/ PWA folder setup
-          mkdir -p pages-repo/portal
-          if [ -f github-pages/portal/manifest.webmanifest ]; then
-            cp github-pages/portal/manifest.webmanifest pages-repo/portal/manifest.webmanifest
-          elif [ -f github-pages/portal-manifest.webmanifest ]; then
-            cp github-pages/portal-manifest.webmanifest pages-repo/portal/manifest.webmanifest
-          fi
-          if [ -f github-pages/portal/sw.js ]; then
-            cp github-pages/portal/sw.js pages-repo/portal/sw.js
-          elif [ -f github-pages/portal-sw.js ]; then
-            cp github-pages/portal-sw.js pages-repo/portal/sw.js
-          fi
-          rm -rf pages-repo/portal/assets
-          mkdir -p pages-repo/portal/assets
-          if [ -d github-pages/portal/assets/icons ]; then
-            cp -r github-pages/portal/assets/icons pages-repo/portal/assets/icons
-          elif [ -d github-pages/assets/icons ]; then
-            cp -r github-pages/assets/icons pages-repo/portal/assets/icons
-          elif [ -d icons ]; then
-            cp -r icons pages-repo/portal/assets/icons
-          fi
-          if [ ! -f pages-repo/portal/index.html ]; then
-            cat <<'HTML' > pages-repo/portal/index.html
-          <!DOCTYPE html>
-          <html lang="de-CH">
-          <head>
-              <meta charset="UTF-8">
-              <meta name="viewport" content="width=device-width, initial-scale=1.0">
-              <title>Filmsammlung Portal</title>
-              <meta name="theme-color" content="#dc2626">
-              <meta name="apple-mobile-web-app-capable" content="yes">
-              <meta name="mobile-web-app-capable" content="yes">
-              <meta name="apple-mobile-web-app-status-bar-style" content="default">
-              <meta name="apple-mobile-web-app-title" content="Filmsammlung Portal">
-              <link rel="manifest" href="./manifest.webmanifest">
-              <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
-              <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png">
-              <link rel="stylesheet" href="../assets/site.css?v=3">
-              <script src="../assets/site.js?v=4" defer></script>
-          </head>
-          <body data-page="home">
-              <main class="page-wrap">
-                  <section class="card">
-                      <div class="hero-eyebrow" data-i18n="eyebrow">Portal PWA</div>
-                      <h1 data-i18n="heading">Filmsammlung Portal</h1>
-                      <p class="lead" data-i18n="lead">Benutzerhandbuch, Gruppen-Einladungen, geteilte Listen, Cloud-Status, Kontolöschung und Datenschutz für Filmsammlung.</p>
-                      <div class="btn-row">
-                          <a class="btn btn-primary" href="../manual/" data-i18n="ctaManual">Benutzerhandbuch</a>
-                          <a class="btn btn-secondary" href="../invite/" data-i18n="ctaInvite">Einladung öffnen</a>
-                          <a class="btn btn-secondary" href="../share/" data-i18n="ctaShare">Geteilte Listen</a>
-                          <a class="btn btn-secondary" href="../app/" data-i18n="ctaApp">Web-App öffnen</a>
-                          <a class="btn btn-secondary" href="../#status" data-i18n="ctaStatus">Cloud-Status</a>
-                          <a class="btn btn-secondary" href="../delete-account/" data-i18n="ctaDelete">Konto löschen</a>
-                          <a class="btn btn-secondary" href="../privacy/" data-i18n="ctaPrivacy">Datenschutz</a>
-                      </div>
-                  </section>
-              </main>
-              <script>
-                  window.PAGE_I18N = {
-                      'de-CH': {
-                          pageTitle: 'Filmsammlung Portal',
-                          eyebrow: 'Portal PWA',
-                          heading: 'Filmsammlung Portal',
-                          lead: 'Benutzerhandbuch, Gruppen-Einladungen, geteilte Listen, Cloud-Status, Kontolöschung und Datenschutz für Filmsammlung.',
-                          ctaManual: 'Benutzerhandbuch',
-                          ctaInvite: 'Einladung öffnen',
-                          ctaShare: 'Geteilte Listen',
-                          ctaApp: 'Web-App öffnen',
-                          ctaStatus: 'Cloud-Status',
-                          ctaDelete: 'Konto löschen',
-                          ctaPrivacy: 'Datenschutz'
-                      },
-                      en: {
-                          pageTitle: 'Filmsammlung Portal',
-                          eyebrow: 'Portal PWA',
-                          heading: 'Filmsammlung Portal',
-                          lead: 'User manual, group invites, shared lists, cloud status, account deletion, and privacy for Filmsammlung.',
-                          ctaManual: 'User Manual',
-                          ctaInvite: 'Open Invite',
-                          ctaShare: 'Shared Lists',
-                          ctaApp: 'Open Web App',
-                          ctaStatus: 'Cloud Status',
-                          ctaDelete: 'Delete Account',
-                          ctaPrivacy: 'Privacy'
-                      }
-                  };
-              </script>
-          </body>
-          </html>
-          HTML
-          fi
-
-          # 2. /app/ Main PWA folder setup (clean existing dirs first so deleted/renamed files do not linger)
-          mkdir -p pages-repo/app
-          rm -rf pages-repo/app/icons pages-repo/app/css pages-repo/app/js
-          cp filmsammlung.html pages-repo/app/index.html
-          cp filmsammlung.html pages-repo/app/filmsammlung.html
-          cp manifest.webmanifest pages-repo/app/manifest.webmanifest
-          cp -r icons pages-repo/app/icons
-          cp -r css pages-repo/app/css
-          cp -r js pages-repo/app/js
-          cp sw.js pages-repo/app/sw.js
 
           # Record manual HTML hash before check_manual_sync.py runs
           echo "manual_sha_before=$(sha256sum pages-repo/manual/index.html | awk '{print $1}')" >> "$GITHUB_OUTPUT"

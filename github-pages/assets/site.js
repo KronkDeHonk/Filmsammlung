@@ -33,6 +33,7 @@
         shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
         book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
         download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+        share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>',
         mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/></svg>'
     };
 
@@ -47,6 +48,7 @@
             legalSection: 'Konto & Rechtliches',
             navHome: 'Start / Übersicht',
             navInvite: 'Einladung öffnen',
+            navShare: 'Geteilte Listen',
             navManual: 'Benutzerhandbuch',
             navStatus: 'Cloud-Status prüfen',
             navDelete: 'Konto & Daten löschen',
@@ -74,6 +76,7 @@
             legalSection: 'Account & Legal',
             navHome: 'Home / Overview',
             navInvite: 'Open Invite',
+            navShare: 'Shared Lists',
             navManual: 'User Manual',
             navStatus: 'Check Cloud Status',
             navDelete: 'Delete Account & Data',
@@ -93,17 +96,63 @@
         }
     };
 
+    const IS_EMBEDDED = (() => {
+        try {
+            const params = new URLSearchParams(window.location.search);
+            return params.get('embed') === '1'
+                && window.parent
+                && window.parent !== window
+                && window.parent.location.origin === window.location.origin;
+        } catch (err) {
+            return false;
+        }
+    })();
+
+    const PORTAL_ROUTES = {
+        home: { navId: 'home', path: null, hash: '' },
+        manual: { navId: 'manual', path: SITE_BASE + '/manual/', hash: '' },
+        invite: { navId: 'invite', path: SITE_BASE + '/invite/', hash: '' },
+        share: { navId: 'share', path: SITE_BASE + '/share/', hash: '' },
+        status: { navId: 'status', path: SITE_BASE + '/', hash: '#status' },
+        kontakt: { navId: 'contact', path: SITE_BASE + '/', hash: '#kontakt' },
+        'delete-account': { navId: 'delete', path: SITE_BASE + '/delete-account/', hash: '' },
+        privacy: { navId: 'privacy', path: SITE_BASE + '/privacy/', hash: '' }
+    };
+
+    const ROUTE_ALIASES = {
+        home: 'home',
+        overview: 'home',
+        manual: 'manual',
+        invite: 'invite',
+        share: 'share',
+        status: 'status',
+        kontakt: 'kontakt',
+        contact: 'kontakt',
+        'delete-account': 'delete-account',
+        delete: 'delete-account',
+        privacy: 'privacy'
+    };
+
     const MENU_ITEMS = [
         { sectionKey: 'navSection' },
-        { id: 'home', labelKey: 'navHome', href: SITE_BASE + '/', icon: ICONS.home },
-        { id: 'invite', labelKey: 'navInvite', href: SITE_BASE + '/invite/', icon: ICONS.invite },
-        { id: 'manual', labelKey: 'navManual', href: SITE_BASE + '/manual/', icon: ICONS.book },
-        { id: 'status', labelKey: 'navStatus', href: SITE_BASE + '/#status', icon: ICONS.status },
+        { id: 'home', route: 'home', labelKey: 'navHome', href: SITE_BASE + '/', icon: ICONS.home },
+        { id: 'invite', route: 'invite', labelKey: 'navInvite', href: SITE_BASE + '/invite/', icon: ICONS.invite },
+        { id: 'share', route: 'share', labelKey: 'navShare', href: SITE_BASE + '/share/', icon: ICONS.share },
+        { id: 'manual', route: 'manual', labelKey: 'navManual', href: SITE_BASE + '/manual/', icon: ICONS.book },
+        { id: 'status', route: 'status', labelKey: 'navStatus', href: SITE_BASE + '/#status', icon: ICONS.status },
         { sectionKey: 'legalSection' },
-        { id: 'delete', labelKey: 'navDelete', href: SITE_BASE + '/delete-account/', icon: ICONS.trash },
-        { id: 'privacy', labelKey: 'navPrivacy', href: SITE_BASE + '/privacy/', icon: ICONS.shield },
-        { id: 'contact', labelKey: 'navContact', href: SITE_BASE + '/#kontakt', icon: ICONS.mail }
+        { id: 'delete', route: 'delete-account', labelKey: 'navDelete', href: SITE_BASE + '/delete-account/', icon: ICONS.trash },
+        { id: 'privacy', route: 'privacy', labelKey: 'navPrivacy', href: SITE_BASE + '/privacy/', icon: ICONS.shield },
+        { id: 'contact', route: 'kontakt', labelKey: 'navContact', href: SITE_BASE + '/#kontakt', icon: ICONS.mail }
     ];
+
+    let activePortalRoute = 'home';
+    let currentFrameBase = '';
+    let portalShellReady = false;
+    let portalViewHost = null;
+    let portalViewFrame = null;
+    let portalHomeView = null;
+    let portalBaseTitle = '';
 
     const langListeners = [];
     let currentLang = detectInitialLang();
@@ -272,6 +321,13 @@
             // Ignore storage restrictions
         }
         applyPageTranslations();
+        if (portalShellReady && portalViewFrame && portalViewFrame.contentWindow) {
+            try {
+                portalViewFrame.contentWindow.postMessage({ type: 'fsite:lang', lang: next }, window.location.origin);
+            } catch (err) {
+                // Ignore cross-window messaging restrictions
+            }
+        }
         return next;
     }
 
@@ -331,6 +387,18 @@
             ';S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end;';
     }
 
+    function navigateTopLevel(url) {
+        try {
+            if (window.top && window.top !== window) {
+                window.top.location.href = url;
+                return;
+            }
+        } catch (err) {
+            // Fall through to current window
+        }
+        window.location.href = url;
+    }
+
     function openAppWithFallback(code) {
         const clean = sanitizeCode(code);
         const targetUrl = buildWebAppUrl(clean);
@@ -343,7 +411,7 @@
             const doFallback = () => {
                 if (!fallbackTriggered && !document.hidden) {
                     fallbackTriggered = true;
-                    window.location.href = targetUrl;
+                    navigateTopLevel(targetUrl);
                 }
             };
 
@@ -357,9 +425,9 @@
             };
             document.addEventListener('visibilitychange', onVisibilityChange);
 
-            window.location.href = intentUri;
+            navigateTopLevel(intentUri);
         } else {
-            window.location.href = targetUrl;
+            navigateTopLevel(targetUrl);
         }
     }
 
@@ -412,16 +480,21 @@
 
     function buildShell() {
         if (shellBuilt) return;
+        const isPortalShell = document.body.getAttribute('data-portal-shell') === '1';
+        if (IS_EMBEDDED) {
+            document.body.classList.add('portal-embedded');
+        }
         const activeId = document.body.getAttribute('data-page') || 'home';
         const header = document.createElement('header');
         header.className = 'site-topbar';
+        const brandHref = isPortalShell ? '#home' : (SITE_BASE + '/');
         header.innerHTML =
             '<button type="button" id="site-menu-btn" class="menu-btn" aria-label="' + shellText('menuOpen') + '" aria-expanded="false" aria-controls="site-drawer">' +
                 '<span class="menu-bar"></span>' +
                 '<span class="menu-bar"></span>' +
                 '<span class="menu-bar"></span>' +
             '</button>' +
-            '<a class="topbar-brand" href="' + SITE_BASE + '/">' +
+            '<a class="topbar-brand" href="' + brandHref + '"' + (isPortalShell ? ' data-portal-route="home"' : '') + '>' +
                 '<span class="brand-mark">' + ICONS.film + '</span>' +
                 '<span>Filmsammlung Portal</span>' +
             '</a>' +
@@ -444,7 +517,9 @@
                 return '<div class="drawer-section-label" data-shell-i18n="' + item.sectionKey + '">' + shellText(item.sectionKey) + '</div>';
             }
             const currentAttr = item.id === activeId ? ' aria-current="page"' : '';
-            return '<a class="drawer-link" href="' + item.href + '"' + currentAttr + '>' +
+            const href = isPortalShell ? ('#' + item.route) : item.href;
+            const routeAttr = isPortalShell ? (' data-portal-route="' + item.route + '"') : '';
+            return '<a class="drawer-link" data-nav-id="' + item.id + '" href="' + href + '"' + routeAttr + currentAttr + '>' +
                 item.icon +
                 '<span data-shell-i18n="' + item.labelKey + '">' + shellText(item.labelKey) + '</span>' +
             '</a>';
@@ -548,8 +623,311 @@
             }
         });
 
+        window.addEventListener('message', (event) => {
+            if (event.origin !== window.location.origin || !event.data || typeof event.data !== 'object') return;
+            if (event.data.type === 'fsite:lang') {
+                const next = normalizeLang(event.data.lang);
+                if (next && next !== currentLang) {
+                    currentLang = next;
+                    applyPageTranslations();
+                }
+            } else if (event.data.type === 'fsite:scroll' && IS_EMBEDDED && event.data.target) {
+                const targetEl = document.getElementById(String(event.data.target));
+                if (targetEl && typeof targetEl.scrollIntoView === 'function') {
+                    targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            } else if (event.data.type === 'fsite:navigate' && portalShellReady && event.data.route) {
+                navigatePortal(event.data.route, event.data.params || {});
+            } else if (event.data.type === 'fsite:title' && portalShellReady && event.data.title) {
+                document.title = String(event.data.title);
+            }
+        });
+
+        if (IS_EMBEDDED) {
+            installEmbeddedLinkInterceptor();
+            applyPageTranslations();
+            notifyParentTitle();
+            onLangChange(notifyParentTitle);
+            return;
+        }
+
+        if (isPortalShell) {
+            initPortalShell(setOpen);
+        }
+
         initSitePwa(drawer, setOpen);
         applyPageTranslations();
+    }
+
+    function notifyParentTitle() {
+        if (!IS_EMBEDDED) return;
+        try {
+            window.parent.postMessage({ type: 'fsite:title', title: document.title }, window.location.origin);
+        } catch (err) {
+            // Ignore messaging errors
+        }
+    }
+
+    function parsePortalHash(rawHash) {
+        const cleaned = String(rawHash || '').replace(/^#/, '').trim();
+        if (!cleaned) return { route: 'home', params: {} };
+        const qIdx = cleaned.indexOf('?');
+        const rawRoute = (qIdx >= 0 ? cleaned.slice(0, qIdx) : cleaned).replace(/^\/+|\/+$/g, '').toLowerCase();
+        const route = ROUTE_ALIASES[rawRoute];
+        if (!route || !PORTAL_ROUTES[route]) {
+            return { route: 'home', params: {} };
+        }
+        const params = {};
+        if (qIdx >= 0) {
+            const sp = new URLSearchParams(cleaned.slice(qIdx + 1));
+            sp.forEach((v, k) => {
+                if (k !== 'embed' && k !== 'lang') params[k] = v;
+            });
+        }
+        return { route, params };
+    }
+
+    function formatPortalHash(route, params) {
+        const canonical = ROUTE_ALIASES[String(route || '').toLowerCase()] || 'home';
+        const sp = new URLSearchParams();
+        if (params && typeof params === 'object') {
+            Object.keys(params).forEach((k) => {
+                const v = params[k];
+                if (v !== undefined && v !== null && String(v) !== '' && k !== 'embed' && k !== 'lang') {
+                    sp.set(k, String(v));
+                }
+            });
+        }
+        const qs = sp.toString();
+        return '#' + canonical + (qs ? '?' + qs : '');
+    }
+
+    function resolvePortalRouteFromAnchor(anchor) {
+        if (!anchor || anchor.hasAttribute('download')) return null;
+        if (anchor.getAttribute('data-portal-handoff') === 'app') return null;
+        const explicitRoute = anchor.getAttribute('data-portal-route');
+        if (explicitRoute && ROUTE_ALIASES[explicitRoute.toLowerCase()]) {
+            return { route: ROUTE_ALIASES[explicitRoute.toLowerCase()], params: {} };
+        }
+        const rawHref = anchor.getAttribute('href') || '';
+        if (!rawHref || /^(mailto:|tel:|filmsammlung:|intent:|javascript:)/i.test(rawHref)) return null;
+        if (rawHref.startsWith('#') && !IS_EMBEDDED) {
+            const candidate = parsePortalHash(rawHref);
+            return candidate.route !== 'home' || rawHref === '#home' ? candidate : null;
+        }
+        let parsed;
+        try {
+            parsed = new URL(rawHref, window.location.href);
+        } catch (err) {
+            return null;
+        }
+        if (parsed.origin !== window.location.origin) return null;
+
+        let relPath = parsed.pathname;
+        if (SITE_BASE && (relPath === SITE_BASE || relPath.startsWith(SITE_BASE + '/'))) {
+            relPath = relPath.slice(SITE_BASE.length) || '/';
+        }
+        // Keep /app/ strictly external to the Portal shell
+        if (relPath === '/app' || relPath.startsWith('/app/')) return null;
+        // Skip direct file downloads (PDF, SVG, images)
+        if (/\.(pdf|svg|png|jpe?g|webp|zip|json)$/i.test(relPath)) return null;
+
+        const params = {};
+        parsed.searchParams.forEach((v, k) => {
+            if (k !== 'embed' && k !== 'lang') params[k] = v;
+        });
+
+        const normPath = relPath.replace(/\/index\.html$/i, '/').replace(/\/+$/, '') || '/';
+        if (normPath === '/' || normPath === '/portal') {
+            const h = parsed.hash.replace(/^#/, '').toLowerCase();
+            if (h === 'status') return { route: 'status', params };
+            if (h === 'kontakt' || h === 'contact') return { route: 'kontakt', params };
+            if (h && ROUTE_ALIASES[h]) return { route: ROUTE_ALIASES[h], params };
+            return { route: 'home', params };
+        }
+        if (normPath === '/manual') return { route: 'manual', params };
+        if (normPath === '/share') return { route: 'share', params };
+        if (normPath === '/privacy') return { route: 'privacy', params };
+        if (normPath === '/delete-account') return { route: 'delete-account', params };
+        if (normPath === '/invite') return { route: 'invite', params };
+        if (normPath.startsWith('/invite/')) {
+            const codeSeg = normPath.slice('/invite/'.length).split('/')[0];
+            if (codeSeg && !params.code) params.code = sanitizeCode(codeSeg);
+            return { route: 'invite', params };
+        }
+        return null;
+    }
+
+    function updateDrawerActiveState(route) {
+        const meta = PORTAL_ROUTES[route] || PORTAL_ROUTES.home;
+        document.querySelectorAll('.drawer-link[data-nav-id]').forEach((el) => {
+            if (el.getAttribute('data-nav-id') === meta.navId) {
+                el.setAttribute('aria-current', 'page');
+            } else {
+                el.removeAttribute('aria-current');
+            }
+        });
+    }
+
+    function renderPortalRoute(route, params) {
+        if (!portalShellReady || !portalViewHost || !portalViewFrame || !portalHomeView) return;
+        const canonical = ROUTE_ALIASES[String(route || '').toLowerCase()] || 'home';
+        const meta = PORTAL_ROUTES[canonical] || PORTAL_ROUTES.home;
+        activePortalRoute = canonical;
+        updateDrawerActiveState(canonical);
+
+        if (canonical === 'home' || !meta.path) {
+            portalViewHost.hidden = true;
+            portalHomeView.hidden = false;
+            document.body.classList.remove('portal-has-view');
+            if (portalBaseTitle) document.title = portalBaseTitle;
+            return;
+        }
+
+        const sp = new URLSearchParams();
+        sp.set('embed', '1');
+        sp.set('lang', currentLang);
+        if (params && typeof params === 'object') {
+            Object.keys(params).forEach((k) => {
+                const v = params[k];
+                if (v !== undefined && v !== null && String(v) !== '' && k !== 'embed' && k !== 'lang') {
+                    sp.set(k, String(v));
+                }
+            });
+        }
+        const baseKey = meta.path + '?' + sp.toString();
+        const targetUrl = baseKey + (meta.hash || '');
+
+        portalHomeView.hidden = true;
+        portalViewHost.hidden = false;
+        document.body.classList.add('portal-has-view');
+
+        if (currentFrameBase === baseKey && portalViewFrame.getAttribute('src')) {
+            if (meta.hash && portalViewFrame.contentWindow) {
+                try {
+                    portalViewFrame.contentWindow.postMessage({ type: 'fsite:scroll', target: meta.hash.slice(1) }, window.location.origin);
+                } catch (err) {
+                    portalViewFrame.setAttribute('src', targetUrl);
+                }
+            }
+        } else {
+            currentFrameBase = baseKey;
+            portalViewFrame.setAttribute('src', targetUrl);
+        }
+    }
+
+    function navigatePortal(route, params, opts) {
+        if (!portalShellReady) {
+            const canonical = ROUTE_ALIASES[String(route || '').toLowerCase()] || 'home';
+            const meta = PORTAL_ROUTES[canonical] || PORTAL_ROUTES.home;
+            const sp = new URLSearchParams();
+            if (params && typeof params === 'object') {
+                Object.keys(params).forEach((k) => {
+                    if (params[k] !== undefined && params[k] !== null && String(params[k]) !== '') {
+                        sp.set(k, String(params[k]));
+                    }
+                });
+            }
+            const qs = sp.toString();
+            const dest = (meta.path || (SITE_BASE + '/portal/')) + (qs ? '?' + qs : '') + (meta.hash || '');
+            window.location.href = dest;
+            return;
+        }
+
+        const nextHash = formatPortalHash(route, params);
+        const replace = Boolean(opts && opts.replace);
+        if (window.location.hash !== nextHash) {
+            if (replace && window.history && typeof window.history.replaceState === 'function') {
+                window.history.replaceState(null, '', nextHash);
+            } else if (window.history && typeof window.history.pushState === 'function') {
+                window.history.pushState(null, '', nextHash);
+            } else {
+                window.location.hash = nextHash;
+            }
+        }
+        renderPortalRoute(route, params);
+    }
+
+    function initPortalShell(setDrawerOpen) {
+        portalHomeView = document.getElementById('portal-home-view');
+        portalViewHost = document.getElementById('portal-view-host');
+        portalViewFrame = document.getElementById('portal-view-frame');
+        if (!portalHomeView || !portalViewHost || !portalViewFrame) return;
+
+        portalShellReady = true;
+        portalBaseTitle = document.title;
+
+        portalViewFrame.addEventListener('load', () => {
+            try {
+                if (portalViewFrame.contentWindow) {
+                    portalViewFrame.contentWindow.postMessage({ type: 'fsite:lang', lang: currentLang }, window.location.origin);
+                }
+            } catch (err) {
+                // Ignore
+            }
+        });
+
+        document.addEventListener('click', (event) => {
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                return;
+            }
+            const anchor = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+            if (!anchor) return;
+            const resolved = resolvePortalRouteFromAnchor(anchor);
+            if (!resolved) return;
+            event.preventDefault();
+            if (typeof setDrawerOpen === 'function') setDrawerOpen(false);
+            navigatePortal(resolved.route, resolved.params);
+        });
+
+        window.addEventListener('hashchange', () => {
+            const parsed = parsePortalHash(window.location.hash);
+            renderPortalRoute(parsed.route, parsed.params);
+        });
+
+        onLangChange(() => {
+            if (activePortalRoute === 'home') {
+                portalBaseTitle = document.title;
+            }
+        });
+
+        const initial = parsePortalHash(window.location.hash);
+        if (initial.route !== 'home') {
+            renderPortalRoute(initial.route, initial.params);
+        } else {
+            updateDrawerActiveState('home');
+        }
+    }
+
+    function installEmbeddedLinkInterceptor() {
+        document.addEventListener('click', (event) => {
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                return;
+            }
+            const anchor = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+            if (!anchor) return;
+            const rawHref = anchor.getAttribute('href') || '';
+            // Ensure /app/ links break out of the Portal iframe cleanly at top level
+            if (/^(\.\.\/app|\/app|\w+:\/\/[^/]+.*\/app)(\/|$|\?|#)/i.test(rawHref) || anchor.getAttribute('data-portal-handoff') === 'app') {
+                anchor.setAttribute('target', '_top');
+                return;
+            }
+            // In-page hash links (#sec-1, #status) stay inside the embedded document
+            if (rawHref.startsWith('#')) return;
+            const resolved = resolvePortalRouteFromAnchor(anchor);
+            if (!resolved) return;
+            event.preventDefault();
+            try {
+                window.parent.postMessage({
+                    type: 'fsite:navigate',
+                    route: resolved.route,
+                    params: resolved.params
+                }, window.location.origin);
+            } catch (err) {
+                // Fallback inside current window
+                window.location.href = anchor.href;
+            }
+        });
     }
 
     // ===== Portal PWA (scope: <BASE>/portal/) — install prompt, Safari guide, offline/update banners =====
@@ -918,10 +1296,13 @@
     }
 
     window.FSite = {
+        SITE_BASE,
         WORKER_ORIGIN,
         CONTACT_EMAIL,
         PACKAGE_NAME,
         LANG_STORAGE_KEY,
+        isEmbedded: () => IS_EMBEDDED,
+        navigatePortal,
         getLang,
         setLang,
         t,

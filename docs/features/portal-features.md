@@ -32,7 +32,7 @@ Alle oeffentlichen Portal-Seiten befinden sich im Verzeichnis `github-pages/` (Z
   - `theme_color`: `"#dc2626"`, `background_color`: `"#0f172a"`
   - Adaptive und regulaere Icons (`192x192`, `512x512`, Maskable-Varianten sowie `apple-touch-icon.png` unter `/portal/assets/icons/`).
 - **Service Worker (`github-pages/portal/sw.js`):**
-  - App-Shell-Cache `filmsammlung-portal-v25` und separater Bild-Cache `filmsammlung-portal-images-v2` (maximal `200` Eintraege mit FIFO-Bereinigung).
+  - App-Shell-Cache `filmsammlung-portal-v26` und separater Bild-Cache `filmsammlung-portal-images-v2` (maximal `200` Eintraege mit FIFO-Bereinigung).
   - Pre-Caching der Portal-Shell (`./`, `./index.html`, `./manifest.webmanifest`, Icons); schliesst `sw.js` selbst sowie `/app` und `/app/` strikt aus.
   - Same-Origin-Bilder (`req.destination === 'image'`) laufen **Cache-First**, HTML/Ressourcen innerhalb `/portal/` **Network-First** (`cache: 'no-store'`) mit Fallback auf Cache bzw. `./index.html` bei `navigate`-Requests (`Response.error()` sonst).
   - Unterstuetzt `SKIP_WAITING`-Messages fuer kontrollierte Update-Aktivierungen.
